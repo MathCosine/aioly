@@ -1,0 +1,583 @@
+# Chapter 6 — Linear Algebra II (6.4–6.6). Snippets assume `import numpy as np`.
+
+=== q6-051 6.4 fill 1
+Q: Evaluate the quadratic form $\mathbf{x}^\top A\mathbf{x}$ for $A = \begin{bmatrix} 2 & 3 \\ 3 & 1 \end{bmatrix}$ and $\mathbf{x} = (1, 2)$.
+A: 18
+H: Compute $A\mathbf{x}$ first, then dot with $\mathbf{x}$.
+S: $A\mathbf{x} = (2 + 6,\; 3 + 2) = (8, 5)$, so $\mathbf{x}^\top A\mathbf{x} = 1\cdot8 + 2\cdot5 = 18$.
+
+Equivalently, $\sum_{i,j}a_{ij}x_ix_j = 2x_1^2 + 2\cdot3\,x_1x_2 + x_2^2 = 2 + 12 + 4 = 18$. The off-diagonal entry appears twice. Entered as `018`.
+
+=== q6-052 6.4 mcq 2
+Q: Which symmetric matrix $A$ gives the quadratic form $\mathbf{x}^\top A\mathbf{x} = 3x_1^2 + 4x_1x_2 + x_2^2$?
+- [x] $\begin{bmatrix} 3 & 2 \\ 2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 4 \\ 4 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 4 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 1 \\ 1 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 2 & 3 \end{bmatrix}$
+H: The cross term $x_1x_2$ gets contributions from both $a_{12}$ and $a_{21}$.
+S: $\mathbf{x}^\top A\mathbf{x} = a_{11}x_1^2 + (a_{12} + a_{21})x_1x_2 + a_{22}x_2^2$. For a symmetric $A$, split the cross coefficient evenly: $a_{12} = a_{21} = 4/2 = 2$. So $A = \begin{bmatrix} 3 & 2 \\ 2 & 1 \end{bmatrix}$.
+
+The non-symmetric $\begin{bmatrix} 3 & 4 \\ 0 & 1 \end{bmatrix}$ gives the same form, but definiteness tests use the symmetric version.
+
+=== q6-053 6.4 mcq 1
+Q: Classify $\begin{bmatrix} 5 & 2 \\ 2 & 1 \end{bmatrix}$.
+- [x] Positive definite
+- [ ] Positive semidefinite but not definite
+- [ ] Indefinite
+- [ ] Negative definite
+- [ ] Not enough information
+H: For a symmetric $2 \times 2$ matrix, trace and determinant give the signs of both eigenvalues.
+S: $\det = 5 - 4 = 1 > 0$, so the eigenvalues have the same sign. $\operatorname{tr} = 6 > 0$, so both are positive. All eigenvalues positive means PD (Theorem 6.11).
+
+Sylvester's criterion agrees: $a_{11} = 5 > 0$ and $\det > 0$.
+
+=== q6-054 6.4 mcq 1
+Q: Classify $\begin{bmatrix} 2 & 4 \\ 4 & 3 \end{bmatrix}$.
+- [x] Indefinite
+- [ ] Positive definite
+- [ ] Positive semidefinite but not definite
+- [ ] Negative definite
+- [ ] Negative semidefinite
+H: Look at the sign of the determinant.
+S: $\det = 6 - 16 = -10 < 0$. The product of the eigenvalues is negative, so they have **opposite signs**: indefinite. Positive diagonal entries do not imply definiteness.
+
+For example, $\mathbf{x} = (1, -1)$ gives $\mathbf{x}^\top A\mathbf{x} = 2 - 8 + 3 = -3 < 0$, while $\mathbf{e}_1$ gives $2 > 0$.
+
+=== q6-055 6.4 mcq 2
+Q: Classify $\begin{bmatrix} -3 & 1 \\ 1 & -2 \end{bmatrix}$.
+- [x] Negative definite
+- [ ] Positive definite
+- [ ] Indefinite
+- [ ] Positive semidefinite
+- [ ] Negative semidefinite but not definite
+H: Positive determinant means same-sign eigenvalues; the trace gives the sign.
+S: $\det = 6 - 1 = 5 > 0$, so the eigenvalues share a sign. $\operatorname{tr} = -5 < 0$, so both are negative. The matrix is negative definite: $\mathbf{x}^\top A\mathbf{x} < 0$ for all $\mathbf{x} \ne \mathbf{0}$. Equivalently, $-A$ is PD.
+
+=== q6-056 6.4 mcq 2
+Q: For which values of $c$ is $\begin{bmatrix} 1 & c \\ c & 4 \end{bmatrix}$ positive definite?
+- [x] $-2 < c < 2$
+- [ ] $c > 0$
+- [ ] $-4 < c < 4$
+- [ ] $c < 2$
+- [ ] All real $c$
+H: Sylvester: $a_{11} > 0$ and $\det > 0$.
+S: $a_{11} = 1 > 0$ always. The determinant must be positive: $4 - c^2 > 0$, i.e. $|c| < 2$.
+
+At $c = \pm 2$ the matrix is PSD but singular. For example, $c = 2$ gives $\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, whose null vector $(2, -1)$ gives $\mathbf{x}^\top A\mathbf{x} = 0$.
+
+=== q6-057 6.4 multi 2
+Q: Which of these matrices are **positive semidefinite**? Select all that apply.
+- [x] $B^\top B$ for any real matrix $B$
+- [x] $I_n$
+- [x] The zero matrix
+- [ ] $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$
+H: PSD means $\mathbf{x}^\top A\mathbf{x} \ge 0$ for all $\mathbf{x}$, or equivalently every eigenvalue is $\ge 0$.
+S: - $\mathbf{x}^\top B^\top B\mathbf{x} = \|B\mathbf{x}\|^2 \ge 0$ (Theorem 6.11(c)).
+- $I$ has eigenvalues 1, so it is PSD (and PD).
+- The zero matrix has $\mathbf{x}^\top 0\,\mathbf{x} = 0 \ge 0$.
+- $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ has $\det = -3$, so it is indefinite.
+- $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ has eigenvalues $\pm 1$.
+- $\operatorname{diag}(1, -1)$ has a negative eigenvalue.
+
+=== q6-058 6.4 mcq 2
+Q: Which of these symmetric matrices **cannot** be positive definite, just by looking at it?
+- [x] $\begin{bmatrix} 2 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 0 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 5 & -2 \\ -2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0.5 \\ 0.5 & 1 \end{bmatrix}$
+H: Proposition 6.13(c): what must the diagonal entries of a PD matrix satisfy?
+S: For PD $A$, $a_{ii} = \mathbf{e}_i^\top A\mathbf{e}_i > 0$. $\begin{bmatrix} 2 & 1 \\ 1 & 0 \end{bmatrix}$ has $a_{22} = 0$, so it cannot be PD. In fact its determinant is $-1$, so it is indefinite.
+
+The others are all PD, since in each case $a_{11} > 0$ and $\det > 0$. A positive diagonal is necessary but not sufficient.
+
+=== q6-059 6.4 mcq 3
+Q: $A$ and $C$ are symmetric positive definite matrices of the same size. Which of these is **necessarily** positive definite?
+- [x] $A + C$
+- [ ] $A - C$
+- [ ] $AC - CA$
+- [ ] $-A$
+- [ ] $C - A$
+H: Proposition 6.13(a).
+S: $\mathbf{x}^\top(A + C)\mathbf{x} = \mathbf{x}^\top A\mathbf{x} + \mathbf{x}^\top C\mathbf{x} > 0$ for $\mathbf{x} \ne \mathbf{0}$.
+
+- Differences can be indefinite: $A = I$, $C = 2I$ gives $A - C = -I$.
+- $AC - CA$ has zero trace, so it can never be PD.
+- $-A$ is negative definite.
+
+=== q6-060 6.4 mcq 2
+Q: Let $\mathbf{z}_1 = (1, 0)$, $\mathbf{z}_2 = (1, 1)$ and $\mathbf{z}_3 = (2, 1)$. What is true of their $3 \times 3$ Gram matrix $G_{ij} = \mathbf{z}_i\cdot\mathbf{z}_j$?
+- [x] It is positive semidefinite but not positive definite.
+- [ ] It is positive definite.
+- [ ] It is indefinite.
+- [ ] It is negative definite.
+- [ ] It is not symmetric.
+H: Theorem 6.14: when is a Gram matrix PD?
+S: Every Gram matrix is PSD, since $\mathbf{c}^\top G\mathbf{c} = \|\sum_i c_i\mathbf{z}_i\|^2 \ge 0$. It is PD exactly when the $\mathbf{z}_i$ are independent. Three vectors in $\mathbb{R}^2$ cannot be independent; indeed $\mathbf{z}_3 = \mathbf{z}_1 + \mathbf{z}_2$. So $\mathbf{c} = (1, 1, -1)$ gives $\mathbf{c}^\top G\mathbf{c} = 0$: PSD but not PD.
+
+=== q6-061 6.4 fill 2
+Q: What is the determinant of the Gram matrix of $\mathbf{z}_1 = (1, 2)$ and $\mathbf{z}_2 = (3, -1)$?
+A: 49
+H: Compute $G = \begin{bmatrix} \mathbf{z}_1\cdot\mathbf{z}_1 & \mathbf{z}_1\cdot\mathbf{z}_2 \\ \mathbf{z}_2\cdot\mathbf{z}_1 & \mathbf{z}_2\cdot\mathbf{z}_2 \end{bmatrix}$.
+S: $\mathbf{z}_1\cdot\mathbf{z}_1 = 5$, $\mathbf{z}_2\cdot\mathbf{z}_2 = 10$ and $\mathbf{z}_1\cdot\mathbf{z}_2 = 3 - 2 = 1$, so
+$$G = \begin{bmatrix} 5 & 1 \\ 1 & 10 \end{bmatrix}, \qquad \det G = 50 - 1 = 49.$$
+Positive, since the vectors are independent. In fact $\det G = (\det Z)^2$ with $Z$ the matrix of rows $\mathbf{z}_i$: $\det Z = -1 - 6 = -7$. Entered as `049`.
+
+=== q6-062 6.4 mcq 3
+Q: Which of these functions $k(\mathbf{x}, \mathbf{y})$ on $\mathbb{R}^d$ is **not** a valid kernel?
+- [x] $k(\mathbf{x}, \mathbf{y}) = -\,\mathbf{x}\cdot\mathbf{y}$
+- [ ] $k(\mathbf{x}, \mathbf{y}) = \mathbf{x}\cdot\mathbf{y}$
+- [ ] $k(\mathbf{x}, \mathbf{y}) = 2\,\mathbf{x}\cdot\mathbf{y}$
+- [ ] $k(\mathbf{x}, \mathbf{y}) = \mathbf{x}\cdot\mathbf{y} + 1$
+- [ ] $k(\mathbf{x}, \mathbf{y}) = (\mathbf{x}\cdot\mathbf{y})^2$
+H: Find a feature map for the valid ones. For the invalid one, find a $1 \times 1$ kernel matrix that is negative.
+S: Valid kernels are inner products of feature vectors:
+
+- $\mathbf{x}\cdot\mathbf{y}$ uses $\varphi(\mathbf{x}) = \mathbf{x}$.
+- $2\,\mathbf{x}\cdot\mathbf{y}$ uses $\varphi(\mathbf{x}) = \sqrt2\,\mathbf{x}$.
+- $\mathbf{x}\cdot\mathbf{y} + 1$ uses $\varphi(\mathbf{x}) = (\mathbf{x}, 1)$.
+- $(\mathbf{x}\cdot\mathbf{y})^2$ uses $\varphi(\mathbf{x}) = (x_ix_j)_{i,j}$, all pairwise products.
+
+For $k = -\mathbf{x}\cdot\mathbf{y}$, a single point $\mathbf{x} \ne \mathbf{0}$ gives the $1 \times 1$ kernel matrix $[-\|\mathbf{x}\|^2]$, which is negative. So it is not PSD and not a valid kernel.
+
+=== q6-063 6.4 mcq 2
+Q: What is the maximum of $\mathbf{x}^\top A\mathbf{x}$ over unit vectors $\mathbf{x}$, for $A = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$?
+- [x] $4$
+- [ ] $3$
+- [ ] $6$
+- [ ] $2$
+- [ ] $8$
+H: Rayleigh quotient: the maximum is the largest eigenvalue.
+S: $\operatorname{tr} = 6$ and $\det = 8$ give eigenvalues 4 and 2. By Theorem 6.15, the maximum of $\mathbf{x}^\top A\mathbf{x}$ over unit $\mathbf{x}$ is $\lambda_{\max} = 4$, attained at $\mathbf{x} = \tfrac{1}{\sqrt2}(1, 1)$. Check: $\tfrac12(3 + 1 + 1 + 3) = 4$. The maximum diagonal entry, 3, is only a lower bound.
+
+=== q6-064 6.4 fill 3
+Q: Over all $(x, y)$ with $x^2 + y^2 = 1$, let $M$ and $m$ be the maximum and minimum of $5x^2 + 4xy + 2y^2$. Enter $10M + m$.
+A: 61
+H: Write the form as $\mathbf{x}^\top A\mathbf{x}$ with a symmetric $A$, then use the Rayleigh quotient.
+S: $5x^2 + 4xy + 2y^2 = \mathbf{x}^\top A\mathbf{x}$ with $A = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$. It has $\operatorname{tr} = 7$ and $\det = 6$, so its eigenvalues are 6 and 1. On the unit circle, Theorem 6.15 gives $M = 6$ and $m = 1$, attained at the eigenvectors $(2, 1)/\sqrt5$ and $(1, -2)/\sqrt5$. So $10M + m = 61$, entered as `061`.
+
+=== q6-065 6.4 mcq 1
+Q: $C$ is the covariance matrix of a dataset. Which unit vector $\mathbf{x}$ maximises the variance $\mathbf{x}^\top C\mathbf{x}$ of the data in direction $\mathbf{x}$?
+- [x] The eigenvector of $C$ with the largest eigenvalue
+- [ ] The eigenvector of $C$ with the smallest eigenvalue
+- [ ] The first standard basis vector
+- [ ] The mean of the data, normalised
+- [ ] Any unit vector; the variance is the same in all directions
+H: Rayleigh quotient.
+S: By Theorem 6.15, $\mathbf{x}^\top C\mathbf{x} \le \lambda_{\max}$ for unit $\mathbf{x}$, with equality at the top eigenvector. That direction of greatest variance is the first principal component. This is PCA (Chapter 14).
+
+=== q6-066 6.4 mcq 2
+Q: Use Sylvester's criterion on $A = \begin{bmatrix} 2 & 1 & 0 \\ 1 & 2 & 1 \\ 0 & 1 & 2 \end{bmatrix}$. What are its leading principal minors, and what is the conclusion?
+- [x] $2, 3, 4$: positive definite
+- [ ] $2, 3, -4$: indefinite
+- [ ] $2, 4, 8$: positive definite
+- [ ] $2, 3, 0$: positive semidefinite only
+- [ ] $2, 5, 4$: positive definite
+H: Compute $\det$ of the top-left $1 \times 1$, $2 \times 2$ and $3 \times 3$ blocks.
+S: The leading minors are:
+
+- $\det[2] = 2$;
+- $\det\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} = 3$;
+- $\det A = 2(4 - 1) - 1(2 - 0) + 0 = 4$.
+
+All are positive, so $A$ is PD by Sylvester's criterion (Remark 6.16).
+
+=== q6-067 6.4 mcq 3
+Q: A symmetric $2 \times 2$ matrix has both leading principal minors $\ge 0$. Must it be positive semidefinite?
+- [x] No; for example $\begin{bmatrix} 0 & 0 \\ 0 & -1 \end{bmatrix}$ has leading minors $0, 0$ but is not PSD.
+- [ ] Yes, by Sylvester's criterion.
+- [ ] Yes, because the determinant is the product of the eigenvalues.
+- [ ] Only if the matrix is diagonal.
+- [ ] Only if the trace is zero.
+H: Remark 6.16 warns that PSD needs *all* principal minors, not just the leading ones.
+S: For $A = \operatorname{diag}(0, -1)$, the leading minors are $a_{11} = 0$ and $\det A = 0$, both $\ge 0$. Yet $\mathbf{e}_2^\top A\mathbf{e}_2 = -1 < 0$, so $A$ is not PSD.
+
+The non-leading principal minor $a_{22} = -1$ reveals the problem. For PD, the leading minors being **strictly** positive does suffice. For PSD, you need **all** principal minors $\ge 0$.
+
+=== q6-068 6.4 mcq 1
+Q: Classify the quadratic form $q(\mathbf{x}) = (x_1 - x_2)^2 + x_2^2$.
+- [x] Positive definite
+- [ ] Positive semidefinite but not definite
+- [ ] Indefinite
+- [ ] Negative definite
+- [ ] Not a quadratic form
+H: When is a sum of squares zero?
+S: $q(\mathbf{x}) \ge 0$ as a sum of squares. It equals 0 only if $x_2 = 0$ and $x_1 - x_2 = 0$, i.e. $\mathbf{x} = \mathbf{0}$. So it is PD. Its matrix is $\begin{bmatrix} 1 & -1 \\ -1 & 2 \end{bmatrix}$, with $a_{11} = 1 > 0$ and $\det = 1 > 0$.
+
+=== q6-069 6.4 mcq 3
+Q: $A$ is $n \times n$ positive definite and $M \in \mathbb{R}^{n \times k}$ has **independent columns**. What is $M^\top AM$?
+- [x] Positive definite
+- [ ] Positive semidefinite but never positive definite
+- [ ] Indefinite in general
+- [ ] Not symmetric in general
+- [ ] Not defined unless $k = n$
+H: Write $\mathbf{y}^\top M^\top AM\mathbf{y}$ as a quadratic form of $A$ evaluated at $M\mathbf{y}$.
+S: $M^\top AM$ is $k \times k$ and symmetric, and
+$$\mathbf{y}^\top M^\top AM\mathbf{y} = (M\mathbf{y})^\top A(M\mathbf{y}).$$
+If $\mathbf{y} \ne \mathbf{0}$, independence of the columns gives $M\mathbf{y} \ne \mathbf{0}$, and PD $A$ makes this strictly positive. So $M^\top AM$ is PD. With dependent columns, $M\mathbf{y}$ could be $\mathbf{0}$, and you would only get PSD, which is Proposition 6.13(b).
+
+=== q6-070 6.4 mcq 2
+Q: $A$ is positive definite with eigenvalues $2$ and $8$. What is $\operatorname{tr}(A^{-1})$?
+- [x] $5/8$
+- [ ] $1/10$
+- [ ] $10$
+- [ ] $1/16$
+- [ ] $-10$
+H: $A^{-1}$ has eigenvalues $1/\lambda_i$.
+S: $A^{-1} = Q\Lambda^{-1}Q^\top$ has eigenvalues $1/2$ and $1/8$, which are positive, so $A^{-1}$ is also PD (Proposition 6.13(d)). Its trace is $\tfrac12 + \tfrac18 = \tfrac58$. Note that $\operatorname{tr}(A^{-1}) \ne 1/\operatorname{tr}(A)$.
+
+=== q6-071 6.4 fill 1
+Q: Let $B = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$. What is $\det(B^\top B)$?
+A: 1
+H: $\det(B^\top B) = \det(B^\top)\det(B)$.
+S: $\det(B^\top B) = (\det B)^2 = 1^2 = 1$. Explicitly, $B^\top B = \begin{bmatrix} 1 & 2 \\ 2 & 5 \end{bmatrix}$, with determinant $5 - 4 = 1$. Since $B$ has independent columns, $B^\top B$ is positive definite (Theorem 6.11). Entered as `001`.
+
+=== q6-072 6.5 mcq 1
+Q: In the full SVD $A = U\Sigma V^\top$ of a $5 \times 3$ matrix, what are the shapes of $U$, $\Sigma$ and $V$?
+- [x] $U$: $5 \times 5$, $\Sigma$: $5 \times 3$, $V$: $3 \times 3$
+- [ ] $U$: $5 \times 3$, $\Sigma$: $3 \times 3$, $V$: $3 \times 3$
+- [ ] $U$: $3 \times 3$, $\Sigma$: $3 \times 5$, $V$: $5 \times 5$
+- [ ] All three are $5 \times 5$
+- [ ] $U$: $5 \times 5$, $\Sigma$: $3 \times 3$, $V$: $5 \times 5$
+H: $U$ lives in the output space, $V$ in the input space, and $\Sigma$ has the same shape as $A$.
+S: In Theorem 6.17, $U \in \mathbb{R}^{m \times m}$ and $V \in \mathbb{R}^{n \times n}$ are orthogonal, and $\Sigma \in \mathbb{R}^{m \times n}$ has the shape of $A$. With $m = 5$ and $n = 3$ that gives $5 \times 5$, $5 \times 3$ and $3 \times 3$. The *compact* SVD (`full_matrices=False` in NumPy) instead uses $U$: $5 \times 3$ and $\Sigma$: $3 \times 3$.
+
+=== q6-073 6.5 mcq 1
+Q: What are the singular values of $\operatorname{diag}(3, -4)$?
+- [x] $4$ and $3$
+- [ ] $3$ and $-4$
+- [ ] $-4$ and $3$
+- [ ] $9$ and $16$
+- [ ] $5$ and $0$
+H: Singular values are never negative, and they are listed in decreasing order.
+S: $A^\top A = \operatorname{diag}(9, 16)$, whose eigenvalues are $16$ and $9$, so $\sigma_1 = 4$ and $\sigma_2 = 3$. The sign of $-4$ is absorbed into a singular vector, e.g. $\mathbf{u}_1 = -\mathbf{e}_2$. Singular values are always $\ge 0$ and sorted in decreasing order.
+
+=== q6-074 6.5 mcq 1
+Q: $A^\top A$ has eigenvalues $16$, $9$ and $0$. What are the singular values of $A$?
+- [x] $4,\; 3,\; 0$
+- [ ] $16,\; 9,\; 0$
+- [ ] $256,\; 81,\; 0$
+- [ ] $8,\; 4.5,\; 0$
+- [ ] $4,\; 3$ and $A$ has no third singular value
+H: $\sigma_i = \sqrt{\lambda_i(A^\top A)}$.
+S: The SVD proof sets $\sigma_i = \sqrt{\lambda_i}$, where the $\lambda_i$ are the eigenvalues of $A^\top A$. That gives $4, 3, 0$. The rank of $A$ is the number of nonzero singular values, here 2.
+
+=== q6-075 6.5 fill 1
+Q: What is the (only nonzero) singular value of the $1 \times 2$ matrix $A = \begin{bmatrix} 3 & 4 \end{bmatrix}$?
+A: 5
+H: $AA^\top$ is $1 \times 1$.
+S: $AA^\top = [9 + 16] = [25]$, so $\sigma_1 = \sqrt{25} = 5$. For a single row (or column), the singular value is just its length: $\|(3, 4)\| = 5$. Entered as `005`.
+
+=== q6-076 6.5 mcq 1
+Q: A matrix has singular values $3, 2, 1$. What is $\|A\|_F$?
+- [x] $\sqrt{14}$
+- [ ] $6$
+- [ ] $3$
+- [ ] $14$
+- [ ] $\sqrt6$
+H: Proposition 6.19(b).
+S: $\|A\|_F^2 = \sigma_1^2 + \sigma_2^2 + \sigma_3^2 = 9 + 4 + 1 = 14$, so $\|A\|_F = \sqrt{14}$. The spectral norm $\|A\|_2$ would be $\sigma_1 = 3$.
+
+=== q6-077 6.5 mcq 1
+Q: A matrix has singular values $5$ and $3$. What are $\|A\|_2$ and $\|A\|_F$?
+- [x] $5$ and $\sqrt{34}$
+- [ ] $\sqrt{34}$ and $5$
+- [ ] $8$ and $\sqrt{34}$
+- [ ] $5$ and $8$
+- [ ] $25$ and $34$
+H: Spectral norm: the largest singular value. Frobenius norm: root of the sum of squares.
+S: $\|A\|_2 = \sigma_1 = 5$ and $\|A\|_F = \sqrt{25 + 9} = \sqrt{34} \approx 5.83$. In general $\|A\|_2 \le \|A\|_F$, with equality iff the rank is 1.
+
+=== q6-078 6.5 mcq 2
+Q: A $3 \times 3$ matrix has singular values $4$, $2$ and $0.5$. What is $|\det A|$?
+- [x] $4$
+- [ ] $6.5$
+- [ ] $16$
+- [ ] $8$
+- [ ] It cannot be determined without the signs.
+H: Proposition 6.19(d).
+S: $|\det A| = |\det U|\,\det\Sigma\,|\det V| = \sigma_1\sigma_2\sigma_3 = 4 \cdot 2 \cdot 0.5 = 4$, since orthogonal matrices have $|\det| = 1$. The **sign** of $\det A$ does depend on $U$ and $V$, which is why only $|\det A|$ is determined.
+
+=== q6-079 6.5 mcq 2
+Q: $Q$ is a $3 \times 3$ orthogonal matrix. What are the singular values of $2Q$?
+- [x] $2, 2, 2$
+- [ ] $1, 1, 1$
+- [ ] $4, 4, 4$
+- [ ] $2, 0, 0$
+- [ ] They depend on $Q$.
+H: Compute $(2Q)^\top(2Q)$.
+S: $(2Q)^\top(2Q) = 4Q^\top Q = 4I$, whose eigenvalues are all 4. So every singular value is $\sqrt4 = 2$. Equivalently, $2Q = (2Q)(2I)(I)^\top$ is already an SVD with $U = Q$, $\Sigma = 2I$ and $V = I$. Geometrically, $2Q$ maps the unit sphere to a sphere of radius 2.
+
+=== q6-080 6.5 fill 2
+Q: A matrix has singular values $6, 3, 2$. What is the **squared** Frobenius error $\|A - A_1\|_F^2$ of its best rank-1 approximation $A_1$?
+A: 13
+H: Eckart–Young: the error comes from the discarded singular values.
+S: By Eckart–Young, $\|A - A_1\|_F^2 = \sigma_2^2 + \sigma_3^2 = 9 + 4 = 13$, entered as `013`. The best rank-1 approximation keeps only $\sigma_1\mathbf{u}_1\mathbf{v}_1^\top$, and its spectral-norm error would be $\sigma_2 = 3$.
+
+=== q6-081 6.5 mcq 2
+Q: $A$ has singular values $\sigma_1 \ge \sigma_2 \ge \sigma_3 > 0$. What is $\|A - A_2\|_2$, the spectral-norm error of the best rank-2 approximation?
+- [x] $\sigma_3$
+- [ ] $\sigma_2$
+- [ ] $\sigma_1 - \sigma_2$
+- [ ] $\sigma_2 + \sigma_3$
+- [ ] $0$
+H: $A - A_2 = \sigma_3\mathbf{u}_3\mathbf{v}_3^\top$.
+S: Dropping all but the top two terms leaves $A - A_2 = \sigma_3\mathbf{u}_3\mathbf{v}_3^\top$, a rank-one matrix with largest singular value $\sigma_3$. So $\|A - A_2\|_2 = \sigma_3$, and Eckart–Young says no rank-2 matrix does better in the spectral norm.
+
+=== q6-082 6.5 mcq 1
+Q: In the SVD $A = \sum_i\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$, what is $A\mathbf{v}_1$?
+- [x] $\sigma_1\mathbf{u}_1$
+- [ ] $\sigma_1\mathbf{v}_1$
+- [ ] $\mathbf{u}_1$
+- [ ] $\sigma_1^2\mathbf{v}_1$
+- [ ] $\mathbf{0}$
+H: The $\mathbf{v}_i$ are orthonormal.
+S: $A\mathbf{v}_1 = \sum_i\sigma_i\mathbf{u}_i(\mathbf{v}_i^\top\mathbf{v}_1) = \sigma_1\mathbf{u}_1$, since $\mathbf{v}_i^\top\mathbf{v}_1 = \delta_{i1}$. The right singular vector $\mathbf{v}_1$ is sent to the left singular vector $\mathbf{u}_1$, stretched by $\sigma_1$. Unlike eigenvectors, input and output directions differ in general.
+
+=== q6-083 6.5 mcq 2
+Q: In $A = U\Sigma V^\top$, the columns $\mathbf{u}_i$ of $U$ are eigenvectors of which matrix?
+- [x] $AA^\top$, with eigenvalues $\sigma_i^2$
+- [ ] $A^\top A$, with eigenvalues $\sigma_i^2$
+- [ ] $A$, with eigenvalues $\sigma_i$
+- [ ] $A + A^\top$
+- [ ] $A^{-1}$
+H: Compute $AA^\top$ using the SVD.
+S: $AA^\top = U\Sigma V^\top V\Sigma^\top U^\top = U(\Sigma\Sigma^\top)U^\top$, a spectral decomposition. So the $\mathbf{u}_i$ are eigenvectors of $AA^\top$ with eigenvalues $\sigma_i^2$, and zeros for the extra columns. Similarly, the $\mathbf{v}_i$ are eigenvectors of $A^\top A$.
+
+=== q6-084 6.5 mcq 2
+Q: How do the singular values of $A^\top$ compare with those of $A$?
+- [x] They are the same.
+- [ ] They are the reciprocals.
+- [ ] They are the squares.
+- [ ] They are the same only when $A$ is square.
+- [ ] They are the negatives.
+H: Transpose $A = U\Sigma V^\top$.
+S: $A^\top = V\Sigma^\top U^\top$ is an SVD of $A^\top$, with the roles of $U$ and $V$ swapped, and $\Sigma^\top$ has the same nonzero diagonal entries. So the (nonzero) singular values are identical, for any shape. Equivalently, $A^\top A$ and $AA^\top$ share their nonzero eigenvalues.
+
+=== q6-085 6.5 mcq 2
+Q: A symmetric matrix has eigenvalues $3$ and $-5$. What are its singular values?
+- [x] $5$ and $3$
+- [ ] $3$ and $-5$
+- [ ] $25$ and $9$
+- [ ] $3$ and $5$, in that order
+- [ ] $8$ and $2$
+H: For symmetric $A$, $A^\top A = A^2$.
+S: $A^\top A = A^2$ has eigenvalues $9$ and $25$, so the singular values are $5$ and $3$, in decreasing order. For a symmetric matrix the singular values are the **absolute values** of the eigenvalues. They coincide with the eigenvalues only when $A$ is also PSD.
+
+=== q6-086 6.5 mcq 2
+Q: A $4 \times 6$ data matrix has computed singular values $9$, $4$, $10^{-14}$ and $0$. What is its rank, practically speaking?
+- [x] $2$
+- [ ] $3$
+- [ ] $4$
+- [ ] $6$
+- [ ] $1$
+H: Values like $10^{-14}$ are rounding noise.
+S: The rank is the number of nonzero singular values. $10^{-14}$ is round-off at the level of machine precision, so the numerical rank is 2. `np.linalg.matrix_rank` applies exactly this kind of tolerance to the singular values.
+
+=== q6-087 6.5 mcq 1
+Q: For $A = U\Sigma V^\top$, what does the pseudoinverse $A^+ = V\Sigma^+U^\top$ give when applied to $\mathbf{b}$?
+- [x] The least-squares solution of $A\mathbf{x} \approx \mathbf{b}$ (the one of smallest norm if there are many)
+- [ ] The exact solution, which always exists
+- [ ] The projection of $\mathbf{b}$ onto the null space of $A$
+- [ ] The residual $\mathbf{b} - A\mathbf{x}$
+- [ ] The vector $\mathbf{b}$ itself
+H: Remark 6.21.
+S: $A^+\mathbf{b}$ minimises $\|A\mathbf{x} - \mathbf{b}\|$. Among all minimisers it picks the one with smallest $\|\mathbf{x}\|$. When $A$ has independent columns, $A^+ = (A^\top A)^{-1}A^\top$, the matrix from Theorem 4.37. NumPy computes it with `np.linalg.pinv`.
+
+=== q6-088 6.5 fill 3
+Q: Let $D = \operatorname{diag}(2, 0, 5)$. Its pseudoinverse is $D^+$. Enter $10 \cdot \operatorname{tr}(D^+)$.
+A: 7
+H: $\Sigma^+$ inverts the **nonzero** singular values and leaves the zeros alone.
+S: For a diagonal matrix, the pseudoinverse inverts the nonzero diagonal entries and keeps the zeros: $D^+ = \operatorname{diag}(\tfrac12, 0, \tfrac15)$. Then $\operatorname{tr}(D^+) = 0.5 + 0.2 = 0.7$, and $10 \times 0.7 = 7$, entered as `007`. $D$ itself is singular, so $D^{-1}$ does not exist, but $D^+$ always does.
+
+=== q6-089 6.5 mcq 1
+Q: The SVD says every linear map $\mathbf{x} \mapsto A\mathbf{x}$ is a composition of three simple steps. Which?
+- [x] A rotation or reflection ($V^\top$), then stretching the coordinate axes by the $\sigma_i$, then another rotation or reflection ($U$)
+- [ ] A translation, a rotation, then a projection
+- [ ] A stretch, then a shear, then a stretch
+- [ ] Three rotations about the coordinate axes
+- [ ] A projection onto the eigenvectors, then a translation
+H: Read $U\Sigma V^\top\mathbf{x}$ from right to left.
+S: $V^\top$ is orthogonal, so it rotates or reflects. $\Sigma$ stretches each axis by $\sigma_i$, flattening axes with $\sigma_i = 0$. $U$ rotates or reflects again. So the unit sphere maps to an ellipsoid with semi-axes $\sigma_i\mathbf{u}_i$. Unlike the symmetric case, the input directions $\mathbf{v}_i$ and output directions $\mathbf{u}_i$ can differ.
+
+=== q6-090 6.5 fill 2
+Q: $A = \mathbf{u}\mathbf{v}^\top$ with $\mathbf{u} = (1, 2, 2)$ and $\mathbf{v} = (3, 4)$. What is its only nonzero singular value?
+A: 15
+H: Normalise both vectors: $A = \|\mathbf{u}\|\,\|\mathbf{v}\|\,\hat{\mathbf{u}}\hat{\mathbf{v}}^\top$.
+S: $A = (\|\mathbf{u}\|\,\|\mathbf{v}\|)\,\hat{\mathbf{u}}\hat{\mathbf{v}}^\top$, with unit vectors $\hat{\mathbf{u}} = \mathbf{u}/3$ and $\hat{\mathbf{v}} = \mathbf{v}/5$. This is already a rank-1 SVD, with $\sigma_1 = 3 \cdot 5 = 15$, entered as `015`. Check: $\|A\|_F^2 = \sum_{i,j}u_i^2v_j^2 = 9 \cdot 25 = 225 = 15^2$.
+
+=== q6-091 6.5 mcq 2
+Q: A $1000 \times 1000$ grayscale image is stored as its rank-20 SVD approximation $\sum_{i=1}^{20}\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$. Roughly what fraction of the original million numbers is stored?
+- [x] About $4\%$
+- [ ] About $2\%$
+- [ ] About $20\%$
+- [ ] About $0.02\%$
+- [ ] About $40\%$
+H: Each term needs one $\mathbf{u}_i$, one $\mathbf{v}_i$ and one $\sigma_i$.
+S: Each of the 20 terms stores $1000 + 1000 + 1$ numbers, so $20 \times 2001 = 40{,}020$ in total, about $4\%$ of $10^6$. Eckart–Young guarantees this is the best rank-20 approximation in the Frobenius norm, which is why low-rank SVD compression works so well.
+
+=== q6-092 6.5 mcq 2
+Q: What are the singular values of $\begin{bmatrix} 0 & 2 \\ 3 & 0 \end{bmatrix}$?
+- [x] $3$ and $2$
+- [ ] $0$ and $0$
+- [ ] $\sqrt6$ and $\sqrt6$
+- [ ] $2$ and $3$, in that order
+- [ ] $\pm\sqrt6$
+H: Compute $A^\top A$.
+S: $A^\top A = \begin{bmatrix} 0 & 3 \\ 2 & 0 \end{bmatrix}\begin{bmatrix} 0 & 2 \\ 3 & 0 \end{bmatrix} = \begin{bmatrix} 9 & 0 \\ 0 & 4 \end{bmatrix}$, so $\sigma_1 = 3$ and $\sigma_2 = 2$. Its eigenvalues are $\pm\sqrt6$, from $\lambda^2 - 6 = 0$. Eigenvalues and singular values differ for non-symmetric matrices. Check: $|\det A| = 6 = 3 \cdot 2$.
+
+=== q6-093 6.5 fill 2
+Q: For $A = \begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$, what is $\|A\|_2^2$, the squared spectral norm?
+A: 2
+H: $\|A\|_2^2$ is the largest eigenvalue of $A^\top A$.
+S: $A^\top A = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, with eigenvalues $2$ and $0$. So $\sigma_1^2 = 2$, entered as `002`. The maximum stretch $\|A\mathbf{x}\|/\|\mathbf{x}\| = \sqrt2$ happens at $\mathbf{x} = (1,1)/\sqrt2$, which maps to $(\sqrt2, 0)$.
+
+=== q6-094 6.6 mcq 1
+Q: For a **symmetric** matrix, which NumPy function does the book recommend, and why?
+- [x] `np.linalg.eigh`: it guarantees real eigenvalues in ascending order and orthonormal eigenvectors.
+- [ ] `np.linalg.eig`: it is the only function that accepts symmetric input.
+- [ ] `np.linalg.svd`: eigenvalues are not defined for symmetric matrices.
+- [ ] `np.linalg.inv`: the eigenvalues are its diagonal.
+- [ ] `np.linalg.det`: it returns all eigenvalues.
+H: The `h` stands for Hermitian, the complex analogue of symmetric.
+S: `np.linalg.eigh` exploits symmetry. It returns **real** eigenvalues in **ascending** order and orthonormal eigenvectors as the **columns** of a matrix. `np.linalg.eig` works for general matrices, but it makes no promises about order and may return complex numbers.
+
+=== q6-095 6.6 mcq 2
+Q: What does this print?
+```python
+w, Q = np.linalg.eigh(np.array([[5., 0.], [0., 1.]]))
+print(w)
+```
+- [x] `[1. 5.]`
+- [ ] `[5. 1.]`
+- [ ] `[[5. 0.] [0. 1.]]`
+- [ ] `[5. 0. 0. 1.]`
+- [ ] `[1.+0.j 5.+0.j]`
+H: `eigh` sorts the eigenvalues.
+S: The eigenvalues of a diagonal matrix are its diagonal entries, 5 and 1. `eigh` returns them in **ascending** order: `[1. 5.]`. The columns of `Q` follow the same order, so `Q[:, 0]` is $\pm\mathbf{e}_2$.
+
+=== q6-096 6.6 mcq 1
+Q: After `w, Q = np.linalg.eigh(A)` for a symmetric `A`, which expression is the eigenvector for the **largest** eigenvalue?
+- [x] `Q[:, -1]`
+- [ ] `Q[-1]`
+- [ ] `Q[:, 0]`
+- [ ] `Q[0]`
+- [ ] `w[-1]`
+H: Eigenvectors are columns, and `eigh` sorts in ascending order.
+S: The eigenvalues are ascending, so the largest is `w[-1]`. The eigenvectors are the **columns** of `Q`, so its eigenvector is `Q[:, -1]`. `Q[-1]` is the last *row*, a common bug.
+
+=== q6-097 6.6 mcq 2
+Q: `U, s, Vt = np.linalg.svd(A)` for a square `A`. Which expression reconstructs `A`?
+- [x] `U @ np.diag(s) @ Vt`
+- [ ] `U @ np.diag(s) @ Vt.T`
+- [ ] `U.T @ np.diag(s) @ Vt`
+- [ ] `U * s * Vt`
+- [ ] `Vt @ np.diag(s) @ U`
+H: NumPy returns $V^\top$, not $V$.
+S: `np.linalg.svd` returns `U`, the singular values as a 1-D array `s` (descending), and **`Vt` $= V^\top$**. So $A = U\Sigma V^\top$ is `U @ np.diag(s) @ Vt`. Transposing `Vt` again is the classic mistake. The rows of `Vt` are the right singular vectors.
+
+=== q6-098 6.6 mcq 1
+Q: What does this print?
+```python
+print(np.linalg.svd(np.array([[0., 2.], [3., 0.]]), compute_uv=False))
+```
+- [x] `[3. 2.]`
+- [ ] `[2. 3.]`
+- [ ] `[0. 0.]`
+- [ ] `[2.449 2.449]`
+- [ ] `[9. 4.]`
+H: Singular values come out in descending order.
+S: $A^\top A = \operatorname{diag}(9, 4)$, so the singular values are 3 and 2, returned in **descending** order: `[3. 2.]`. `compute_uv=False` returns only the singular values.
+
+=== q6-099 6.6 mcq 2
+Q: What does this print?
+```python
+D = np.diag([3., 4.])
+print(np.linalg.norm(D, 2), np.linalg.norm(D, 'fro'))
+```
+- [x] `4.0 5.0`
+- [ ] `5.0 4.0`
+- [ ] `3.0 5.0`
+- [ ] `7.0 5.0`
+- [ ] `4.0 7.0`
+H: `ord=2` on a matrix is the spectral norm $\sigma_1$; `'fro'` is the Frobenius norm.
+S: The singular values of $\operatorname{diag}(3, 4)$ are 4 and 3. The spectral norm is $\sigma_1 = 4$, and the Frobenius norm is $\sqrt{9 + 16} = 5$ (Proposition 6.19). For a *vector*, `ord=2` would be the Euclidean length. For a matrix, it is the largest singular value.
+
+=== q6-100 6.6 mcq 2
+Q: What happens when this runs?
+```python
+np.linalg.cholesky(np.array([[1., 2.], [2., 1.]]))
+```
+- [x] It raises `LinAlgError`: the matrix is not positive definite.
+- [ ] It returns a lower triangular $L$ with $LL^\top = A$.
+- [ ] It returns the eigenvalues $3$ and $-1$.
+- [ ] It returns $L$ with a negative diagonal entry.
+- [ ] It returns `nan` values silently.
+H: Cholesky succeeds exactly for positive definite matrices.
+S: $\det = 1 - 4 = -3 < 0$, so the matrix is indefinite, with eigenvalues 3 and $-1$. A Cholesky factorisation $A = LL^\top$ exists only for PD matrices, so NumPy raises `LinAlgError: Matrix is not positive definite`. That makes Cholesky a fast numerical PD test (Remark 6.16).
+
+=== q6-101 6.6 mcq 2
+Q: The book's `is_psd` checks `np.linalg.eigvalsh(M).min() >= -tol` rather than `>= 0`. Why?
+- [x] A PSD matrix with a zero eigenvalue may produce a computed eigenvalue like $-10^{-16}$ because of rounding.
+- [ ] `eigvalsh` always returns slightly negative values.
+- [ ] Negative eigenvalues up to $-1$ are allowed for PSD matrices.
+- [ ] To make the function faster.
+- [ ] Because `eigvalsh` sorts in descending order.
+H: Numerical linear algebra is approximate.
+S: Exactly singular PSD matrices, like $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, have a true eigenvalue of 0. The computed value can come out as a tiny negative number from rounding. Testing `>= 0` would wrongly reject them, so a small tolerance absorbs round-off, just as `np.allclose` does for equality.
+
+=== q6-102 6.6 mcq 2
+Q: `U` has shape `(m, r)` and `s` has shape `(r,)`. What is `U[:, :k] * s[:k]` equivalent to?
+- [x] `U[:, :k] @ np.diag(s[:k])`: column $i$ of $U$ scaled by $\sigma_i$
+- [ ] `np.diag(s[:k]) @ U[:, :k]`: row $i$ scaled by $\sigma_i$
+- [ ] The dot product of $U$'s columns with $s$
+- [ ] A shape error
+- [ ] `U[:, :k].T * s[:k]`
+H: Broadcasting a `(k,)` vector against an `(m, k)` array.
+S: The `(k,)` vector broadcasts along the last axis, i.e. across each row. Entry $(j, i)$ becomes $U_{ji}\sigma_i$, so column $i$ is scaled by $\sigma_i$. That is right-multiplication by $\operatorname{diag}(\sigma)$, without building the diagonal matrix. The book uses this to form $\sum_{i\le k}\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$ as `(U[:, :k] * s[:k]) @ Vt[:k]`.
+
+=== q6-103 6.6 fill 2
+Q: What number does this print?
+```python
+s = np.linalg.svd(np.ones((4, 3)), compute_uv=False)
+print(round(s[0] ** 2))
+```
+A: 12
+H: The all-ones $4 \times 3$ matrix is the outer product $\mathbf{1}_4\mathbf{1}_3^\top$.
+S: $\mathbf{1}_4\mathbf{1}_3^\top$ is rank 1 with $\sigma_1 = \|\mathbf{1}_4\|\,\|\mathbf{1}_3\| = 2\sqrt3$, so $\sigma_1^2 = 12$. The other singular values are 0. Check: $\|A\|_F^2 = 12$ entries of 1, which is 12. Entered as `012`.
+
+=== q6-104 6.6 mcq 2
+Q: What does this print?
+```python
+print(np.linalg.eigvals(np.array([[0., -2.], [2., 0.]])))
+```
+- [x] `[0.+2.j 0.-2.j]`
+- [ ] `[ 2. -2.]`
+- [ ] `[2. 2.]`
+- [ ] `[0. 0.]`
+- [ ] A `LinAlgError`
+H: This is $2\times$ a $90^\circ$ rotation.
+S: The matrix rotates by $90^\circ$ and scales by 2. No real direction is preserved, so the eigenvalues are complex: $p(\lambda) = \lambda^2 + 4$, giving $\lambda = \pm 2i$. `np.linalg.eig` and `eigvals` return complex numbers when they must, and print them as `[0.+2.j 0.-2.j]`.
+
+=== q6-105 6.6 mcq 2
+Q: `X` has shape `(6, 10)`. What are the shapes from `U, s, Vt = np.linalg.svd(X, full_matrices=False)`?
+- [x] `(6, 6)`, `(6,)`, `(6, 10)`
+- [ ] `(6, 6)`, `(6,)`, `(10, 10)`
+- [ ] `(6, 10)`, `(10,)`, `(10, 10)`
+- [ ] `(10, 10)`, `(6,)`, `(6, 6)`
+- [ ] `(6, 6)`, `(6, 10)`, `(10, 10)`
+H: The compact SVD keeps $\min(m, n)$ singular values.
+S: With $m = 6$ and $n = 10$ there are $\min(6, 10) = 6$ singular values. The compact SVD returns `U` of shape `(6, 6)`, `s` of shape `(6,)`, and `Vt` of shape `(6, 10)`, i.e. only the first 6 right singular vectors. With `full_matrices=True`, `Vt` would be `(10, 10)`.
+
+=== q6-106 6.6 mcq 3
+Q: For a random matrix `B`, how does `np.linalg.eigvalsh(B.T @ B)` compare with `np.linalg.svd(B, compute_uv=False) ** 2`?
+- [x] Same values (up to rounding), but `eigvalsh` gives them in ascending order and `svd` in descending order
+- [ ] Identical arrays, element by element
+- [ ] The first is the square root of the second
+- [ ] Unrelated values
+- [ ] The second has negative entries
+H: The singular values are the square roots of the eigenvalues of $B^\top B$. Then mind the sort orders.
+S: $\sigma_i^2$ are the eigenvalues of $B^\top B$, so the two arrays contain the same numbers, assuming `B` has at least as many rows as columns. But `eigvalsh` sorts ascending and `svd` sorts descending, so one is the other reversed. In practice, prefer the SVD: forming $B^\top B$ squares the condition number and loses accuracy for tiny singular values.

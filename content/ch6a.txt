@@ -1,0 +1,504 @@
+# Chapter 6 — Linear Algebra II: Eigenvalues, Definiteness, and the SVD (6.1–6.3)
+
+=== q6-001 6.1 mcq 1
+Q: Which vector is an eigenvector of $A = \begin{bmatrix} 3 & 1 \\ 0 & 2 \end{bmatrix}$?
+- [x] $(1, 0)$
+- [ ] $(0, 1)$
+- [ ] $(1, 1)$
+- [ ] $(2, 1)$
+- [ ] $(1, 2)$
+H: Compute $A\mathbf{v}$ for each candidate and ask whether it is a multiple of $\mathbf{v}$.
+S: An eigenvector satisfies $A\mathbf{v} = \lambda\mathbf{v}$.
+
+| $\mathbf{v}$ | $A\mathbf{v}$ | multiple of $\mathbf{v}$? |
+|---|---|---|
+| $(1,0)$ | $(3,0)$ | yes, $\lambda = 3$ |
+| $(0,1)$ | $(1,2)$ | no |
+| $(1,1)$ | $(4,2)$ | no |
+| $(2,1)$ | $(7,2)$ | no |
+| $(1,2)$ | $(5,4)$ | no |
+
+(The other eigenvector direction is $(1, -1)$, with $\lambda = 2$.)
+
+=== q6-002 6.1 mcq 1
+Q: $\mathbf{v} = (2, 1)$ is an eigenvector of $A = \begin{bmatrix} 4 & -2 \\ 1 & 1 \end{bmatrix}$. What is its eigenvalue?
+- [x] $3$
+- [ ] $2$
+- [ ] $6$
+- [ ] $5$
+- [ ] $1$
+H: Compute $A\mathbf{v}$ and compare with $\mathbf{v}$.
+S: $A\mathbf{v} = (8 - 2,\; 2 + 1) = (6, 3) = 3\,(2, 1)$, so $\lambda = 3$. Since $\operatorname{tr}A = 5$ is the sum of the eigenvalues, the other eigenvalue is $5 - 3 = 2$.
+
+=== q6-003 6.1 mcq 2
+Q: What are the eigenvalues of $\begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$?
+- [x] $6$ and $1$
+- [ ] $5$ and $2$
+- [ ] $3$ and $4$
+- [ ] $7$ and $6$
+- [ ] $-1$ and $8$
+H: For $2 \times 2$ matrices, $p(\lambda) = \lambda^2 - (\operatorname{tr}A)\lambda + \det A$.
+S: $\operatorname{tr}A = 7$ and $\det A = 10 - 4 = 6$, so
+$$p(\lambda) = \lambda^2 - 7\lambda + 6 = (\lambda - 6)(\lambda - 1).$$
+The eigenvalues are 6 and 1. Check: $6 + 1 = 7$ and $6 \cdot 1 = 6$. The diagonal entries 5 and 2 are the eigenvalues only for triangular matrices.
+
+=== q6-004 6.1 fill 2
+Q: $A = \begin{bmatrix} 6 & 2 \\ 2 & 3 \end{bmatrix}$ has eigenvalues $\lambda_1 > \lambda_2$. Enter $10\lambda_1 + \lambda_2$.
+A: 72
+H: Use the trace and determinant.
+S: $\operatorname{tr}A = 9$ and $\det A = 18 - 4 = 14$, so $\lambda^2 - 9\lambda + 14 = (\lambda - 7)(\lambda - 2) = 0$. That gives $\lambda_1 = 7$ and $\lambda_2 = 2$, and $10 \cdot 7 + 2 = 72$, entered as `072`.
+
+=== q6-005 6.1 mcq 1
+Q: What are the eigenvalues of $\begin{bmatrix} 2 & 5 & -1 \\ 0 & -3 & 4 \\ 0 & 0 & 7 \end{bmatrix}$?
+- [x] $2,\; -3,\; 7$
+- [ ] $2,\; 5,\; -1$
+- [ ] $6$, three times
+- [ ] $2,\; 3,\; 7$
+- [ ] $-42$
+H: The matrix is triangular.
+S: For a triangular matrix, $A - \lambda I$ is also triangular, so $p(\lambda) = (2 - \lambda)(-3 - \lambda)(7 - \lambda)$ (Proposition 6.4(d)). The eigenvalues are the diagonal entries $2, -3, 7$. Their sum is the trace, $6$, and their product is the determinant, $-42$.
+
+=== q6-006 6.1 mcq 1
+Q: Why does the definition of an eigenvector require $\mathbf{v} \ne \mathbf{0}$?
+- [x] Because $A\mathbf{0} = \lambda\mathbf{0}$ for **every** $\lambda$, so allowing $\mathbf{0}$ would make every number an eigenvalue.
+- [ ] Because the zero vector has no length.
+- [ ] Because $\lambda = 0$ is not allowed as an eigenvalue.
+- [ ] Because $A\mathbf{0}$ is undefined.
+- [ ] Because eigenvectors must be unit vectors.
+H: Try $\mathbf{v} = \mathbf{0}$ in $A\mathbf{v} = \lambda\mathbf{v}$.
+S: $A\mathbf{0} = \mathbf{0} = \lambda\mathbf{0}$ holds for any $\lambda$, so the condition would carry no information. Eigenvectors must be nonzero, but the eigenvalue $\lambda = 0$ **is** allowed: it occurs exactly when $A$ is singular. Eigenvectors need not be unit vectors, since any nonzero multiple of one is another.
+
+=== q6-007 6.1 fill 2
+Q: $A\mathbf{v} = 3\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$. Then $(A^3 - A)\mathbf{v} = c\,\mathbf{v}$. What is $c$?
+A: 24
+H: $A^k\mathbf{v} = \lambda^k\mathbf{v}$.
+S: By Proposition 6.4(a), $A^3\mathbf{v} = 27\mathbf{v}$, so $(A^3 - A)\mathbf{v} = 27\mathbf{v} - 3\mathbf{v} = 24\mathbf{v}$. In general, a polynomial $q(A)$ has eigenvalue $q(\lambda)$ on the same eigenvector. Here $q(\lambda) = \lambda^3 - \lambda$, and $q(3) = 24$. Entered as `024`.
+
+=== q6-008 6.1 mcq 1
+Q: $A$ is invertible and has eigenvalue $4$ with eigenvector $\mathbf{v}$. Which statement is true?
+- [x] $A^{-1}\mathbf{v} = \tfrac14\mathbf{v}$
+- [ ] $A^{-1}\mathbf{v} = 4\mathbf{v}$
+- [ ] $A^{-1}\mathbf{v} = -4\mathbf{v}$
+- [ ] $A^{-1}\mathbf{v} = \mathbf{0}$
+- [ ] $\mathbf{v}$ need not be an eigenvector of $A^{-1}$
+H: Apply $A^{-1}$ to both sides of $A\mathbf{v} = 4\mathbf{v}$.
+S: Applying $A^{-1}$ gives $\mathbf{v} = 4A^{-1}\mathbf{v}$, so $A^{-1}\mathbf{v} = \tfrac14\mathbf{v}$. The **same** eigenvector works for $A^{-1}$, with the reciprocal eigenvalue (Proposition 6.4(b)). Invertibility guarantees $\lambda \ne 0$, so dividing is allowed.
+
+=== q6-009 6.1 mcq 1
+Q: What are the eigenvalues of the reflection across the line $x_2 = x_1$, with matrix $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$?
+- [x] $1$ and $-1$
+- [ ] $0$ and $1$
+- [ ] $i$ and $-i$
+- [ ] $1$, twice
+- [ ] $0$, twice
+H: Which directions does a reflection leave alone, and which does it flip?
+S: Vectors **on** the mirror line, multiples of $(1, 1)$, are unchanged, so $\lambda = 1$. Vectors **perpendicular** to it, multiples of $(1, -1)$, are flipped, so $\lambda = -1$. Check: $\operatorname{tr} = 0 = 1 + (-1)$ and $\det = -1 = 1 \cdot (-1)$. Contrast the $90^\circ$ rotation, which has no real eigenvalues ($\pm i$).
+
+=== q6-010 6.1 mcq 2
+Q: The shear $N = \begin{bmatrix} 1 & 3 \\ 0 & 1 \end{bmatrix}$ has the double eigenvalue $\lambda = 1$. What is the dimension of its eigenspace $\operatorname{null}(N - I)$?
+- [x] $1$
+- [ ] $2$
+- [ ] $0$
+- [ ] $3$
+- [ ] It depends on the shear factor 3.
+H: $N - I = \begin{bmatrix} 0 & 3 \\ 0 & 0 \end{bmatrix}$. What is its rank?
+S: $N - I$ has rank 1, so by rank–nullity its null space has dimension $2 - 1 = 1$: only multiples of $(1, 0)$. A double root of $p(\lambda)$ does **not** guarantee two independent eigenvectors. This is why the shear is not diagonalizable (Example 6.3). Any nonzero shear factor gives the same answer.
+
+=== q6-011 6.1 multi 2
+Q: Let $E_\lambda = \operatorname{null}(A - \lambda I)$ be the eigenspace of an eigenvalue $\lambda$ of $A$. Which statements are true? Select all that apply.
+- [x] $E_\lambda$ is a subspace.
+- [x] $E_\lambda$ contains the zero vector.
+- [x] $E_0 = \operatorname{null}(A)$.
+- [ ] Every vector in $E_\lambda$ is an eigenvector.
+- [ ] $E_\lambda$ is always a line.
+H: An eigenspace is a null space. What does a null space always contain?
+S: - $E_\lambda = \operatorname{null}(A - \lambda I)$, and every null space is a subspace, so it contains $\mathbf{0}$.
+- With $\lambda = 0$, $E_0 = \operatorname{null}(A)$.
+- $\mathbf{0} \in E_\lambda$, but $\mathbf{0}$ is **not** an eigenvector. Only the nonzero vectors of $E_\lambda$ are.
+- $E_\lambda$ can be bigger than a line: for $A = I$, $E_1$ is the whole space.
+
+=== q6-012 6.1 fill 3
+Q: A $3 \times 3$ matrix $A$ has eigenvalues $1, 2, 4$. What is $\det(A^2 + I)$?
+A: 170
+H: The determinant is the product of the eigenvalues. What are the eigenvalues of $A^2 + I$?
+S: If $A\mathbf{v} = \lambda\mathbf{v}$, then $(A^2 + I)\mathbf{v} = (\lambda^2 + 1)\mathbf{v}$. So $A^2 + I$ has eigenvalues $2, 5, 17$, and by Theorem 6.8 its determinant is their product, $2 \cdot 5 \cdot 17 = 170$.
+
+Three distinct eigenvalues make $A$ diagonalizable, so these are all of the eigenvalues of $A^2 + I$, with multiplicity.
+
+=== q6-013 6.1 mcq 2
+Q: For which $k$ does $\begin{bmatrix} 1 & k \\ 1 & 1 \end{bmatrix}$ have $3$ as an eigenvalue?
+- [x] $k = 4$
+- [ ] $k = 3$
+- [ ] $k = 2$
+- [ ] $k = 9$
+- [ ] $k = -4$
+H: $3$ is an eigenvalue iff $A - 3I$ is singular.
+S: $\det(A - 3I) = \det\begin{bmatrix} -2 & k \\ 1 & -2 \end{bmatrix} = 4 - k$, which is zero iff $k = 4$. The other eigenvalue is then $\operatorname{tr}A - 3 = 2 - 3 = -1$. Check: $\det A = 1 - 4 = -3 = 3 \cdot (-1)$.
+
+=== q6-014 6.1 mcq 3
+Q: A square matrix satisfies $A^2 = A$ (a projection). Which numbers can be eigenvalues of $A$?
+- [x] Only $0$ and $1$
+- [ ] Only $1$
+- [ ] Only $0$
+- [ ] Only $1$ and $-1$
+- [ ] Any real number
+H: Apply $A^2 = A$ to an eigenvector.
+S: If $A\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$, then $A^2\mathbf{v} = \lambda^2\mathbf{v}$, and $A^2 = A$ gives $\lambda^2\mathbf{v} = \lambda\mathbf{v}$. So $\lambda^2 = \lambda$, i.e. $\lambda \in \{0, 1\}$.
+
+Both values occur for a projection onto a line in $\mathbb{R}^2$: vectors on the line have $\lambda = 1$, and vectors perpendicular to it have $\lambda = 0$. ($\pm 1$ is the answer for $A^2 = I$.)
+
+=== q6-015 6.1 mcq 1
+Q: What are the eigenvalues of $\begin{bmatrix} 2 & 6 \\ 1 & 3 \end{bmatrix}$?
+- [x] $0$ and $5$
+- [ ] $2$ and $3$
+- [ ] $1$ and $4$
+- [ ] $-1$ and $6$
+- [ ] $5$, twice
+H: Is the matrix singular? Then use the trace.
+S: The rows are proportional, so $\det A = 6 - 6 = 0$ and $0$ is an eigenvalue: $A$ is singular (Proposition 6.4(c)). The eigenvalues sum to $\operatorname{tr}A = 5$, so the other is $5$.
+
+=== q6-016 6.1 mcq 1
+Q: $A\mathbf{v} = -2\mathbf{v}$ for a nonzero $\mathbf{v}$. Geometrically, what does $A$ do to $\mathbf{v}$?
+- [x] It reverses $\mathbf{v}$'s direction and doubles its length.
+- [ ] It halves $\mathbf{v}$'s length and keeps its direction.
+- [ ] It rotates $\mathbf{v}$ by $90^\circ$.
+- [ ] It sends $\mathbf{v}$ to $\mathbf{0}$.
+- [ ] It keeps $\mathbf{v}$ unchanged.
+H: The sign of $\lambda$ controls direction; $|\lambda|$ controls length.
+S: An eigenvector is mapped to a multiple of itself. The length is scaled by $|\lambda| = 2$, and the direction is reversed because $\lambda < 0$.
+
+=== q6-017 6.1 mcq 2
+Q: A $2 \times 2$ matrix has trace $6$ and determinant $9$. What are its eigenvalues?
+- [x] $3$, twice
+- [ ] $6$ and $9$
+- [ ] $1$ and $9$
+- [ ] $2$ and $3$
+- [ ] $\pm 3$
+H: Solve $\lambda^2 - 6\lambda + 9 = 0$.
+S: $p(\lambda) = \lambda^2 - 6\lambda + 9 = (\lambda - 3)^2$, so $\lambda = 3$ is a double root. Whether the matrix is diagonalizable is a separate question. $3I$ is, but $\begin{bmatrix} 3 & 1 \\ 0 & 3 \end{bmatrix}$ is not.
+
+=== q6-018 6.1 mcq 2
+Q: What are the eigenvalues of $\begin{bmatrix} 7 & 1 \\ 1 & 7 \end{bmatrix}$?
+- [x] $6$ and $8$
+- [ ] $7$ and $1$
+- [ ] $7$, twice
+- [ ] $1$ and $3$
+- [ ] $48$ and $1$
+H: This is $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix} + 6I$, or use trace and determinant.
+S: Write the matrix as $J + 6I$ with $J = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, whose eigenvalues are $0$ and $2$. Adding $cI$ shifts every eigenvalue by $c$ (Proposition 6.4(a)), giving $6$ and $8$. Check: the trace is $14 = 6 + 8$ and the determinant is $49 - 1 = 48 = 6 \cdot 8$.
+
+=== q6-019 6.1 fill 2
+Q: A $3 \times 3$ matrix has eigenvalues $2$, $3$ and an unknown third eigenvalue. Its trace is $10$. What is $\det A$?
+A: 30
+H: Use the trace to find the third eigenvalue, then multiply.
+S: The trace is the sum of the eigenvalues: $2 + 3 + \lambda_3 = 10$, so $\lambda_3 = 5$. The determinant is their product: $2 \cdot 3 \cdot 5 = 30$, entered as `030`.
+
+=== q6-020 6.2 mcq 1
+Q: In the diagonalization $A = V\Lambda V^{-1}$, what are the columns of $V$ and the diagonal entries of $\Lambda$?
+- [x] The columns of $V$ are eigenvectors of $A$; $\Lambda$ holds the matching eigenvalues.
+- [ ] The columns of $V$ are the rows of $A$; $\Lambda$ holds the column sums.
+- [ ] The columns of $V$ are orthonormal; $\Lambda$ holds singular values.
+- [ ] $V$ is always the identity.
+- [ ] The columns of $V$ are eigenvalues; $\Lambda$ holds eigenvectors.
+H: $AV = V\Lambda$, read column by column.
+S: Column $i$ of $AV = V\Lambda$ says $A\mathbf{v}_i = \lambda_i\mathbf{v}_i$. So $V$'s columns are eigenvectors and $\Lambda = \operatorname{diag}(\lambda_1, \ldots, \lambda_n)$ holds their eigenvalues, in the same order. $V$ need not be orthogonal; that is extra structure, available for symmetric matrices.
+
+=== q6-021 6.2 mcq 1
+Q: $A = V\operatorname{diag}(2, -1)\,V^{-1}$. What is $A^4$?
+- [x] $V\operatorname{diag}(16, 1)\,V^{-1}$
+- [ ] $V\operatorname{diag}(8, -4)\,V^{-1}$
+- [ ] $V^4\operatorname{diag}(16, 1)\,V^{-4}$
+- [ ] $V\operatorname{diag}(16, -1)\,V^{-1}$
+- [ ] $\operatorname{diag}(16, 1)$
+H: The inner $V^{-1}V$ factors cancel.
+S: $A^4 = (V\Lambda V^{-1})(V\Lambda V^{-1})(V\Lambda V^{-1})(V\Lambda V^{-1}) = V\Lambda^4V^{-1}$, and $\Lambda^4 = \operatorname{diag}(2^4, (-1)^4) = \operatorname{diag}(16, 1)$. Powers of a diagonalizable matrix only require powering its eigenvalues.
+
+=== q6-022 6.2 fill 3
+Q: $A = \begin{bmatrix} 3 & 1 \\ 0 & 2 \end{bmatrix}$ has eigenvectors $(1, 0)$ for $\lambda = 3$ and $(1, -1)$ for $\lambda = 2$. Let $\mathbf{x} = (2, -1)$. What is the **first** component of $A^4\mathbf{x}$?
+A: 97
+H: Write $\mathbf{x}$ as a combination of the two eigenvectors, then apply $A^4$ to each piece.
+S: $(2, -1) = 1\cdot(1, 0) + 1\cdot(1, -1)$. Applying $A^4$ scales each eigenvector by $\lambda^4$:
+$$A^4\mathbf{x} = 3^4(1, 0) + 2^4(1, -1) = (81, 0) + (16, -16) = (97, -16).$$
+The first component is $97$, entered as `097`. This is diagonalization in action: change to eigenvector coordinates, scale, change back.
+
+=== q6-023 6.2 mcq 1
+Q: A $3 \times 3$ matrix has eigenvalues $1$, $2$ and $5$. Is it diagonalizable?
+- [x] Yes: $n$ distinct eigenvalues guarantee $n$ independent eigenvectors.
+- [ ] No: it would need to be symmetric.
+- [ ] Only if it is invertible.
+- [ ] Only if its eigenvectors are orthogonal.
+- [ ] It cannot be determined from the eigenvalues.
+H: Proposition 6.6.
+S: Eigenvectors for distinct eigenvalues are linearly independent (Proposition 6.6). Three distinct eigenvalues give 3 independent eigenvectors in $\mathbb{R}^3$, a basis, so the matrix is diagonalizable. Symmetry is not required; it just adds orthogonality.
+
+=== q6-024 6.2 mcq 2
+Q: Which matrix is **not** diagonalizable?
+- [x] $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+H: Look for a repeated eigenvalue with too few eigenvectors.
+S: - The shear $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ has the double eigenvalue 1, but its eigenspace is only the line through $(1, 0)$. There is no eigenbasis.
+- $I$ is already diagonal.
+- $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ and $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ are symmetric, so they are diagonalizable by the spectral theorem.
+- $\begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$ has distinct eigenvalues 1 and 3.
+
+=== q6-025 6.2 mcq 2
+Q: A square matrix has a **repeated** eigenvalue. What can you conclude?
+- [x] Nothing yet: it may or may not be diagonalizable.
+- [ ] It is not diagonalizable.
+- [ ] It is singular.
+- [ ] It is a multiple of the identity.
+- [ ] It is diagonalizable.
+H: Compare $I$ with the shear $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$.
+S: $I$ has eigenvalue 1 repeated and is diagonalizable, since every vector is an eigenvector. The shear has eigenvalue 1 repeated and is not. Distinct eigenvalues are *sufficient* for diagonalizability but not *necessary*. What matters is whether there are enough independent eigenvectors.
+
+=== q6-026 6.2 mcq 1
+Q: A $3 \times 3$ matrix has eigenvalues $2$, $-1$ and $3$. What are its trace and determinant?
+- [x] Trace $4$, determinant $-6$
+- [ ] Trace $-6$, determinant $4$
+- [ ] Trace $6$, determinant $6$
+- [ ] Trace $4$, determinant $6$
+- [ ] They cannot be found from the eigenvalues.
+H: Theorem 6.8.
+S: The trace is the sum of the eigenvalues, $2 - 1 + 3 = 4$, and the determinant is their product, $2 \cdot (-1) \cdot 3 = -6$ (Theorem 6.8).
+
+=== q6-027 6.2 mcq 2
+Q: A $2 \times 2$ diagonalizable matrix $A$ has eigenvalues $0.9$ and $0.5$. What happens to $A^k\mathbf{x}$ as $k \to \infty$, for any $\mathbf{x}$?
+- [x] It tends to $\mathbf{0}$.
+- [ ] It grows without bound.
+- [ ] It stays the same length.
+- [ ] It converges to the eigenvector for $0.5$.
+- [ ] It oscillates forever.
+H: Write $\mathbf{x}$ in eigenvector coordinates; $A^k$ multiplies them by $0.9^k$ and $0.5^k$.
+S: With $\mathbf{x} = c_1\mathbf{v}_1 + c_2\mathbf{v}_2$, we get $A^k\mathbf{x} = c_1(0.9)^k\mathbf{v}_1 + c_2(0.5)^k\mathbf{v}_2$. Both factors tend to 0, so $A^k\mathbf{x} \to \mathbf{0}$. The slower decay, $0.9^k$, dominates, so the *direction* of $A^k\mathbf{x}$ approaches $\mathbf{v}_1$ (if $c_1 \ne 0$).
+
+This is the vanishing-gradient picture. With an eigenvalue above 1 in absolute value, the vector would explode instead.
+
+=== q6-028 6.2 fill 2
+Q: $A = V\operatorname{diag}(2, 3)\,V^{-1}$ is a $2 \times 2$ matrix. What is $\det(A^3)$?
+A: 216
+H: $\det(A^3) = (\det A)^3$, and $\det A$ is the product of the eigenvalues.
+S: $\det A = 2 \cdot 3 = 6$, so $\det(A^3) = 6^3 = 216$. Equivalently, $A^3$ has eigenvalues $8$ and $27$, with product $216$.
+
+=== q6-029 6.2 mcq 2
+Q: $\mathbf{v}_1$ and $\mathbf{v}_2$ are eigenvectors of $A$ with eigenvalues $2$ and $5$. Can $\mathbf{v}_1 = 3\mathbf{v}_2$?
+- [x] No: then $A\mathbf{v}_1$ would equal both $2\mathbf{v}_1$ and $5\mathbf{v}_1$, forcing $\mathbf{v}_1 = \mathbf{0}$.
+- [ ] Yes, eigenvectors are only defined up to scaling.
+- [ ] Yes, but only if $A$ is symmetric.
+- [ ] Only if $A$ is singular.
+- [ ] Only if the eigenvalues differ by a factor of 3.
+H: Compute $A\mathbf{v}_1$ two ways.
+S: If $\mathbf{v}_1 = 3\mathbf{v}_2$, then $A\mathbf{v}_1 = 3A\mathbf{v}_2 = 15\mathbf{v}_2 = 5\mathbf{v}_1$. But also $A\mathbf{v}_1 = 2\mathbf{v}_1$. So $3\mathbf{v}_1 = \mathbf{0}$ and $\mathbf{v}_1 = \mathbf{0}$, which contradicts its being an eigenvector. This is the two-vector case of Proposition 6.6: eigenvectors for distinct eigenvalues are independent.
+
+=== q6-030 6.2 mcq 1
+Q: In the basis of eigenvectors of a diagonalizable $A$, how does $A$ act on coordinates?
+- [x] It scales each coordinate by the corresponding eigenvalue.
+- [ ] It rotates the coordinates.
+- [ ] It permutes the coordinates.
+- [ ] It adds the eigenvalues to the coordinates.
+- [ ] It sets all but one coordinate to zero.
+H: Read $A\mathbf{x} = V\Lambda V^{-1}\mathbf{x}$ from right to left.
+S: $V^{-1}\mathbf{x}$ gives the coordinates of $\mathbf{x}$ in the eigenbasis. $\Lambda$ scales coordinate $i$ by $\lambda_i$, and $V$ converts back. In eigenvector coordinates, $A$ is just the diagonal matrix $\Lambda$.
+
+=== q6-031 6.2 fill 3
+Q: A sequence satisfies $a_0 = 0$, $a_1 = 1$ and $a_{k+1} = 3a_k - 2a_{k-1}$. Using $\begin{bmatrix} a_{k+1} \\ a_k \end{bmatrix} = \begin{bmatrix} 3 & -2 \\ 1 & 0 \end{bmatrix}\begin{bmatrix} a_k \\ a_{k-1} \end{bmatrix}$ and diagonalization, find $a_8$.
+A: 255
+H: The eigenvalues are the roots of $\lambda^2 - 3\lambda + 2$. Then $a_k = \alpha\cdot1^k + \beta\cdot2^k$.
+S: The matrix has $p(\lambda) = \lambda^2 - 3\lambda + 2 = (\lambda - 1)(\lambda - 2)$, so its eigenvalues are 1 and 2. Diagonalizing shows $a_k = \alpha + \beta\,2^k$ for constants fixed by the start: $a_0 = \alpha + \beta = 0$ and $a_1 = \alpha + 2\beta = 1$ give $\beta = 1$, $\alpha = -1$. So
+$$a_k = 2^k - 1, \qquad a_8 = 256 - 1 = 255.$$
+Check the first terms: $0, 1, 3, 7, 15, \ldots$, and indeed $3 \cdot 7 - 2 \cdot 3 = 15$.
+
+=== q6-032 6.2 mcq 2
+Q: $A = V\operatorname{diag}(1, -1)\,V^{-1}$. What is $A^2$?
+- [x] $I$
+- [ ] $A$
+- [ ] $-I$
+- [ ] $0$
+- [ ] $V^2$
+H: $A^2 = V\Lambda^2V^{-1}$.
+S: $\Lambda^2 = \operatorname{diag}(1, 1) = I$, so $A^2 = VIV^{-1} = I$. Such an $A$ is an involution, like a (possibly oblique) reflection.
+
+=== q6-033 6.2 mcq 1
+Q: Using the contest tip, find the eigenvalues of a $2 \times 2$ matrix with trace $1$ and determinant $-6$.
+- [x] $3$ and $-2$
+- [ ] $-3$ and $2$
+- [ ] $6$ and $-1$
+- [ ] $1$ and $-6$
+- [ ] $2$ and $3$
+H: Roots of $\lambda^2 - (\operatorname{tr})\lambda + \det$.
+S: $\lambda^2 - \lambda - 6 = (\lambda - 3)(\lambda + 2)$, so $\lambda = 3$ or $-2$. Check: the sum is $1$ and the product is $-6$. A negative determinant always means the eigenvalues have opposite signs.
+
+=== q6-034 6.2 mcq 2
+Q: A recurrent network applies the same symmetric matrix 20 times. Its largest eigenvalue in absolute value is $1.5$. Roughly how much can a vector's length be multiplied by?
+- [x] About $3 \times 10^3$
+- [ ] About $30$
+- [ ] About $1.5$
+- [ ] About $10^{6}$
+- [ ] It must shrink.
+H: Along the top eigenvector, each application multiplies the length by $1.5$.
+S: Along the top eigenvector, $A^{20}\mathbf{x} = 1.5^{20}\mathbf{x}$, and $1.5^{20} \approx 3325$. Repeated multiplication by the same matrix makes signals and gradients explode when $|\lambda_{\max}| > 1$, and vanish when all $|\lambda| < 1$.
+
+=== q6-035 6.2 multi 3
+Q: Which statements are true? Select all that apply.
+- [x] A diagonalizable matrix can be singular.
+- [x] Every real symmetric matrix is diagonalizable.
+- [x] A matrix with $n$ distinct eigenvalues is diagonalizable.
+- [ ] Every invertible matrix is diagonalizable.
+- [ ] The $90^\circ$ rotation is diagonalizable using real matrices.
+H: Think of $\operatorname{diag}(0, 1)$, the shear, and the rotation.
+S: - $\operatorname{diag}(0, 1)$ is diagonal, hence diagonalizable, and singular.
+- The spectral theorem gives $A = Q\Lambda Q^\top$ for any symmetric $A$.
+- Proposition 6.6 handles $n$ distinct eigenvalues.
+- The shear $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ is invertible (determinant 1) but not diagonalizable.
+- The $90^\circ$ rotation has eigenvalues $\pm i$, so no real eigenvectors. It is diagonalizable only over $\mathbb{C}$.
+
+=== q6-036 6.3 mcq 1
+Q: $A$ is real symmetric, and $\mathbf{u}, \mathbf{v}$ are eigenvectors with **different** eigenvalues. What must be true?
+- [x] $\mathbf{u}\cdot\mathbf{v} = 0$
+- [ ] $\mathbf{u} = \mathbf{v}$
+- [ ] $\mathbf{u}$ and $\mathbf{v}$ are parallel
+- [ ] $\|\mathbf{u}\| = \|\mathbf{v}\|$
+- [ ] $\mathbf{u} + \mathbf{v}$ is also an eigenvector
+H: Spectral theorem, part (b).
+S: For symmetric $A$, eigenvectors with different eigenvalues are **orthogonal**. For non-symmetric matrices this fails, as Example 6.7's $(1,1)$ and $(1,-2)$ show. $\mathbf{u} + \mathbf{v}$ is not an eigenvector when the eigenvalues differ.
+
+=== q6-037 6.3 mcq 2
+Q: A symmetric $2 \times 2$ matrix has eigenvector $(3, 4)$ with eigenvalue $2$, and a different second eigenvalue. Which vector is an eigenvector for the second eigenvalue?
+- [x] $(4, -3)$
+- [ ] $(3, 4)$
+- [ ] $(4, 3)$
+- [ ] $(-3, -4)$
+- [ ] $(1, 1)$
+H: For symmetric matrices, eigenvectors for different eigenvalues are orthogonal.
+S: The second eigenvector must be orthogonal to $(3, 4)$, and in $\mathbb{R}^2$ that leaves only the multiples of $(4, -3)$. Check: $(3,4)\cdot(4,-3) = 12 - 12 = 0$. $(-3,-4)$ is a multiple of $(3,4)$, so it belongs to the eigenvalue 2.
+
+=== q6-038 6.3 fill 2
+Q: $A = Q\Lambda Q^\top$ with $Q$ orthogonal and $\Lambda = \operatorname{diag}(1, 2, 3)$. What is $\operatorname{tr}(A^2)$?
+A: 14
+H: $A^2 = Q\Lambda^2Q^\top$, and the trace is the sum of the eigenvalues.
+S: $A^2 = Q\Lambda Q^\top Q\Lambda Q^\top = Q\Lambda^2Q^\top$, which has eigenvalues $1, 4, 9$. So $\operatorname{tr}(A^2) = 14$, entered as `014`. Since $A$ is symmetric, this is also $\|A\|_F^2 = \operatorname{tr}(A^\top A)$.
+
+=== q6-039 6.3 mcq 2
+Q: A symmetric $2 \times 2$ matrix has eigenvalue $4$ with unit eigenvector $\mathbf{q}_1 = \tfrac{1}{\sqrt2}(1, 1)$, and eigenvalue $2$ with $\mathbf{q}_2 = \tfrac{1}{\sqrt2}(1, -1)$. What is $A$?
+- [x] $\begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & 0 \\ 0 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & -1 \\ -1 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 3 \\ 3 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$
+H: Use the sum form $A = \sum_i \lambda_i\mathbf{q}_i\mathbf{q}_i^\top$.
+S: $\mathbf{q}_1\mathbf{q}_1^\top = \tfrac12\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ and $\mathbf{q}_2\mathbf{q}_2^\top = \tfrac12\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$. So
+$$A = 4\cdot\tfrac12\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix} + 2\cdot\tfrac12\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix} = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}.$$
+Check: $A(1,1) = (4,4)$ and $A(1,-1) = (2,-2)$. $\begin{bmatrix} 3 & -1 \\ -1 & 3 \end{bmatrix}$ swaps which eigenvector gets which eigenvalue.
+
+=== q6-040 6.3 mcq 2
+Q: Which matrix is **guaranteed** to have only real eigenvalues?
+- [x] $\begin{bmatrix} 1 & 5 \\ 5 & -2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & -2 \\ 3 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & -5 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ -1 & 1 \end{bmatrix}$
+H: Which one is symmetric?
+S: Only $\begin{bmatrix} 1 & 5 \\ 5 & -2 \end{bmatrix}$ is symmetric, and the spectral theorem says real symmetric matrices have real eigenvalues. The others all have complex eigenvalues. For example, $\begin{bmatrix} 1 & -2 \\ 3 & 1 \end{bmatrix}$ has $\lambda^2 - 2\lambda + 7$, whose discriminant $4 - 28$ is negative.
+
+=== q6-041 6.3 mcq 1
+Q: A symmetric $2 \times 2$ matrix has eigenvalues $3$ and $1$. What is the image of the unit circle under it?
+- [x] An ellipse with semi-axes of lengths 3 and 1, pointing along the eigenvectors
+- [ ] A circle of radius 3
+- [ ] A circle of radius 2
+- [ ] An ellipse with semi-axes along the coordinate axes, whatever the eigenvectors
+- [ ] A line segment
+H: Rotate, stretch, rotate back.
+S: $A = Q\Lambda Q^\top$ rotates into eigenvector coordinates, stretches the axes by 3 and 1, and rotates back. The unit circle becomes an ellipse whose axes point along the orthonormal eigenvectors, with semi-axes 3 and 1 (Figure 6.1). It would be a segment only if an eigenvalue were 0.
+
+=== q6-042 6.3 mcq 3
+Q: The proof that eigenvectors of a symmetric matrix with eigenvalues $\lambda \ne \mu$ are orthogonal computes $\lambda\,\mathbf{u}^\top\mathbf{v} = (A\mathbf{u})^\top\mathbf{v} = \mathbf{u}^\top A^\top\mathbf{v} = \mathbf{u}^\top A\mathbf{v} = \mu\,\mathbf{u}^\top\mathbf{v}$. Which equality uses symmetry?
+- [x] $\mathbf{u}^\top A^\top\mathbf{v} = \mathbf{u}^\top A\mathbf{v}$
+- [ ] $\lambda\,\mathbf{u}^\top\mathbf{v} = (A\mathbf{u})^\top\mathbf{v}$
+- [ ] $(A\mathbf{u})^\top\mathbf{v} = \mathbf{u}^\top A^\top\mathbf{v}$
+- [ ] $\mathbf{u}^\top A\mathbf{v} = \mu\,\mathbf{u}^\top\mathbf{v}$
+- [ ] None of them; symmetry is not needed.
+H: Which step replaces $A^\top$ by $A$?
+S: The steps are, in order: $A\mathbf{u} = \lambda\mathbf{u}$; then the transpose rule $(XY)^\top = Y^\top X^\top$, valid for any matrix; then **$A^\top = A$**; then $A\mathbf{v} = \mu\mathbf{v}$. Only the third uses symmetry. Then $(\lambda - \mu)\,\mathbf{u}^\top\mathbf{v} = 0$ with $\lambda \ne \mu$ gives orthogonality. Without symmetry the conclusion fails.
+
+=== q6-043 6.3 mcq 2
+Q: A symmetric $3 \times 3$ matrix is $A = 5\,\mathbf{q}_1\mathbf{q}_1^\top + 0\,\mathbf{q}_2\mathbf{q}_2^\top + 2\,\mathbf{q}_3\mathbf{q}_3^\top$ with orthonormal $\mathbf{q}_i$. What is $\operatorname{rank}(A)$?
+- [x] $2$
+- [ ] $3$
+- [ ] $1$
+- [ ] $7$
+- [ ] $0$
+H: Count the nonzero eigenvalues.
+S: The column space of $A$ is spanned by $\mathbf{q}_1$ and $\mathbf{q}_3$, the eigenvectors with nonzero eigenvalues, and $\mathbf{q}_2$ is in the null space. So $\operatorname{rank}A = 2$. For a symmetric matrix, the rank equals the number of nonzero eigenvalues.
+
+=== q6-044 6.3 fill 3
+Q: A symmetric $3 \times 3$ matrix has eigenvalues $3, 3, -1$. What is $\|A\|_F^2$?
+A: 19
+H: $\|A\|_F^2 = \operatorname{tr}(A^\top A) = \operatorname{tr}(A^2)$ for symmetric $A$.
+S: $\|A\|_F^2 = \operatorname{tr}(A^\top A) = \operatorname{tr}(A^2)$, the sum of the eigenvalues of $A^2 = Q\Lambda^2Q^\top$:
+$$9 + 9 + 1 = 19.$$
+For symmetric matrices, $\|A\|_F^2 = \sum_i\lambda_i^2$. Squaring kills the sign of the negative eigenvalue.
+
+=== q6-045 6.3 mcq 1
+Q: $A$ is symmetric, with $A = Q\Lambda Q^\top$ ($Q$ orthogonal). What is $Q^\top AQ$?
+- [x] $\Lambda$
+- [ ] $A$
+- [ ] $I$
+- [ ] $Q\Lambda$
+- [ ] $\Lambda^{-1}$
+H: Use $Q^\top Q = I$.
+S: $Q^\top AQ = Q^\top Q\Lambda Q^\top Q = \Lambda$. In the orthonormal eigenvector basis, $A$ is diagonal.
+
+=== q6-046 6.3 multi 2
+Q: Which of these matrices are always **symmetric**, and therefore orthogonally diagonalizable by the spectral theorem? Select all that apply.
+- [x] A covariance matrix
+- [x] A Gram matrix $XX^\top$
+- [x] The Hessian of a function with continuous second derivatives
+- [ ] A $90^\circ$ rotation matrix
+- [ ] An upper triangular matrix with distinct diagonal entries
+H: Check $A^\top = A$ for each.
+S: Covariance matrices, Gram and kernel matrices, and Hessians (mixed partials commute) are symmetric. The book lists them as the main examples.
+
+- The rotation $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ is not symmetric and has no real eigenvalues.
+- A triangular matrix with distinct diagonal entries is diagonalizable, but generally not *orthogonally*, because its eigenvectors need not be orthogonal.
+
+=== q6-047 6.3 mcq 3
+Q: $A$ is real **symmetric** and $A^2 = 0$. What can you conclude?
+- [x] $A = 0$
+- [ ] $A$ can be $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$
+- [ ] $A$ is invertible
+- [ ] $A = I$
+- [ ] Nothing in particular
+H: What are the eigenvalues of $A$, and what is $Q\Lambda Q^\top$ then?
+S: Each eigenvalue satisfies $\lambda^2 = 0$, so all eigenvalues are 0. Then $A = Q\Lambda Q^\top = Q\,0\,Q^\top = 0$.
+
+Without symmetry this fails: $N = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ has $N^2 = 0$, but it is not symmetric, hence not an option. Another route: $0 = \operatorname{tr}(A^2) = \operatorname{tr}(A^\top A) = \|A\|_F^2$.
+
+=== q6-048 6.3 mcq 2
+Q: $A = \operatorname{diag}(2, 5, 5)$. Which vector is an eigenvector for $\lambda = 5$?
+- [x] $(0, 3, -4)$
+- [ ] $(1, 0, 0)$
+- [ ] $(1, 1, 1)$
+- [ ] $(1, 3, 4)$
+- [ ] $(5, 5, 5)$
+H: The eigenspace for 5 is the whole plane spanned by $\mathbf{e}_2$ and $\mathbf{e}_3$.
+S: The eigenspace of 5 is $\operatorname{null}(A - 5I) = \{(0, y, z)\}$, a plane. Any nonzero vector in it is an eigenvector: $A(0,3,-4) = (0,15,-20) = 5(0,3,-4)$. Vectors with a nonzero first component mix in the eigenvalue 2, so they fail. A repeated eigenvalue of a symmetric matrix gives a whole eigen*space*, inside which any orthonormal basis works.
+
+=== q6-049 6.3 fill 3
+Q: Let $J$ be the $4 \times 4$ all-ones matrix $\mathbf{1}\mathbf{1}^\top$. What is $\det(I + 2J)$?
+A: 9
+H: Find the eigenvalues of $J$ first: it has rank 1, and $J\mathbf{1} = 4\cdot\mathbf{1}$.
+S: $J = \mathbf{1}\mathbf{1}^\top$ has rank 1, so 0 is an eigenvalue with a 3-dimensional eigenspace (the vectors orthogonal to $\mathbf{1}$). Also $J\mathbf{1} = 4\cdot\mathbf{1}$, so 4 is an eigenvalue. The eigenvalues of $J$ are $4, 0, 0, 0$.
+
+$I + 2J$ has eigenvalues $1 + 2\lambda$: $9, 1, 1, 1$. The determinant is their product, $9$, entered as `009`.
+
+=== q6-050 6.3 mcq 2
+Q: A symmetric $2 \times 2$ matrix has eigenvalues $2$ and $0$, with unit eigenvector $\tfrac{1}{\sqrt2}(1, 1)$ for $\lambda = 2$. What is the matrix?
+- [x] $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 0 \\ 0 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 2 \\ 2 & 0 \end{bmatrix}$
+H: Only one term of $\sum_i\lambda_i\mathbf{q}_i\mathbf{q}_i^\top$ survives.
+S: $A = 2\,\mathbf{q}\mathbf{q}^\top + 0\cdot(\ldots) = 2\cdot\tfrac12\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix} = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$. Check: $A(1,1) = (2,2)$ and $A(1,-1) = (0,0)$. $\begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$ forgets that $\mathbf{q}$ is normalised and has eigenvalue 4.

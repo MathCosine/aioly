@@ -1,82 +1,488 @@
 [
-  {"n": 1, "title": "The Contest Workspace: Colab, Markdown, and LaTeX", "sections": [
-    {"id": "1.1", "title": "Google Colab: Your Contest Workspace", "subs": [
-      ["1.1.1", "What a notebook is"],
-      ["1.1.2", "Running cells"],
-      ["1.1.3", "Hidden state: the classic notebook bug"],
-      ["1.1.4", "The runtime and its files"]]},
-    {"id": "1.2", "title": "Markdown and LaTeX in Text Cells", "subs": [
-      ["1.2.1", "Markdown basics"],
-      ["1.2.2", "Inline and display mathematics"],
-      ["1.2.3", "The math vocabulary you will use all year"],
-      ["1.2.4", "Matrices, multi-line derivations, and cases"],
-      ["1.2.5", "Writing a complete answer"]]}
-  ]},
-  {"n": 2, "title": "Python for Machine Learning", "sections": [
-    {"id": "2.1", "title": "Values, types, and arithmetic", "subs": []},
-    {"id": "2.2", "title": "Variables are names", "subs": []},
-    {"id": "2.3", "title": "Strings and formatted output", "subs": []},
-    {"id": "2.4", "title": "Lists, and the most important pitfall in Python", "subs": []},
-    {"id": "2.5", "title": "Tuples, dictionaries, and sets", "subs": []},
-    {"id": "2.6", "title": "Control flow", "subs": []},
-    {"id": "2.7", "title": "Comprehensions", "subs": []},
-    {"id": "2.8", "title": "Functions", "subs": []},
-    {"id": "2.9", "title": "Errors and debugging", "subs": []},
-    {"id": "2.10", "title": "Modules and imports", "subs": []},
-    {"id": "2.11", "title": "Classes and Objects", "subs": [
-      ["2.11.1", "Defining a class"],
-      ["2.11.2", "Inheritance and the fit/predict pattern"],
-      ["2.11.3", "Callable objects"]]}
-  ]},
-  {"n": 3, "title": "Vectors, Matrices, and Linear Maps", "sections": [
-    {"id": "3.1", "title": "Vectors", "subs": [
-      ["3.1.1", "What is a vector?"],
-      ["3.1.2", "Addition, scaling, and linear combinations"],
-      ["3.1.3", "Span, subspaces, independence, and bases"],
-      ["3.1.4", "The dot product, length, and angle"],
-      ["3.1.5", "Norms: other ways to measure size"]]},
-    {"id": "3.2", "title": "Matrices", "subs": [
-      ["3.2.1", "Definitions and special matrices"],
-      ["3.2.2", "Matrix–vector products"],
-      ["3.2.3", "Matrix multiplication"],
-      ["3.2.4", "The trace and the Frobenius norm"],
-      ["3.2.5", "The elementwise product"]]},
-    {"id": "3.3", "title": "Linear and Affine Maps", "subs": [
-      ["3.3.1", "Linear maps are matrices"],
-      ["3.3.2", "Composition is multiplication"],
-      ["3.3.3", "Affine maps"],
-      ["3.3.4", "Homogeneous coordinates and the bias trick"]]}
-  ]},
-  {"n": 4, "title": "Linear Systems, Determinants, and Projections", "sections": [
-    {"id": "4.1", "title": "Linear Systems and Rank", "subs": [
-      ["4.1.1", "Three pictures of Ax = b"],
-      ["4.1.2", "Column space and null space"],
-      ["4.1.3", "Gaussian elimination"],
-      ["4.1.4", "Rank"]]},
-    {"id": "4.2", "title": "Inverses and Determinants", "subs": [
-      ["4.2.1", "The inverse of a matrix"],
-      ["4.2.2", "Determinants"]]},
-    {"id": "4.3", "title": "Orthogonality and Projections", "subs": [
-      ["4.3.1", "Orthogonal and orthonormal sets"],
-      ["4.3.2", "Projection onto a line"],
-      ["4.3.3", "Projection onto a subspace: least squares"],
-      ["4.3.4", "Orthogonal matrices"],
-      ["4.3.5", "The Gram–Schmidt process"]]}
-  ]},
-  {"n": 5, "title": "NumPy", "sections": [
-    {"id": "5.1", "title": "NumPy Fundamentals", "subs": [
-      ["5.1.1", "Why NumPy?"],
-      ["5.1.2", "Arrays, dtypes and shapes"],
-      ["5.1.3", "Indexing, slicing, masks and views"],
-      ["5.1.4", "Elementwise operations and matrix products"],
-      ["5.1.5", "Aggregations and axes"],
-      ["5.1.6", "Broadcasting"],
-      ["5.1.7", "Linear algebra with np.linalg"],
-      ["5.1.8", "Random numbers and reproducibility"]]},
-    {"id": "5.2", "title": "Vectorization Lab", "subs": [
-      ["5.2.1", "Pairwise distances"],
-      ["5.2.2", "Projection and least squares"],
-      ["5.2.3", "Gram–Schmidt and QR from scratch"],
-      ["5.2.4", "Transforming point clouds"]]}
-  ]}
+  {
+    "n": 1,
+    "title": "The Contest Workspace: Colab, Markdown, and LaTeX",
+    "sections": [
+      {
+        "id": "1.1",
+        "title": "Google Colab: Your Contest Workspace",
+        "subs": [
+          [
+            "1.1.1",
+            "What a notebook is"
+          ],
+          [
+            "1.1.2",
+            "Running cells"
+          ],
+          [
+            "1.1.3",
+            "Hidden state: the classic notebook bug"
+          ],
+          [
+            "1.1.4",
+            "The runtime and its files"
+          ]
+        ]
+      },
+      {
+        "id": "1.2",
+        "title": "Markdown and LaTeX in Text Cells",
+        "subs": [
+          [
+            "1.2.1",
+            "Markdown basics"
+          ],
+          [
+            "1.2.2",
+            "Inline and display mathematics"
+          ],
+          [
+            "1.2.3",
+            "The math vocabulary you will use all year"
+          ],
+          [
+            "1.2.4",
+            "Matrices, multi-line derivations, and cases"
+          ],
+          [
+            "1.2.5",
+            "Writing a complete answer"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 2,
+    "title": "Python for Machine Learning",
+    "sections": [
+      {
+        "id": "2.1",
+        "title": "Values, types, and arithmetic",
+        "subs": []
+      },
+      {
+        "id": "2.2",
+        "title": "Variables are names",
+        "subs": []
+      },
+      {
+        "id": "2.3",
+        "title": "Strings and formatted output",
+        "subs": []
+      },
+      {
+        "id": "2.4",
+        "title": "Lists, and the most important pitfall in Python",
+        "subs": []
+      },
+      {
+        "id": "2.5",
+        "title": "Tuples, dictionaries, and sets",
+        "subs": []
+      },
+      {
+        "id": "2.6",
+        "title": "Control flow",
+        "subs": []
+      },
+      {
+        "id": "2.7",
+        "title": "Comprehensions",
+        "subs": []
+      },
+      {
+        "id": "2.8",
+        "title": "Functions",
+        "subs": []
+      },
+      {
+        "id": "2.9",
+        "title": "Errors and debugging",
+        "subs": []
+      },
+      {
+        "id": "2.10",
+        "title": "Modules and imports",
+        "subs": []
+      },
+      {
+        "id": "2.11",
+        "title": "Classes and Objects",
+        "subs": [
+          [
+            "2.11.1",
+            "Defining a class"
+          ],
+          [
+            "2.11.2",
+            "Inheritance and the fit/predict pattern"
+          ],
+          [
+            "2.11.3",
+            "Callable objects"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 3,
+    "title": "Vectors, Matrices, and Linear Maps",
+    "sections": [
+      {
+        "id": "3.1",
+        "title": "Vectors",
+        "subs": [
+          [
+            "3.1.1",
+            "What is a vector?"
+          ],
+          [
+            "3.1.2",
+            "Addition, scaling, and linear combinations"
+          ],
+          [
+            "3.1.3",
+            "Span, subspaces, independence, and bases"
+          ],
+          [
+            "3.1.4",
+            "The dot product, length, and angle"
+          ],
+          [
+            "3.1.5",
+            "Norms: other ways to measure size"
+          ]
+        ]
+      },
+      {
+        "id": "3.2",
+        "title": "Matrices",
+        "subs": [
+          [
+            "3.2.1",
+            "Definitions and special matrices"
+          ],
+          [
+            "3.2.2",
+            "Matrix–vector products"
+          ],
+          [
+            "3.2.3",
+            "Matrix multiplication"
+          ],
+          [
+            "3.2.4",
+            "The trace and the Frobenius norm"
+          ],
+          [
+            "3.2.5",
+            "The elementwise product"
+          ]
+        ]
+      },
+      {
+        "id": "3.3",
+        "title": "Linear and Affine Maps",
+        "subs": [
+          [
+            "3.3.1",
+            "Linear maps are matrices"
+          ],
+          [
+            "3.3.2",
+            "Composition is multiplication"
+          ],
+          [
+            "3.3.3",
+            "Affine maps"
+          ],
+          [
+            "3.3.4",
+            "Homogeneous coordinates and the bias trick"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "title": "Linear Systems, Determinants, and Projections",
+    "sections": [
+      {
+        "id": "4.1",
+        "title": "Linear Systems and Rank",
+        "subs": [
+          [
+            "4.1.1",
+            "Three pictures of Ax = b"
+          ],
+          [
+            "4.1.2",
+            "Column space and null space"
+          ],
+          [
+            "4.1.3",
+            "Gaussian elimination"
+          ],
+          [
+            "4.1.4",
+            "Rank"
+          ]
+        ]
+      },
+      {
+        "id": "4.2",
+        "title": "Inverses and Determinants",
+        "subs": [
+          [
+            "4.2.1",
+            "The inverse of a matrix"
+          ],
+          [
+            "4.2.2",
+            "Determinants"
+          ]
+        ]
+      },
+      {
+        "id": "4.3",
+        "title": "Orthogonality and Projections",
+        "subs": [
+          [
+            "4.3.1",
+            "Orthogonal and orthonormal sets"
+          ],
+          [
+            "4.3.2",
+            "Projection onto a line"
+          ],
+          [
+            "4.3.3",
+            "Projection onto a subspace: least squares"
+          ],
+          [
+            "4.3.4",
+            "Orthogonal matrices"
+          ],
+          [
+            "4.3.5",
+            "The Gram–Schmidt process"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "title": "NumPy",
+    "sections": [
+      {
+        "id": "5.1",
+        "title": "NumPy Fundamentals",
+        "subs": [
+          [
+            "5.1.1",
+            "Why NumPy?"
+          ],
+          [
+            "5.1.2",
+            "Arrays, dtypes and shapes"
+          ],
+          [
+            "5.1.3",
+            "Indexing, slicing, masks and views"
+          ],
+          [
+            "5.1.4",
+            "Elementwise operations and matrix products"
+          ],
+          [
+            "5.1.5",
+            "Aggregations and axes"
+          ],
+          [
+            "5.1.6",
+            "Broadcasting"
+          ],
+          [
+            "5.1.7",
+            "Linear algebra with np.linalg"
+          ],
+          [
+            "5.1.8",
+            "Random numbers and reproducibility"
+          ]
+        ]
+      },
+      {
+        "id": "5.2",
+        "title": "Vectorization Lab",
+        "subs": [
+          [
+            "5.2.1",
+            "Pairwise distances"
+          ],
+          [
+            "5.2.2",
+            "Projection and least squares"
+          ],
+          [
+            "5.2.3",
+            "Gram–Schmidt and QR from scratch"
+          ],
+          [
+            "5.2.4",
+            "Transforming point clouds"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 6,
+    "title": "Linear Algebra II: Eigenvalues, Definiteness, and the SVD",
+    "sections": [
+      {
+        "id": "6.1",
+        "title": "Eigenvalues and eigenvectors",
+        "subs": []
+      },
+      {
+        "id": "6.2",
+        "title": "Diagonalization",
+        "subs": []
+      },
+      {
+        "id": "6.3",
+        "title": "Symmetric matrices and the spectral theorem",
+        "subs": []
+      },
+      {
+        "id": "6.4",
+        "title": "Quadratic forms and positive definite matrices",
+        "subs": []
+      },
+      {
+        "id": "6.5",
+        "title": "The singular value decomposition",
+        "subs": []
+      },
+      {
+        "id": "6.6",
+        "title": "Eigenvalues and the SVD in NumPy",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "title": "Multivariable and Matrix Calculus",
+    "sections": [
+      {
+        "id": "7.1",
+        "title": "Derivatives as linear approximations",
+        "subs": []
+      },
+      {
+        "id": "7.2",
+        "title": "Partial derivatives and the gradient",
+        "subs": []
+      },
+      {
+        "id": "7.3",
+        "title": "Jacobians and the chain rule",
+        "subs": []
+      },
+      {
+        "id": "7.4",
+        "title": "A matrix-calculus toolkit",
+        "subs": []
+      },
+      {
+        "id": "7.5",
+        "title": "Second derivatives and the Hessian",
+        "subs": []
+      },
+      {
+        "id": "7.6",
+        "title": "Checking gradients numerically",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 8,
+    "title": "Probability and Statistics",
+    "sections": [
+      {
+        "id": "8.1",
+        "title": "Probability and conditional probability",
+        "subs": []
+      },
+      {
+        "id": "8.2",
+        "title": "Random variables, expectation, and variance",
+        "subs": []
+      },
+      {
+        "id": "8.3",
+        "title": "Random vectors and the multivariate Gaussian",
+        "subs": []
+      },
+      {
+        "id": "8.4",
+        "title": "Estimation: maximum likelihood and MAP",
+        "subs": []
+      },
+      {
+        "id": "8.5",
+        "title": "Limit theorems and concentration inequalities",
+        "subs": []
+      },
+      {
+        "id": "8.6",
+        "title": "Simulation with NumPy",
+        "subs": []
+      },
+      {
+        "id": "8.7",
+        "title": "Tabular data with pandas",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "title": "Convex Optimization",
+    "sections": [
+      {
+        "id": "9.1",
+        "title": "Convex sets and convex functions",
+        "subs": []
+      },
+      {
+        "id": "9.2",
+        "title": "Gradient descent and its convergence",
+        "subs": []
+      },
+      {
+        "id": "9.3",
+        "title": "Stochastic gradients, momentum, and Adam",
+        "subs": []
+      },
+      {
+        "id": "9.4",
+        "title": "Constrained optimization and duality",
+        "subs": []
+      },
+      {
+        "id": "9.5",
+        "title": "Plotting with matplotlib and seaborn",
+        "subs": []
+      }
+    ]
+  }
 ]
