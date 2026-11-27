@@ -1,0 +1,632 @@
+# Chapter 8 — Probability and Statistics (8.4–8.7). Snippets assume `import numpy as np` and `import pandas as pd`.
+
+=== q8-055 8.4 mcq 1
+Q: A coin is flipped 40 times and shows 12 heads. What is the maximum likelihood estimate of $\Pr(\text{heads})$?
+- [x] $0.3$
+- [ ] $0.5$
+- [ ] $0.7$
+- [ ] $12$
+- [ ] $0.12$
+H: Example 8.10.
+S: For Bernoulli data the MLE is the fraction of ones: $\hat p = k/n = 12/40 = 0.3$. It comes from setting $\ell'(p) = k/p - (n - k)/(1 - p) = 0$.
+
+=== q8-056 8.4 mcq 1
+Q: Why do we maximise the **log**-likelihood $\ell(\theta) = \sum_i\log p(x_i\mid\theta)$ instead of the likelihood $\prod_i p(x_i\mid\theta)$?
+- [x] $\log$ is increasing, so the maximiser is the same, and it turns a product into an easier sum.
+- [ ] The log-likelihood has a different, better maximiser.
+- [ ] Likelihoods can be negative.
+- [ ] Logs make the estimate unbiased.
+- [ ] Only log-likelihoods are differentiable.
+H: Definition 8.9.
+S: An increasing function preserves where the maximum is. Sums are easier to differentiate than products. They are also numerically safer: a product of thousands of small probabilities underflows to 0 in floating point.
+
+=== q8-057 8.4 mcq 1
+Q: Data $2, 4, 9$ are modelled as i.i.d. $\mathcal{N}(\mu, \sigma^2)$. What is the MLE of $\mu$?
+- [x] $5$
+- [ ] $4$
+- [ ] $15$
+- [ ] $9$
+- [ ] $3$
+H: Example 8.11.
+S: $\partial\ell/\partial\mu = \frac{1}{\sigma^2}\sum_i(x_i - \mu) = 0$ gives $\hat\mu = \bar x = (2 + 4 + 9)/3 = 5$. The median, 4, would be the MLE for Laplace noise instead.
+
+=== q8-058 8.4 fill 2
+Q: Data $1, 3, 5, 7$ are modelled as i.i.d. $\mathcal{N}(\mu, \sigma^2)$. What is the maximum likelihood estimate $\hat\sigma^2$?
+A: 5
+H: $\hat\sigma^2 = \frac1n\sum_i(x_i - \bar x)^2$.
+S: $\bar x = 4$, and the squared deviations are $9, 1, 1, 9$, summing to 20. The MLE divides by $n = 4$: $\hat\sigma^2 = 5$, entered as `005`. This is what `np.var` computes by default.
+
+=== q8-059 8.4 mcq 2
+Q: For the same data $1, 3, 5, 7$, what is the **unbiased** sample variance $s^2$?
+- [x] $20/3 \approx 6.67$
+- [ ] $5$
+- [ ] $20$
+- [ ] $4$
+- [ ] $\sqrt5$
+H: Divide by $n - 1$.
+S: $s^2 = \frac{1}{n - 1}\sum_i(x_i - \bar x)^2 = 20/3 \approx 6.67$. This is `ddof=1` in NumPy, and pandas' default. It is slightly larger than the MLE, correcting the MLE's downward bias.
+
+=== q8-060 8.4 mcq 2
+Q: With $n = 5$ i.i.d. samples from a distribution with variance $\sigma^2 = 10$, what is $\mathbb{E}[\hat\sigma^2_{\text{MLE}}]$?
+- [x] $8$
+- [ ] $10$
+- [ ] $12.5$
+- [ ] $2$
+- [ ] $50$
+H: $\mathbb{E}[\hat\sigma^2] = \frac{n-1}{n}\sigma^2$.
+S: $\mathbb{E}[\hat\sigma^2] = \tfrac45 \times 10 = 8$, so the MLE underestimates on average. Dividing by $n - 1$ instead gives an estimator with expectation exactly 10.
+
+=== q8-061 8.4 mcq 1
+Q: For a model that outputs $\Pr(y = 1) = p$, the negative log-likelihood of one 0/1 label $y$ is:
+- [x] $-[\,y\log p + (1 - y)\log(1 - p)\,]$, the binary cross-entropy
+- [ ] $(y - p)^2$, the squared error
+- [ ] $|y - p|$
+- [ ] $-\log y$
+- [ ] $p\log y$
+H: $\Pr(y\mid p) = p^y(1 - p)^{1-y}$.
+S: $\log\Pr(y\mid p) = y\log p + (1 - y)\log(1 - p)$, and its negative is the **binary cross-entropy** loss. So maximising likelihood is the same as minimising cross-entropy (Example 8.10).
+
+=== q8-062 8.4 mcq 1
+Q: Assume $y_i = \mathbf{w}^\top\mathbf{x}_i + \varepsilon_i$ with i.i.d. Gaussian noise $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$. Maximising the likelihood over $\mathbf{w}$ is equivalent to:
+- [x] Minimising the sum of squared errors $\sum_i(y_i - \mathbf{w}^\top\mathbf{x}_i)^2$
+- [ ] Minimising the sum of absolute errors
+- [ ] Minimising the cross-entropy
+- [ ] Maximising $\|\mathbf{w}\|$
+- [ ] Minimising $\|\mathbf{w}\|^2$ only
+H: The Big Idea "losses come from likelihoods".
+S: The log-likelihood is a constant minus $\frac{1}{2\sigma^2}\sum_i(y_i - \mathbf{w}^\top\mathbf{x}_i)^2$. Maximising it over $\mathbf{w}$ minimises the squared error: least squares **is** the Gaussian MLE.
+
+=== q8-063 8.4 mcq 3
+Q: Suppose instead the noise has the Laplace density $p(\varepsilon) \propto e^{-|\varepsilon|/b}$. What does the MLE of $\mathbf{w}$ minimise?
+- [x] $\sum_i|y_i - \mathbf{w}^\top\mathbf{x}_i|$, the sum of absolute errors
+- [ ] $\sum_i(y_i - \mathbf{w}^\top\mathbf{x}_i)^2$
+- [ ] $\|\mathbf{w}\|_1$ only
+- [ ] The cross-entropy
+- [ ] $\max_i|y_i - \mathbf{w}^\top\mathbf{x}_i|$
+H: Take $-\log$ of the likelihood, as in the Gaussian case.
+S: $-\ell(\mathbf{w}) = \text{const} + \frac1b\sum_i|y_i - \mathbf{w}^\top\mathbf{x}_i|$, so the MLE minimises the absolute errors. This is more robust to outliers than least squares. The noise distribution determines the loss.
+
+(A Laplace **prior** on $\mathbf{w}$, in MAP, instead adds an $\ell_1$ penalty on the weights, which gives the lasso.)
+
+=== q8-064 8.4 mcq 2
+Q: In MAP estimation for a linear model, a Gaussian prior on the weights gives ___, and a Laplace prior gives ___.
+- [x] Ridge regression; the lasso
+- [ ] The lasso; ridge regression
+- [ ] Least squares; least squares
+- [ ] Cross-entropy; squared error
+- [ ] No regularisation in either case
+H: $-\log$ of a Gaussian prior is $\propto\|\mathbf{w}\|_2^2$; of a Laplace prior, $\propto\|\mathbf{w}\|_1$.
+S: MAP maximises $\ell(\mathbf{w}) + \log p(\mathbf{w})$. A Gaussian prior contributes $-\|\mathbf{w}\|_2^2/(2\tau^2)$, the ridge penalty. A Laplace prior contributes $-\|\mathbf{w}\|_1/b$, the lasso penalty. The log-prior acts as a regulariser.
+
+=== q8-065 8.4 mcq 1
+Q: What does the MAP estimate maximise?
+- [x] $\ell(\theta) + \log p(\theta)$, the log-likelihood plus the log-prior
+- [ ] $\ell(\theta)$ only
+- [ ] $\log p(\theta)$ only
+- [ ] $\ell(\theta) - \log p(\theta)$
+- [ ] $\ell(\theta)\cdot p(\theta)$
+H: Posterior ∝ likelihood × prior.
+S: By Bayes, $p(\theta\mid\text{data}) \propto L(\theta)p(\theta)$. Taking logs gives $\ell(\theta) + \log p(\theta)$, and MAP maximises it. With a flat prior, MAP reduces to the MLE.
+
+=== q8-066 8.4 fill 1
+Q: A die is rolled 60 times and shows a six 15 times. Treating the outcomes as categorical, what is the MLE of $\Pr(\text{six})$, multiplied by 100?
+A: 25
+H: For categorical data, the MLE of each probability is the observed frequency.
+S: As in the Bernoulli case, $\hat p_6 = 15/60 = 0.25$, so the answer is $25$, entered as `025`. The MLE is the fraction of times each category occurred.
+
+=== q8-067 8.4 mcq 2
+Q: For Bernoulli data with $n = 4$ and $k = 3$ ones, what is the log-likelihood $\ell(p) = k\log p + (n - k)\log(1 - p)$ at its maximum?
+- [x] $3\ln 0.75 + \ln 0.25 \approx -2.25$
+- [ ] $0$
+- [ ] $\ln 0.75 \approx -0.29$
+- [ ] $3\ln 0.25 + \ln 0.75$
+- [ ] $0.75$
+H: The maximum is at $\hat p = k/n$.
+S: $\hat p = 0.75$, so $\ell(\hat p) = 3\ln0.75 + \ln0.25 \approx 3(-0.2877) - 1.3863 \approx -2.249$. Log-likelihoods of discrete data are always $\le 0$, because each probability is $\le 1$.
+
+=== q8-068 8.4 mcq 3
+Q: For the Bernoulli log-likelihood $\ell(p) = k\log p + (n - k)\log(1 - p)$ with $0 < k < n$, why is the critical point $\hat p = k/n$ a **maximum**?
+- [x] $\ell''(p) = -\dfrac{k}{p^2} - \dfrac{n - k}{(1 - p)^2} < 0$ for all $p \in (0, 1)$.
+- [ ] Because $\ell(p) \le 0$.
+- [ ] Because $\hat p$ lies between 0 and 1.
+- [ ] Because $\ell'(p) > 0$ everywhere.
+- [ ] Because $\log$ is increasing.
+H: Differentiate $\ell'(p) = k/p - (n - k)/(1 - p)$ once more.
+S: $\ell''(p) = -k/p^2 - (n - k)/(1 - p)^2$ is negative everywhere on $(0, 1)$, so $\ell$ is concave and its single critical point is the global maximum. Concave log-likelihoods are what make many MLE problems easy.
+
+=== q8-069 8.4 mcq 2
+Q: To estimate a mean $\mu$, someone proposes $\hat\theta = X_1$: just the first observation. Which statement is correct?
+- [x] It is unbiased, but its variance $\sigma^2$ does not shrink with $n$, so it is a poor estimator.
+- [ ] It is biased.
+- [ ] It has the same variance as $\bar X$.
+- [ ] It is the MLE.
+- [ ] It is unbiased and the best possible.
+H: Compute $\mathbb{E}[X_1]$ and $\operatorname{Var}(X_1)$.
+S: $\mathbb{E}[X_1] = \mu$, so it is unbiased. But $\operatorname{Var}(X_1) = \sigma^2$, while $\operatorname{Var}(\bar X) = \sigma^2/n$. Unbiasedness alone is not enough: good estimators also have small variance.
+
+=== q8-070 8.4 mcq 2
+Q: Why is $\hat\sigma^2 = \frac1n\sum_i(x_i - \bar x)^2$ biased downwards?
+- [x] The deviations are measured from $\bar x$, which is fitted to the data and so sits closer to the data than the true $\mu$ does.
+- [ ] Because $n$ is too large a denominator for small samples only.
+- [ ] Because squaring removes signs.
+- [ ] Because $\bar x$ is biased.
+- [ ] It isn't; it is unbiased.
+H: The book's explanation after Definition 8.12.
+S: $\bar x$ minimises $\sum_i(x_i - c)^2$ over $c$, so $\sum_i(x_i - \bar x)^2 \le \sum_i(x_i - \mu)^2$. Using the fitted centre systematically understates the spread, by exactly the factor $\frac{n-1}{n}$ in expectation. $\bar x$ itself is unbiased.
+
+=== q8-071 8.5 mcq 1
+Q: What does the law of large numbers say about the sample mean $\bar X_n$ of i.i.d. variables with mean $\mu$?
+- [x] $\bar X_n \to \mu$ as $n \to \infty$.
+- [ ] $\bar X_n = \mu$ for every $n \ge 30$.
+- [ ] $\bar X_n$ is Gaussian for every $n$.
+- [ ] $\bar X_n \to 0$.
+- [ ] The variance of $\bar X_n$ grows with $n$.
+H: Theorem 8.13.
+S: The LLN says the sample mean converges to the true mean as $n$ grows. The CLT describes the *shape* of the fluctuations: approximately Gaussian with standard deviation $\sigma/\sqrt n$.
+
+=== q8-072 8.5 mcq 2
+Q: According to the central limit theorem, $\dfrac{\bar X_n - \mu}{\sigma/\sqrt n}$ is approximately:
+- [x] $\mathcal{N}(0, 1)$, whatever the distribution of the $X_i$ (with finite variance)
+- [ ] $\mathcal{N}(0, 1)$, but only if the $X_i$ are Gaussian
+- [ ] $\mathcal{N}(\mu, \sigma^2)$
+- [ ] Uniform on $[-1, 1]$
+- [ ] Equal to 0
+H: The CLT explains why Gaussians appear everywhere.
+S: Standardised averages are approximately standard normal for large $n$, **regardless** of the original distribution, provided the variance is finite. The book's simulation shows means of 50 skewed exponential draws already behaving like a Gaussian.
+
+=== q8-073 8.5 mcq 2
+Q: 100 i.i.d. measurements have mean 50 and standard deviation 10. Using the CLT, about what is $\Pr(\bar X > 52)$?
+- [x] About $2.3\%$
+- [ ] About $42\%$
+- [ ] About $16\%$
+- [ ] About $0.1\%$
+- [ ] About $50\%$
+H: $\bar X \approx \mathcal{N}(50,\; (10/\sqrt{100})^2)$. Standardise.
+S: The standard deviation of $\bar X$ is $10/\sqrt{100} = 1$, so $52$ is 2 standard deviations above the mean. $\Pr(Z > 2) \approx 0.023$. Without the $\sqrt n$, using $\sigma = 10$, you would get the wrong answer of about $42\%$.
+
+=== q8-074 8.5 mcq 1
+Q: $X \ge 0$ and $\mathbb{E}[X] = 3$. What does Markov's inequality say about $\Pr(X \ge 12)$?
+- [x] It is at most $0.25$.
+- [ ] It is exactly $0.25$.
+- [ ] It is at least $0.25$.
+- [ ] It is at most $0.0625$.
+- [ ] Nothing, without the variance.
+H: $\Pr(X \ge a) \le \mathbb{E}[X]/a$.
+S: Markov gives $\Pr(X \ge 12) \le 3/12 = 0.25$. It needs only nonnegativity and the mean. The bound is often loose, but it is guaranteed.
+
+=== q8-075 8.5 fill 2
+Q: $X$ has variance 4. Chebyshev's inequality bounds $\Pr(|X - \mu| \ge 5)$ by some number $B$. Enter $100B$.
+A: 16
+H: $\Pr(|X - \mu| \ge t) \le \sigma^2/t^2$.
+S: $B = 4/25 = 0.16$, so $100B = 16$, entered as `016`.
+
+=== q8-076 8.5 mcq 2
+Q: 100 i.i.d. variables each have variance 1. What bound does Chebyshev give for $\Pr(|\bar X - \mu| \ge 0.2)$?
+- [x] $0.25$
+- [ ] $25$
+- [ ] $0.0025$
+- [ ] $0.05$
+- [ ] $0.5$
+H: $\operatorname{Var}(\bar X) = \sigma^2/n$.
+S: $\Pr(|\bar X - \mu| \ge \varepsilon) \le \dfrac{\sigma^2}{n\varepsilon^2} = \dfrac{1}{100 \times 0.04} = 0.25$. Forgetting the $1/n$ gives 25, a useless bound larger than 1.
+
+=== q8-077 8.5 mcq 2
+Q: $n = 200$ independent variables take values in $[0, 1]$. What bound does Hoeffding's inequality give for $\Pr(|\bar X - \mu| \ge 0.1)$?
+- [x] $2e^{-4} \approx 0.037$
+- [ ] $e^{-4} \approx 0.018$
+- [ ] $2e^{-40}$
+- [ ] $0.125$
+- [ ] $2e^{-2} \approx 0.27$
+H: $2\exp\!\left(-\dfrac{2n\varepsilon^2}{(b - a)^2}\right)$.
+S: $2n\varepsilon^2 = 2 \times 200 \times 0.01 = 4$ and $(b - a)^2 = 1$, so the bound is $2e^{-4} \approx 0.0366$. Chebyshev, with $\operatorname{Var} \le \tfrac14$, would give $0.25/(200 \times 0.01) = 0.125$, which is weaker.
+
+=== q8-078 8.5 fill 3
+Q: A classifier's test accuracy should be within $\varepsilon = 0.1$ of the true accuracy with probability at least $1 - \delta = 0.95$. What is the smallest test-set size $n$ that Hoeffding's inequality guarantees is enough?
+A: 185
+H: Solve $2e^{-2n\varepsilon^2} \le \delta$ for $n$.
+S: $n \ge \dfrac{\ln(2/\delta)}{2\varepsilon^2} = \dfrac{\ln 40}{0.02} = \dfrac{3.689}{0.02} \approx 184.4$, so $n = 185$ suffices. Compare the book's $\varepsilon = 0.05$, which needs 738: halving $\varepsilon$ quadruples $n$.
+
+=== q8-079 8.5 mcq 3
+Q: Now you evaluate $k = 10$ models on the **same** test set, and want all 10 accuracy estimates within $\varepsilon = 0.1$ simultaneously with probability at least $0.95$. About how large must $n$ be?
+- [x] About $300$
+- [ ] About $185$
+- [ ] About $1850$
+- [ ] About $3000$
+- [ ] About $19$
+H: Union bound: replace $\delta$ by $\delta/k$.
+S: By the union bound, it suffices that each model's failure probability is at most $\delta/k = 0.005$:
+$$n \ge \frac{\ln(2k/\delta)}{2\varepsilon^2} = \frac{\ln 400}{0.02} \approx \frac{5.99}{0.02} \approx 300.$$
+Ten models cost only about 60% more data, not 10 times more: the dependence on $k$ is logarithmic.
+
+=== q8-080 8.5 mcq 3
+Q: You switch from variables in $[0, 1]$ to variables in $[0, 10]$. To keep the same Hoeffding bound for the same $\varepsilon$, how must $n$ change?
+- [x] It must be about 100 times larger.
+- [ ] It must be about 10 times larger.
+- [ ] It can stay the same.
+- [ ] It can be 10 times smaller.
+- [ ] It must be about $e^{10}$ times larger.
+H: The exponent is $-2n\varepsilon^2/(b - a)^2$.
+S: The exponent depends on $n/(b - a)^2$. Going from $(b - a)^2 = 1$ to $100$ requires $n$ to grow by 100 to keep the bound. Wider ranges mean noisier averages, which is why rescaling losses or features matters in these guarantees.
+
+=== q8-081 8.5 mcq 1
+Q: What assumption does Markov's inequality $\Pr(X \ge a) \le \mathbb{E}[X]/a$ require?
+- [x] $X \ge 0$ (and $a > 0$)
+- [ ] $X$ is Gaussian
+- [ ] $X$ is bounded in $[0, 1]$
+- [ ] $X$ has finite variance
+- [ ] Independent samples
+H: The proof uses $X \ge a\cdot\mathbf{1}[X \ge a]$.
+S: The proof needs $X \ge 0$, so that $X \ge a\,\mathbf{1}[X \ge a]$ pointwise. For variables that can be negative, it fails: $X = -10$ always has $\mathbb{E}X < 0$, which would make the bound negative.
+
+=== q8-082 8.5 mcq 2
+Q: What bound does Chebyshev's inequality give for the probability of being at least **two standard deviations** from the mean?
+- [x] At most $\tfrac14$
+- [ ] At most $0.05$
+- [ ] At most $\tfrac12$
+- [ ] Exactly $0.046$
+- [ ] At most $\tfrac19$
+H: Set $t = 2\sigma$.
+S: $\Pr(|X - \mu| \ge 2\sigma) \le \sigma^2/(4\sigma^2) = \tfrac14$, for **any** distribution with finite variance. For a Gaussian the true value is about $0.046$, but Chebyshev cannot assume Gaussianity.
+
+=== q8-083 8.5 mcq 3
+Q: $U_1, \ldots, U_{12}$ are i.i.d. $\operatorname{Uniform}[0, 1]$. What are the mean and variance of $S = U_1 + \cdots + U_{12} - 6$?
+- [x] Mean $0$, variance $1$
+- [ ] Mean $6$, variance $1$
+- [ ] Mean $0$, variance $12$
+- [ ] Mean $0$, variance $1/12$
+- [ ] Mean $0$, variance $\sqrt{12}$
+H: Each uniform has mean $\tfrac12$ and variance $\tfrac1{12}$.
+S: The mean is $12 \times \tfrac12 - 6 = 0$, and independent variances add: $12 \times \tfrac1{12} = 1$. By the CLT, $S$ is approximately $\mathcal{N}(0, 1)$. This was an old trick for generating normal samples.
+
+=== q8-084 8.5 fill 2
+Q: Measurements have $\sigma = 10$ and you average $n = 400$ of them. Using the CLT, the 95% interval is $\bar x \pm 1.96\,\sigma/\sqrt n$. Enter 100 times its half-width.
+A: 98
+H: First compute $\sigma/\sqrt n$.
+S: $\sigma/\sqrt n = 10/20 = 0.5$, so the half-width is $1.96 \times 0.5 = 0.98$, and the answer is $98$, entered as `098`.
+
+=== q8-085 8.5 mcq 1
+Q: The CLT is a statement about the limit $n \to \infty$. Where does the book get **guaranteed** bounds for a fixed, finite $n$?
+- [x] From concentration inequalities: Markov, Chebyshev and Hoeffding
+- [ ] From the law of large numbers
+- [ ] From maximum likelihood
+- [ ] From Bayes' rule
+- [ ] There are none.
+H: "For a fixed, finite $n$ we want guaranteed bounds."
+S: Markov, Chebyshev and Hoeffding give bounds that hold exactly for every $n$, under stated assumptions. The CLT gives approximations that improve as $n$ grows but carry no guarantee at a fixed $n$.
+
+=== q8-086 8.5 mcq 2
+Q: With Hoeffding's bound and a fixed $\delta$, the guaranteed accuracy $\varepsilon$ scales like $\sqrt{\ln(2/\delta)/(2n)}$. To make $\varepsilon$ three times smaller, $n$ must be multiplied by about:
+- [x] $9$
+- [ ] $3$
+- [ ] $\sqrt3$
+- [ ] $27$
+- [ ] $e^3$
+H: $\varepsilon \propto 1/\sqrt n$.
+S: $\varepsilon \propto n^{-1/2}$, so dividing $\varepsilon$ by 3 requires multiplying $n$ by $3^2 = 9$. This $1/\sqrt n$ law appears everywhere in statistics.
+
+=== q8-087 8.6 mcq 1
+Q: In NumPy's generator API, what does `rng.integers(0, 2, size=1000)` produce?
+- [x] 1000 values, each 0 or 1 with equal probability: fair coin flips
+- [ ] 1000 values from $\{0, 1, 2\}$
+- [ ] 1000 floats in $[0, 2)$
+- [ ] The integers $0, 1, \ldots, 999$
+- [ ] Two random integers
+H: The upper bound is exclusive, like `range`.
+S: `rng.integers(low, high, size)` samples uniformly from $\{\text{low}, \ldots, \text{high} - 1\}$. With the exclusive upper bound 2, that is $\{0, 1\}$, which is exactly how the book simulates fair coin flips.
+
+=== q8-088 8.6 mcq 2
+Q: What does this print?
+```python
+flips = np.array([1, 0, 1, 1])
+print((np.cumsum(flips) / np.arange(1, 5)).round(2))
+```
+- [x] `[1.   0.5  0.67 0.75]`
+- [ ] `[1 1 2 3]`
+- [ ] `[0.75 0.75 0.75 0.75]`
+- [ ] `[1.   0.   1.   1.  ]`
+- [ ] `[0.25 0.25 0.5  0.75]`
+H: The cumulative sum divided by the number of flips so far is the running mean.
+S: `np.cumsum` gives $[1, 1, 2, 3]$. Dividing by $[1, 2, 3, 4]$ gives the running proportion of heads, $[1, 0.5, 0.667, 0.75]$. With many flips this converges to $p$: the law of large numbers in action.
+
+=== q8-089 8.6 mcq 2
+Q: `d1` and `d2` are arrays of 100,000 simulated fair-die rolls each. Which expression estimates $\Pr(\text{sum} = 7)$?
+- [x] `np.mean(d1 + d2 == 7)`
+- [ ] `np.sum(d1 + d2 == 7)`
+- [ ] `np.mean(d1 + d2) == 7`
+- [ ] `(d1 + d2).mean() / 7`
+- [ ] `np.mean(d1 == 7) + np.mean(d2 == 7)`
+H: The mean of a boolean array is the fraction of `True`s.
+S: `d1 + d2 == 7` is a boolean array, and its mean is the fraction of trials with sum 7, which is about $6/36 \approx 0.167$.
+
+- `np.sum` gives a count, not a probability.
+- `np.mean(d1 + d2) == 7` tests whether the average sum is exactly 7.
+
+=== q8-090 8.6 mcq 1
+Q: You average 100 i.i.d. draws from a distribution with standard deviation 2, and repeat this many times. About what is the standard deviation of these averages?
+- [x] $0.2$
+- [ ] $2$
+- [ ] $0.02$
+- [ ] $0.04$
+- [ ] $20$
+H: $\sigma/\sqrt n$.
+S: By (8.1) the standard deviation of the average is $2/\sqrt{100} = 0.2$, which is what the book's exponential-mean simulation checks against $1/\sqrt{50}$.
+
+=== q8-091 8.6 mcq 2
+Q: A Monte Carlo estimate of a probability has standard error proportional to $1/\sqrt{\text{trials}}$. To make the error 10 times smaller, how many more trials do you need?
+- [x] 100 times as many
+- [ ] 10 times as many
+- [ ] $\sqrt{10}$ times as many
+- [ ] 1000 times as many
+- [ ] The same number, with a better seed
+H: Square the improvement factor.
+S: $\text{error} \propto 1/\sqrt{N}$, so dividing it by 10 needs $N$ multiplied by $10^2 = 100$. Simulation is easy but converges slowly.
+
+=== q8-092 8.6 mcq 2
+Q: What does `rng.binomial(100, 0.5, size=trials) / 100` give?
+- [x] `trials` independent sample means, each the fraction of heads in 100 fair flips
+- [ ] One sample mean of `trials` flips
+- [ ] 100 coin flips
+- [ ] The probability 0.5 repeated
+- [ ] The number of heads in each of 100 trials
+H: A Binomial(100, 0.5) draw counts the heads in 100 flips.
+S: Each binomial draw is the number of heads in 100 flips, so dividing by 100 gives a sample mean $\bar X$. Drawing `trials` of them simulates the distribution of $\bar X$ directly, which is how the book estimates $\Pr(|\bar X - 0.5| \ge 0.1)$ and compares it with the Hoeffding and Chebyshev bounds.
+
+=== q8-093 8.6 mcq 2
+Q: The book's simulation finds $\Pr(|\bar X - 0.5| \ge 0.1) \approx 0.035$ for 100 coin flips, while Hoeffding's bound gives $0.27$. What is the right interpretation?
+- [x] The bound holds but is loose; its value is that it is guaranteed for every bounded distribution, not just this one.
+- [ ] Hoeffding's inequality is wrong.
+- [ ] The simulation is wrong.
+- [ ] Hoeffding gives the exact probability for large $n$.
+- [ ] The two should agree to two decimal places.
+H: An upper bound only needs to be above the truth.
+S: $0.035 \le 0.27$, so the bound holds. Concentration inequalities trade tightness for generality: Hoeffding must work for *every* distribution on $[0, 1]$. As $n$ grows, its exponential decay quickly beats Chebyshev's $1/n$.
+
+=== q8-094 8.6 fill 2
+Q: What number does this print?
+```python
+x = np.array([2., 4., 4., 4., 5., 5., 7., 9.])
+print(round(np.var(x, ddof=1) * 7))
+```
+A: 32
+H: The sum of squared deviations from the mean, divided by $n - 1 = 7$, times 7.
+S: The mean is 5, and the squared deviations are $9, 1, 1, 1, 0, 0, 4, 16$, summing to 32. `ddof=1` divides by $n - 1 = 7$, and multiplying back by 7 gives 32, entered as `032`. (The default `np.var` divides by 8, giving 4.)
+
+=== q8-095 8.6 mcq 1
+Q: What does `np.mean(np.array([3, 8, 1, 9]) > 4)` return?
+- [x] `0.5`
+- [ ] `2`
+- [ ] `5.25`
+- [ ] `True`
+- [ ] `[False  True False  True]`
+H: Booleans count as 0 and 1.
+S: The comparison gives `[False, True, False, True]`, and the mean of the 0/1 values is $2/4 = 0.5$: the fraction of entries above 4. This is the standard way to estimate a probability from simulated data.
+
+=== q8-096 8.6 mcq 2
+Q: `x` and `y` are each 1,000,000 samples from $\operatorname{Uniform}[0, 1]$. Which expression estimates $\pi$?
+- [x] `4 * np.mean(x**2 + y**2 <= 1)`
+- [ ] `np.mean(x**2 + y**2 <= 1)`
+- [ ] `4 * np.mean(x + y <= 1)`
+- [ ] `np.mean(x**2 + y**2)`
+- [ ] `2 * np.mean(x**2 + y**2 <= 1)`
+H: The quarter disc $x^2 + y^2 \le 1$ inside the unit square has area $\pi/4$.
+S: The fraction of points inside the quarter disc estimates its area, $\pi/4$, so multiply by 4. `x + y <= 1` is a triangle of area $\tfrac12$. The error shrinks like $1/\sqrt N$.
+
+=== q8-097 8.6 mcq 1
+Q: About what does `rng.normal(loc=3, scale=2, size=100_000).std()` print?
+- [x] About $2$
+- [ ] About $3$
+- [ ] About $4$
+- [ ] About $\sqrt2$
+- [ ] About $0.006$
+H: `scale` is the standard deviation, not the variance.
+S: `loc` is the mean $\mu = 3$, and `scale` is the standard deviation $\sigma = 2$, so the sample standard deviation is about 2 and the variance about 4. $0.006 \approx 2/\sqrt{100{,}000}$ would be the standard error of the *mean*.
+
+=== q8-098 8.7 mcq 1
+Q: A DataFrame has 6 rows and 4 columns. What is `df.shape`?
+- [x] `(6, 4)`
+- [ ] `(4, 6)`
+- [ ] `24`
+- [ ] `6`
+- [ ] `[6, 4]`
+H: Same convention as NumPy: (rows, columns).
+S: `df.shape` is the tuple `(rows, columns)` = `(6, 4)`, like a NumPy array. Rows are examples and columns are features.
+
+=== q8-099 8.7 mcq 2
+Q: What does this print?
+```python
+df = pd.DataFrame({"name": ["a", "b", "c", "d"], "score": [50, 80, 65, 90]})
+print(df[df["score"] > 60]["name"].tolist())
+```
+- [x] `['b', 'c', 'd']`
+- [ ] `['b', 'd']`
+- [ ] `[80, 65, 90]`
+- [ ] `['a']`
+- [ ] `[False, True, True, True]`
+H: A boolean Series selects rows, as a mask does in NumPy.
+S: `df["score"] > 60` is `[False, True, True, True]`. Indexing `df` with it keeps rows b, c and d, and `["name"]` selects that column. `.tolist()` gives `['b', 'c', 'd']`.
+
+=== q8-100 8.7 mcq 2
+Q: What does this print?
+```python
+df = pd.DataFrame({"team": ["x", "y", "x", "y", "x"], "pts": [3, 5, 4, 1, 2]})
+print(df.groupby("team")["pts"].sum().tolist())
+```
+- [x] `[9, 6]`
+- [ ] `[6, 9]`
+- [ ] `[15]`
+- [ ] `[3.0, 3.0]`
+- [ ] `[3, 5, 4, 1, 2]`
+H: Split by team, sum each group, combine. Groups come out in sorted key order.
+S: Team x has $3 + 4 + 2 = 9$ and team y has $5 + 1 = 6$. `groupby` sorts the keys, x before y, so the result is `[9, 6]`. With `.mean()` you would get `[3.0, 3.0]`.
+
+=== q8-101 8.7 mcq 1
+Q: What does `pd.Series([1.0, None, 3.0, None]).isna().sum()` return?
+- [x] `2`
+- [ ] `0`
+- [ ] `4`
+- [ ] `4.0`
+- [ ] `nan`
+H: `isna()` marks missing values as `True`.
+S: `None` becomes `NaN` in a float Series. `isna()` gives `[False, True, False, True]`, and summing counts the missing values: 2. This is the first check to run on any new dataset.
+
+=== q8-102 8.7 mcq 2
+Q: What does this print?
+```python
+s = pd.Series([2.0, None, 6.0])
+print(s.fillna(s.mean()).tolist())
+```
+- [x] `[2.0, 4.0, 6.0]`
+- [ ] `[2.0, 0.0, 6.0]`
+- [ ] `[2.0, 2.667, 6.0]`
+- [ ] `[2.0, nan, 6.0]`
+- [ ] `[2.0, 6.0]`
+H: pandas' `mean()` skips missing values.
+S: `s.mean()` ignores the NaN, giving $(2 + 6)/2 = 4$, and `fillna` replaces the missing entry with it: `[2.0, 4.0, 6.0]`. This is mean imputation. Dividing by 3 instead would give $2.667$, but pandas skips NaNs.
+
+=== q8-103 8.7 mcq 2
+Q: A DataFrame has 6 rows and 4 columns, and exactly one row contains a missing value. What is `df.dropna().shape`?
+- [x] `(5, 4)`
+- [ ] `(6, 3)`
+- [ ] `(6, 4)`
+- [ ] `(5, 3)`
+- [ ] `(1, 4)`
+H: By default, `dropna` removes rows.
+S: `dropna()` removes every **row** that contains at least one missing value. One row goes, leaving `(5, 4)`. Dropping columns instead would need `axis=1`.
+
+=== q8-104 8.7 mcq 2
+Q: What does this print?
+```python
+print(round(pd.Series([1., 3., 5., 7.]).var(), 3), np.var([1., 3., 5., 7.]))
+```
+- [x] `6.667 5.0`
+- [ ] `5.0 5.0`
+- [ ] `6.667 6.667`
+- [ ] `5.0 6.667`
+- [ ] `20.0 5.0`
+H: pandas and NumPy use different defaults for `ddof`.
+S: pandas' `var` uses `ddof=1`, giving $20/3 \approx 6.667$. NumPy's default `ddof=0` gives $20/4 = 5.0$. The "same" statistic differs between libraries, so pass `ddof` explicitly when it matters.
+
+=== q8-105 8.7 mcq 1
+Q: How do you select the two columns `"hours"` and `"score"` from `df` as a new DataFrame?
+- [x] `df[["hours", "score"]]`
+- [ ] `df["hours", "score"]`
+- [ ] `df.hours.score`
+- [ ] `df[("hours"), ("score")]`
+- [ ] `df.select("hours", "score")`
+H: Note the double brackets.
+S: Passing a **list** of column names selects several columns: `df[["hours", "score"]]`. `df["hours", "score"]` looks for a single column whose name is the tuple `("hours", "score")`, and raises a `KeyError`.
+
+=== q8-106 8.7 mcq 2
+Q: What does this print?
+```python
+df = pd.DataFrame({"score": [70, 85, 90]}, index=["p", "q", "r"])
+print(df.loc["q", "score"], df.iloc[2, 0])
+```
+- [x] `85 90`
+- [ ] `90 85`
+- [ ] `85 85`
+- [ ] `70 90`
+- [ ] A `KeyError`
+H: `loc` uses labels; `iloc` uses integer positions.
+S: `df.loc["q", "score"]` uses the row **label** `"q"`, giving 85. `df.iloc[2, 0]` uses **position** row 2, column 0, giving 90. Mixing them up (e.g. `df.loc[2, ...]` with string labels) raises a `KeyError`.
+
+=== q8-107 8.7 mcq 1
+Q: What does `pd.Series(["a", "b", "a", "a"]).value_counts().tolist()` return?
+- [x] `[3, 1]`
+- [ ] `[1, 3]`
+- [ ] `['a', 'b']`
+- [ ] `[2, 2]`
+- [ ] `4`
+H: `value_counts` counts each distinct value, most frequent first.
+S: "a" appears 3 times and "b" once, and `value_counts` sorts by count, descending: `[3, 1]`. It is handy for checking class balance.
+
+=== q8-108 8.7 mcq 2
+Q: What does this print?
+```python
+df = pd.DataFrame({"name": ["a", "b", "c"], "score": [70, 95, 80]})
+print(df.sort_values("score", ascending=False)["name"].iloc[0])
+```
+- [x] `b`
+- [ ] `a`
+- [ ] `c`
+- [ ] `95`
+- [ ] `0`
+H: Sort descending, then take the first row's name.
+S: Sorting by score in descending order gives b (95), c (80), a (70). `.iloc[0]` takes the first by **position**, `b`. Using `.loc[0]` would instead fetch the row whose index *label* is 0, which is "a".
+
+=== q8-109 8.7 mcq 2
+Q: What is `pd.get_dummies(pd.Series(["N", "S", "N"])).shape`?
+- [x] `(3, 2)`
+- [ ] `(3, 1)`
+- [ ] `(2, 3)`
+- [ ] `(3, 3)`
+- [ ] `(1, 2)`
+H: One-hot encoding makes one column per category.
+S: `get_dummies` creates one indicator column per distinct value, N and S, for each of the 3 rows. That is shape `(3, 2)`: one-hot encoding of a categorical feature.
+
+=== q8-110 8.7 mcq 2
+Q: `df` has a float column `"hours"` and an integer column `"score"`. What dtype does `df[["hours", "score"]].to_numpy()` have?
+- [x] `float64`
+- [ ] `int64`
+- [ ] `object`
+- [ ] A mixture: one float column and one int column
+- [ ] `bool`
+H: A NumPy array must have a single dtype.
+S: A NumPy array has one dtype, so the integers are upcast to `float64` to fit with the float column. The book's example shows `(6, 2) float64`. Mixing strings in would give `object`.
+
+=== q8-111 8.7 mcq 2
+Q: Your dataset has missing values, and you will split it into training and test sets. Which procedure avoids leaking test information into training?
+- [x] Split first; compute the imputation mean on the training set only; use it to fill missing values in both sets.
+- [ ] Fill with the mean of the whole dataset, then split.
+- [ ] Fill the test set with its own mean and the training set with its own mean.
+- [ ] Drop the test set's missing values only.
+- [ ] Order does not matter.
+H: The pitfall box at the end of §8.7.
+S: Any statistic used to preprocess data must come from the **training set only**, and then be applied to the test set. Imputing with whole-dataset means lets the test set influence training, so test scores become optimistic. Filling the test set with its own mean leaks test information too, and differs from what you could do at deployment.
+
+=== q8-112 8.7 mcq 3
+Q: What does this print?
+```python
+print(pd.Series([2.0, None, 4.0]).mean(), np.mean(np.array([2.0, np.nan, 4.0])))
+```
+- [x] `3.0 nan`
+- [ ] `3.0 3.0`
+- [ ] `nan nan`
+- [ ] `2.0 nan`
+- [ ] `nan 3.0`
+H: Which library skips missing values by default?
+S: pandas reductions **skip** NaN by default, so the mean is $(2 + 4)/2 = 3.0$. NumPy propagates NaN: any arithmetic involving NaN gives NaN. `np.nanmean` would skip it and give 3.0.
+
+=== q8-113 8.7 fill 2
+Q: What number does this print?
+```python
+df = pd.DataFrame({"g": ["a", "b", "a", "b", "a"], "v": [10, 20, 30, 40, 50]})
+print(int(df.groupby("g")["v"].mean()["a"]))
+```
+A: 30
+H: Group a has $v = 10, 30, 50$.
+S: Group a's values are $10, 30, 50$, with mean 30. The grouped Series is indexed by group label, so `["a"]` picks it. Entered as `030`.
+
+=== q8-114 8.7 mcq 1
+Q: What does `df.describe()` report for each numeric column?
+- [x] Count, mean, standard deviation, minimum, quartiles and maximum
+- [ ] Only the mean
+- [ ] The data types
+- [ ] The number of missing values only
+- [ ] A histogram
+H: A quick numeric summary.
+S: `describe()` gives count, mean, std (with $n - 1$), min, 25%, 50% (median), 75% and max for every numeric column. It is a fast first look at a dataset's scale and spread.
+
+=== q8-115 8.7 mcq 2
+Q: What does this print?
+```python
+df = pd.DataFrame({"x": [1, 2, 3, 4], "y": [3, 5, 7, 9]})
+print(round(df["x"].corr(df["y"]), 4))
+```
+- [x] `1.0`
+- [ ] `2.0`
+- [ ] `0.5`
+- [ ] `-1.0`
+- [ ] `0.0`
+H: $y = 2x + 1$ exactly.
+S: $y$ is an exact increasing linear function of $x$, so the correlation is exactly $+1$. Correlation measures *linear* association on a $[-1, 1]$ scale, and the slope 2 does not affect it.

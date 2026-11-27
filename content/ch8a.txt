@@ -1,0 +1,512 @@
+# Chapter 8 — Probability and Statistics (8.1–8.3)
+
+=== q8-001 8.1 mcq 1
+Q: $\Pr(A) = 0.3$. What is $\Pr(A^c)$?
+- [x] $0.7$
+- [ ] $0.3$
+- [ ] $1.3$
+- [ ] $0.09$
+- [ ] It depends on the sample space.
+H: $A$ and $A^c$ are disjoint and together make up $\Omega$.
+S: $\Pr(A) + \Pr(A^c) = \Pr(\Omega) = 1$, so $\Pr(A^c) = 1 - 0.3 = 0.7$.
+
+=== q8-002 8.1 mcq 1
+Q: $\Pr(A) = 0.5$, $\Pr(B) = 0.4$ and $\Pr(A\cap B) = 0.2$. What is $\Pr(A \cup B)$?
+- [x] $0.7$
+- [ ] $0.9$
+- [ ] $0.2$
+- [ ] $1.1$
+- [ ] $0.5$
+H: Inclusion–exclusion.
+S: $\Pr(A \cup B) = \Pr(A) + \Pr(B) - \Pr(A \cap B) = 0.5 + 0.4 - 0.2 = 0.7$. Simply adding gives $0.9$, which double-counts the overlap.
+
+=== q8-003 8.1 mcq 2
+Q: With $\Pr(A) = 0.5$, $\Pr(B) = 0.4$ and $\Pr(A\cap B) = 0.2$, are $A$ and $B$ independent?
+- [x] Yes, because $\Pr(A\cap B) = \Pr(A)\Pr(B)$.
+- [ ] No, because they overlap.
+- [ ] No, because $\Pr(A) \ne \Pr(B)$.
+- [ ] Yes, because $\Pr(A \cup B) < 1$.
+- [ ] It cannot be decided from these numbers.
+H: Definition 8.2.
+S: Independence means $\Pr(A\cap B) = \Pr(A)\Pr(B)$, and $0.5 \times 0.4 = 0.2$ holds. Equivalently, $\Pr(A \mid B) = 0.2/0.4 = 0.5 = \Pr(A)$: learning $B$ doesn't change the probability of $A$. Overlapping is required for independence (unless one probability is 0), not a sign against it.
+
+=== q8-004 8.1 mcq 1
+Q: $\Pr(A \cap B) = 0.12$ and $\Pr(B) = 0.4$. What is $\Pr(A \mid B)$?
+- [x] $0.3$
+- [ ] $0.048$
+- [ ] $0.52$
+- [ ] $0.28$
+- [ ] $3.33$
+H: Definition of conditional probability.
+S: $\Pr(A \mid B) = \Pr(A\cap B)/\Pr(B) = 0.12/0.4 = 0.3$. Conditioning on $B$ restricts attention to $B$, and asks what fraction of it is also in $A$.
+
+=== q8-005 8.1 fill 1
+Q: Two fair dice are rolled. Let $P$ be the probability that the sum is 8. Enter $36P$.
+A: 5
+H: Count the ordered pairs with sum 8.
+S: The pairs are $(2,6), (3,5), (4,4), (5,3), (6,2)$: 5 of the 36 equally likely outcomes. So $P = 5/36$ and $36P = 5$, entered as `005`.
+
+=== q8-006 8.1 fill 2
+Q: A fair die is rolled twice. Let $P$ be the probability of **at least one** six. Enter $36P$.
+A: 11
+H: Use the complement: no sixes at all.
+S: $\Pr(\text{no six}) = (5/6)^2 = 25/36$, so $P = 1 - 25/36 = 11/36$, and $36P = 11$, entered as `011`. The union bound would give $\le 2/6 = 12/36$, slightly too big because it double-counts $(6,6)$.
+
+=== q8-007 8.1 mcq 1
+Q: Ten events each have probability $0.01$. You know nothing about how they depend on each other. What can you say about the probability that **at least one** occurs?
+- [x] It is at most $0.1$.
+- [ ] It is exactly $0.1$.
+- [ ] It is exactly $1 - 0.99^{10}$.
+- [ ] It is at least $0.1$.
+- [ ] Nothing at all.
+H: The union bound needs no assumptions.
+S: The union bound gives $\Pr(A_1 \cup\cdots\cup A_{10}) \le \sum_i\Pr(A_i) = 0.1$, with no assumptions. It equals $0.1$ only if the events are disjoint, and $1 - 0.99^{10}$ only if they are independent.
+
+=== q8-008 8.1 mcq 2
+Q: Factory A makes 60% of all items, with a 2% defect rate. Factory B makes the other 40%, with a 5% defect rate. What fraction of all items is defective?
+- [x] $3.2\%$
+- [ ] $3.5\%$
+- [ ] $7\%$
+- [ ] $2.6\%$
+- [ ] $5\%$
+H: Total probability over the partition $\{A, B\}$.
+S: $\Pr(D) = \Pr(D\mid A)\Pr(A) + \Pr(D\mid B)\Pr(B) = 0.02 \times 0.6 + 0.05 \times 0.4 = 0.012 + 0.020 = 0.032$. The simple average $3.5\%$ ignores the different production shares.
+
+=== q8-009 8.1 mcq 2
+Q: In the same setup (A makes 60% with 2% defects, B makes 40% with 5% defects), a randomly chosen item is defective. What is the probability that it came from factory A?
+- [x] $0.375$
+- [ ] $0.6$
+- [ ] $0.02$
+- [ ] $0.4$
+- [ ] $0.012$
+H: Bayes' rule: joint over total.
+S: $$\Pr(A\mid D) = \frac{\Pr(D\mid A)\Pr(A)}{\Pr(D)} = \frac{0.012}{0.032} = 0.375.$$
+Before seeing the defect, A had prior probability $0.6$. The evidence shifts belief toward B, which is more defect-prone.
+
+=== q8-010 8.1 fill 2
+Q: A condition affects 10% of a population. A test detects it 90% of the time when present and gives a false positive 10% of the time when absent. Someone tests positive. What is the probability, **in percent**, that they have the condition?
+A: 50
+H: Compare true positives with false positives.
+S: Per 100 people: 10 have the condition and 9 of them test positive. Of the 90 without it, 9 test positive falsely. So
+$$\Pr(C\mid +) = \frac{0.9 \times 0.1}{0.9 \times 0.1 + 0.1 \times 0.9} = \frac{0.09}{0.18} = 50\%,$$
+entered as `050`. A "90% accurate" test gives only a coin flip here, because of the base rate.
+
+=== q8-011 8.1 mcq 2
+Q: You are told $\Pr(\text{cough}\mid\text{flu}) = 0.9$. What can you say about $\Pr(\text{flu}\mid\text{cough})$?
+- [x] Nothing without more information: you also need the base rates $\Pr(\text{flu})$ and $\Pr(\text{cough})$.
+- [ ] It is also $0.9$.
+- [ ] It is $0.1$.
+- [ ] It is at least $0.9$.
+- [ ] It is $0.81$.
+H: The base-rate pitfall.
+S: Bayes' rule gives $\Pr(\text{flu}\mid\text{cough}) = \Pr(\text{cough}\mid\text{flu})\Pr(\text{flu})/\Pr(\text{cough})$. Without the prior $\Pr(\text{flu})$ and $\Pr(\text{cough})$ it is undetermined, and it can be tiny, since most coughs are not flu. Confusing $\Pr(A\mid B)$ with $\Pr(B\mid A)$ is the classic mistake.
+
+=== q8-012 8.1 mcq 3
+Q: A family has two children, each independently a boy or girl with probability $\tfrac12$. Given that **at least one** is a boy, what is the probability that both are boys?
+- [x] $\tfrac13$
+- [ ] $\tfrac12$
+- [ ] $\tfrac14$
+- [ ] $\tfrac23$
+- [ ] $1$
+H: List the equally likely outcomes BB, BG, GB, GG and condition.
+S: The event "at least one boy" is $\{BB, BG, GB\}$, three equally likely outcomes. Only $BB$ has both boys, so
+$$\Pr(BB\mid\text{at least one B}) = \frac{1/4}{3/4} = \frac13.$$
+The tempting $\tfrac12$ answers a different question: "the *older* child is a boy".
+
+=== q8-013 8.1 mcq 1
+Q: $\Pr(A) = 0.3$ and $\Pr(A\mid B) = 0.3$, with $\Pr(B) > 0$. What does this tell you?
+- [x] $A$ and $B$ are independent.
+- [ ] $A$ and $B$ are disjoint.
+- [ ] $A \subseteq B$.
+- [ ] $\Pr(B) = 0.3$.
+- [ ] Nothing.
+H: Compare with Definition 8.2.
+S: $\Pr(A\mid B) = \Pr(A)$ is the equivalent form of independence: knowing $B$ occurred doesn't change the probability of $A$. Then also $\Pr(A\cap B) = \Pr(A)\Pr(B)$.
+
+=== q8-014 8.1 mcq 3
+Q: Events $A$ and $B$ are **disjoint**, with $\Pr(A) = 0.3$ and $\Pr(B) = 0.4$. Are they independent?
+- [x] No: $\Pr(A\cap B) = 0 \ne 0.12 = \Pr(A)\Pr(B)$.
+- [ ] Yes: disjoint events never affect each other.
+- [ ] Yes, because $\Pr(A\cup B) = 0.7$.
+- [ ] It depends on the sample space.
+- [ ] Only if $\Pr(A) = \Pr(B)$.
+H: If $A$ happens, can $B$ also happen?
+S: Disjoint events with positive probabilities are strongly **dependent**: if $A$ occurs, $B$ certainly did not, so $\Pr(B\mid A) = 0 \ne 0.4$. Formally, $\Pr(A\cap B) = 0$ but $\Pr(A)\Pr(B) = 0.12$. "Disjoint" and "independent" are different concepts.
+
+=== q8-015 8.1 fill 2
+Q: An urn has 3 red and 2 blue balls. You draw 2 without replacement. Let $P$ be the probability that both are red. Enter $100P$.
+A: 30
+H: Multiply conditional probabilities: the second draw depends on the first.
+S: $\Pr(R_1) = 3/5$ and $\Pr(R_2\mid R_1) = 2/4$, so $P = \tfrac35\cdot\tfrac24 = \tfrac{3}{10}$, and $100P = 30$, entered as `030`. Check by counting: $\binom32/\binom52 = 3/10$.
+
+=== q8-016 8.1 mcq 1
+Q: In Bayes' rule $\Pr(B_j\mid A) = \dfrac{\Pr(A\mid B_j)\Pr(B_j)}{\Pr(A)}$, what are the names of $\Pr(B_j)$, $\Pr(A\mid B_j)$ and $\Pr(B_j\mid A)$, in that order?
+- [x] Prior, likelihood, posterior
+- [ ] Posterior, prior, likelihood
+- [ ] Likelihood, prior, posterior
+- [ ] Prior, posterior, likelihood
+- [ ] Evidence, prior, likelihood
+H: "Posterior ∝ likelihood × prior".
+S: $\Pr(B_j)$ is the **prior** belief in hypothesis $B_j$. $\Pr(A\mid B_j)$ is the **likelihood** of the evidence under that hypothesis. $\Pr(B_j\mid A)$ is the **posterior**, the belief after seeing the evidence. The denominator $\Pr(A)$ is the normalising "evidence".
+
+=== q8-017 8.1 mcq 3
+Q: Using the test from before (prevalence 10%, detection 90%, false positives 10%), a person tests positive **twice**, the tests being independent given their true status. What is the probability that they have the condition?
+- [x] $90\%$
+- [ ] $50\%$
+- [ ] $81\%$
+- [ ] $99\%$
+- [ ] $75\%$
+H: Use the posterior after the first test as the prior for the second.
+S: After one positive test the posterior is $0.5$. Use it as the new prior:
+$$\Pr(C\mid ++) = \frac{0.9 \times 0.5}{0.9 \times 0.5 + 0.1 \times 0.5} = \frac{0.45}{0.5} = 0.9.$$
+Directly: $\dfrac{0.9^2 \times 0.1}{0.9^2 \times 0.1 + 0.1^2 \times 0.9} = \dfrac{0.081}{0.09} = 0.9$. Repeated independent evidence compounds.
+
+=== q8-018 8.1 mcq 1
+Q: Which assumption does the union bound $\Pr(A_1\cup\cdots\cup A_k) \le \sum_i\Pr(A_i)$ require?
+- [x] None: it holds for any events.
+- [ ] The events are independent.
+- [ ] The events are disjoint.
+- [ ] Each $\Pr(A_i) \le 1/k$.
+- [ ] The events are nested.
+H: The book stresses that it holds "with no assumptions about the events at all".
+S: The union bound always holds, and it is an *equality* when the events are disjoint. That generality is why it is so useful: e.g. for comparing many models on one test set, where the events are far from independent.
+
+=== q8-019 8.1 mcq 2
+Q: $\Pr(A\cup B) = 0.8$, $\Pr(A) = 0.5$ and $\Pr(B) = 0.6$. What is $\Pr(A\cap B)$?
+- [x] $0.3$
+- [ ] $0.1$
+- [ ] $0.2$
+- [ ] $0.4$
+- [ ] $0.03$
+H: Rearrange inclusion–exclusion.
+S: $\Pr(A\cap B) = \Pr(A) + \Pr(B) - \Pr(A\cup B) = 0.5 + 0.6 - 0.8 = 0.3$. Since $0.3 = 0.5 \times 0.6$, these events happen to be independent too.
+
+=== q8-020 8.2 mcq 1
+Q: $\mathbb{E}[X] = 4$. What is $\mathbb{E}[2X + 3]$?
+- [x] $11$
+- [ ] $8$
+- [ ] $14$
+- [ ] $4$
+- [ ] It depends on the variance of $X$.
+H: Linearity of expectation.
+S: $\mathbb{E}[2X + 3] = 2\,\mathbb{E}[X] + 3 = 11$. Linearity always holds; no information about the variance or the distribution is needed.
+
+=== q8-021 8.2 mcq 1
+Q: $\operatorname{Var}(X) = 3$. What is $\operatorname{Var}(-2X + 5)$?
+- [x] $12$
+- [ ] $-6$
+- [ ] $11$
+- [ ] $6$
+- [ ] $17$
+H: $\operatorname{Var}(aX + b) = a^2\operatorname{Var}(X)$.
+S: Shifting by $b$ doesn't change spread, and scaling by $a$ multiplies the variance by $a^2$: $(-2)^2 \times 3 = 12$. Variances are never negative.
+
+=== q8-022 8.2 fill 2
+Q: $X$ is the outcome of a fair six-sided die. Enter $12\operatorname{Var}(X)$.
+A: 35
+H: $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}X)^2$.
+S: $\mathbb{E}X = 3.5$ and $\mathbb{E}X^2 = \frac{1 + 4 + 9 + 16 + 25 + 36}{6} = \frac{91}{6}$. So
+$$\operatorname{Var}(X) = \frac{91}{6} - \frac{49}{4} = \frac{182 - 147}{12} = \frac{35}{12},$$
+and $12\operatorname{Var}(X) = 35$, entered as `035`.
+
+=== q8-023 8.2 mcq 1
+Q: $\mathbb{E}[X] = 2$ and $\mathbb{E}[X^2] = 13$. What is the standard deviation of $X$?
+- [x] $3$
+- [ ] $9$
+- [ ] $\sqrt{13}$
+- [ ] $11$
+- [ ] $\sqrt{11}$
+H: Proposition 8.6(b).
+S: $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}X)^2 = 13 - 4 = 9$, so the standard deviation is $\sqrt9 = 3$.
+
+=== q8-024 8.2 mcq 2
+Q: $\operatorname{Var}(X) = 4$, $\operatorname{Var}(Y) = 9$ and $\operatorname{Cov}(X, Y) = 2$. What are $\operatorname{Var}(X + Y)$ and $\operatorname{Var}(X - Y)$?
+- [x] $17$ and $9$
+- [ ] $13$ and $13$
+- [ ] $13$ and $-5$
+- [ ] $17$ and $17$
+- [ ] $15$ and $11$
+H: $\operatorname{Var}(X \pm Y) = \operatorname{Var}X + \operatorname{Var}Y \pm 2\operatorname{Cov}(X, Y)$.
+S: $\operatorname{Var}(X + Y) = 4 + 9 + 2(2) = 17$ and $\operatorname{Var}(X - Y) = 4 + 9 - 2(2) = 9$. The variances only add plainly (giving 13) when the covariance is zero.
+
+=== q8-025 8.2 fill 2
+Q: $X \sim \operatorname{Binomial}(20, 0.3)$. Enter $10\operatorname{Var}(X)$.
+A: 42
+H: A binomial is a sum of independent Bernoullis.
+S: $\operatorname{Var}(X) = np(1 - p) = 20 \times 0.3 \times 0.7 = 4.2$, so $10\operatorname{Var}(X) = 42$, entered as `042`. The mean is $np = 6$. Both follow from Proposition 8.6 applied to $n$ independent Bernoulli($p$) variables.
+
+=== q8-026 8.2 mcq 1
+Q: $X \sim \operatorname{Uniform}[0, 6]$. What are its mean and variance?
+- [x] Mean $3$, variance $3$
+- [ ] Mean $3$, variance $6$
+- [ ] Mean $3$, variance $36$
+- [ ] Mean $6$, variance $3$
+- [ ] Mean $3$, variance $\sqrt3$
+H: The table: mean $\frac{a + b}{2}$, variance $\frac{(b - a)^2}{12}$.
+S: Mean $= (0 + 6)/2 = 3$ and variance $= 36/12 = 3$.
+
+=== q8-027 8.2 mcq 1
+Q: $X \sim \operatorname{Exponential}(\lambda = 2)$. What are its mean and variance?
+- [x] Mean $0.5$, variance $0.25$
+- [ ] Mean $2$, variance $4$
+- [ ] Mean $0.5$, variance $0.5$
+- [ ] Mean $2$, variance $0.25$
+- [ ] Mean $1$, variance $1$
+H: Mean $1/\lambda$, variance $1/\lambda^2$.
+S: From the table, the mean is $1/\lambda = 0.5$ and the variance is $1/\lambda^2 = 0.25$. A larger rate $\lambda$ means shorter waits.
+
+=== q8-028 8.2 mcq 1
+Q: 25 i.i.d. measurements each have standard deviation 10. What is the standard deviation of their mean?
+- [x] $2$
+- [ ] $10$
+- [ ] $0.4$
+- [ ] $4$
+- [ ] $250$
+H: (8.1): $\operatorname{Var}(\bar X) = \sigma^2/n$.
+S: $\operatorname{Var}(\bar X) = 100/25 = 4$, so its standard deviation is $10/\sqrt{25} = 2$. Averaging $n$ measurements divides the spread by $\sqrt n$, not by $n$.
+
+=== q8-029 8.2 fill 2
+Q: Each measurement has standard deviation $\sigma = 4$. What is the **smallest** number $n$ of i.i.d. measurements whose mean has standard deviation at most $0.5$?
+A: 64
+H: Solve $\sigma/\sqrt n \le 0.5$.
+S: $4/\sqrt n \le 0.5 \iff \sqrt n \ge 8 \iff n \ge 64$. Entered as `064`. To halve the error you need 4 times as much data.
+
+=== q8-030 8.2 mcq 1
+Q: $\operatorname{Cov}(X, Y) = 3$, $\operatorname{Var}(X) = 4$ and $\operatorname{Var}(Y) = 9$. What is the correlation $\rho$?
+- [x] $0.5$
+- [ ] $3/36$
+- [ ] $3/13$
+- [ ] $0.75$
+- [ ] $3$
+H: $\rho = \operatorname{Cov}(X, Y)/\sqrt{\operatorname{Var}X\operatorname{Var}Y}$.
+S: $\rho = 3/\sqrt{4 \times 9} = 3/6 = 0.5$. It always lies in $[-1, 1]$.
+
+=== q8-031 8.2 mcq 2
+Q: $\operatorname{Var}(X) = 1$ and $\operatorname{Var}(Y) = 4$. Which value is **impossible** for $\operatorname{Cov}(X, Y)$?
+- [x] $3$
+- [ ] $-2$
+- [ ] $0$
+- [ ] $1.5$
+- [ ] $2$
+H: Cauchy–Schwarz: $|\operatorname{Cov}| \le \sqrt{\operatorname{Var}X\operatorname{Var}Y}$.
+S: $|\operatorname{Cov}(X, Y)| \le \sqrt{1 \times 4} = 2$, equivalently $\rho \in [-1, 1]$. So $3$ is impossible, while $\pm2$ occurs when $Y = \pm2X + c$.
+
+=== q8-032 8.2 mcq 1
+Q: $X$ and $Y$ are independent with $\mathbb{E}X = 2$ and $\mathbb{E}Y = 3$. What is $\mathbb{E}[XY]$?
+- [x] $6$
+- [ ] $5$
+- [ ] $0$
+- [ ] It cannot be determined.
+- [ ] $1.5$
+H: Proposition 8.6(d).
+S: For independent variables, $\mathbb{E}[XY] = \mathbb{E}X\,\mathbb{E}Y = 6$. Without independence (or at least zero covariance), $\mathbb{E}[XY]$ would also depend on $\operatorname{Cov}(X, Y)$.
+
+=== q8-033 8.2 fill 2
+Q: $X$ takes values $0, 1, 2$ with probabilities $0.2, 0.5, 0.3$. Enter $100\operatorname{Var}(X)$.
+A: 49
+H: Compute $\mathbb{E}X$ and $\mathbb{E}X^2$.
+S: $\mathbb{E}X = 0.5 + 0.6 = 1.1$ and $\mathbb{E}X^2 = 0.5 + 1.2 = 1.7$. So $\operatorname{Var}(X) = 1.7 - 1.21 = 0.49$, and $100\operatorname{Var}(X) = 49$, entered as `049`.
+
+=== q8-034 8.2 mcq 1
+Q: For which $p$ is the variance of a Bernoulli($p$) variable largest, and what is it?
+- [x] $p = 0.5$, variance $0.25$
+- [ ] $p = 1$, variance $1$
+- [ ] $p = 0.5$, variance $0.5$
+- [ ] $p = 0$, variance $0$
+- [ ] Every $p$ gives the same variance.
+H: $\operatorname{Var} = p(1 - p)$.
+S: $p(1 - p)$ is maximised at $p = \tfrac12$, with value $\tfrac14$. That is why $\operatorname{Var} \le \tfrac14$ for any 0/1 variable, a bound used with Chebyshev for test accuracy.
+
+=== q8-035 8.2 mcq 3
+Q: Ten cards labelled 1–10 are shuffled uniformly at random. What is the **expected** number of cards that end up in their original position?
+- [x] $1$
+- [ ] $0$
+- [ ] $0.1$
+- [ ] $10$
+- [ ] $1/e$
+H: Write the count as a sum of indicators; use linearity (no independence needed).
+S: Let $I_k = 1$ if card $k$ is in position $k$. Each $\Pr(I_k = 1) = 1/10$, so $\mathbb{E}[\sum_k I_k] = \sum_k\mathbb{E}[I_k] = 10 \times \tfrac{1}{10} = 1$. The $I_k$ are **not** independent, but linearity of expectation doesn't care. ($1/e$ is the limiting probability of *no* fixed points.)
+
+=== q8-036 8.2 fill 1
+Q: A coin with $\Pr(\text{heads}) = 0.4$ is flipped 50 times. What is the expected number of heads?
+A: 20
+H: Binomial mean $np$.
+S: $\mathbb{E}[\text{heads}] = np = 50 \times 0.4 = 20$, entered as `020`.
+
+=== q8-037 8.2 mcq 2
+Q: $\operatorname{Cov}(X, Y) = 2$. What is $\operatorname{Cov}(3X, -Y)$?
+- [x] $-6$
+- [ ] $6$
+- [ ] $2$
+- [ ] $-2$
+- [ ] $18$
+H: Covariance is linear in each argument.
+S: $\operatorname{Cov}(aX, bY) = \mathbb{E}[(aX - a\mathbb{E}X)(bY - b\mathbb{E}Y)] = ab\operatorname{Cov}(X, Y)$, so the answer is $3 \cdot (-1) \cdot 2 = -6$.
+
+=== q8-038 8.2 mcq 3
+Q: $X_1, \ldots, X_n$ each have variance $\sigma^2$, but they are all **equal** (perfectly correlated): $X_1 = X_2 = \cdots = X_n$. What is $\operatorname{Var}(\bar X)$?
+- [x] $\sigma^2$
+- [ ] $\sigma^2/n$
+- [ ] $n\sigma^2$
+- [ ] $0$
+- [ ] $\sigma^2/\sqrt n$
+H: What is $\bar X$ when every $X_i$ is the same variable?
+S: $\bar X = X_1$, so $\operatorname{Var}(\bar X) = \sigma^2$: averaging copies of the same value gains nothing. The $\sigma^2/n$ formula (8.1) needs **independence** (or at least zero covariances). Correlated data, like many photos of the same object, averages down much more slowly.
+
+=== q8-039 8.2 mcq 1
+Q: $X$ is a continuous random variable with a density. What is $\Pr(X = 2)$?
+- [x] $0$
+- [ ] The density value $f(2)$
+- [ ] $F(2)$
+- [ ] $1 - F(2)$
+- [ ] It depends on the distribution.
+H: Probability is an integral of the density over an interval.
+S: $\Pr(X = 2) = \int_2^2 f(x)\,dx = 0$. Only intervals have positive probability. The density value $f(2)$ is not a probability; it can even exceed 1.
+
+=== q8-040 8.2 mcq 1
+Q: $X \sim \operatorname{Uniform}[0, 4]$. What is its CDF value $F(1) = \Pr(X \le 1)$?
+- [x] $0.25$
+- [ ] $1$
+- [ ] $0.5$
+- [ ] $0.75$
+- [ ] $0$
+H: The density is $\tfrac14$ on $[0, 4]$.
+S: $F(1) = \int_0^1\tfrac14\,dx = \tfrac14$. One quarter of the interval lies at or below 1.
+
+=== q8-041 8.2 mcq 2
+Q: $X$ is $-1$ or $+1$ with probability $\tfrac12$ each. What are $\mathbb{E}[X]$ and $\mathbb{E}[X^2]$?
+- [x] $0$ and $1$
+- [ ] $0$ and $0$
+- [ ] $1$ and $1$
+- [ ] $0$ and $\tfrac12$
+- [ ] $\tfrac12$ and $1$
+H: $\mathbb{E}[g(X)] = \sum_x g(x)p(x)$, and in general $\mathbb{E}[X^2] \ne (\mathbb{E}X)^2$.
+S: $\mathbb{E}X = \tfrac12(-1) + \tfrac12(1) = 0$, while $\mathbb{E}X^2 = \tfrac12(1) + \tfrac12(1) = 1$. So $\mathbb{E}[X^2] \ne (\mathbb{E}X)^2$, and the gap $1 - 0 = 1$ is exactly the variance.
+
+=== q8-042 8.2 mcq 2
+Q: Two independent fair dice are rolled. What is the variance of their **sum**?
+- [x] $35/6$
+- [ ] $35/12$
+- [ ] $35/3$
+- [ ] $7$
+- [ ] $49/6$
+H: One die has variance $35/12$.
+S: For independent variables, variances add: $2 \times \frac{35}{12} = \frac{35}{6} \approx 5.83$. Doubling *one* die, $2X$, would instead give $4 \times \frac{35}{12} = \frac{35}{3}$.
+
+=== q8-043 8.3 mcq 1
+Q: In a covariance matrix $\Sigma$ of a random vector $\mathbf{X}$, what are the diagonal entries $\Sigma_{ii}$?
+- [x] The variances $\operatorname{Var}(X_i)$
+- [ ] The means $\mathbb{E}[X_i]$
+- [ ] Always 1
+- [ ] The correlations
+- [ ] The standard deviations
+H: $\Sigma_{ij} = \operatorname{Cov}(X_i, X_j)$.
+S: $\Sigma_{ii} = \operatorname{Cov}(X_i, X_i) = \operatorname{Var}(X_i)$. The off-diagonal entries are the covariances. A *correlation* matrix has ones on the diagonal instead.
+
+=== q8-044 8.3 mcq 2
+Q: $\mathbf{X}$ has covariance $\Sigma = \operatorname{diag}(1, 4)$. What is $\operatorname{Var}(X_1 + X_2)$?
+- [x] $5$
+- [ ] $3$
+- [ ] $9$
+- [ ] $4$
+- [ ] $2$
+H: $\operatorname{Var}(\mathbf{w}^\top\mathbf{X}) = \mathbf{w}^\top\Sigma\mathbf{w}$ with $\mathbf{w} = (1, 1)$.
+S: $\mathbf{w}^\top\Sigma\mathbf{w} = 1 + 4 = 5$, because the zero off-diagonal entries mean zero covariance. With covariance $c$ the answer would be $5 + 2c$.
+
+=== q8-045 8.3 fill 2
+Q: $\mathbf{X}$ has covariance $\Sigma = \begin{bmatrix} 4 & 1 \\ 1 & 9 \end{bmatrix}$. What is $\operatorname{Var}(X_1 + 2X_2)$?
+A: 44
+H: Compute $\mathbf{w}^\top\Sigma\mathbf{w}$ with $\mathbf{w} = (1, 2)$.
+S: $\Sigma\mathbf{w} = (4 + 2,\; 1 + 18) = (6, 19)$, so $\mathbf{w}^\top\Sigma\mathbf{w} = 6 + 38 = 44$. Term by term: $\operatorname{Var}X_1 + 4\operatorname{Var}X_2 + 2 \cdot 2\operatorname{Cov} = 4 + 36 + 4 = 44$. Entered as `044`.
+
+=== q8-046 8.3 mcq 2
+Q: Which of these **cannot** be a covariance matrix?
+- [x] $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & -2 \\ -2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0.5 \\ 0.5 & 1 \end{bmatrix}$
+H: Covariance matrices are symmetric PSD (Proposition 8.7).
+S: $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ has determinant $-3$, so it is indefinite. $\mathbf{w} = (1, -1)$ would give "$\operatorname{Var}(X_1 - X_2) = 1 - 4 + 1 = -2 < 0$", which is impossible. It would also need a correlation of 2.
+
+$\begin{bmatrix} 4 & -2 \\ -2 & 1 \end{bmatrix}$ has determinant 0. It is PSD, so it is valid; it describes $X_2 = -X_1/2 + c$.
+
+=== q8-047 8.3 mcq 1
+Q: $\mathbf{X}$ has mean $\boldsymbol\mu = (1, 2)$, and $\mathbf{Y} = A\mathbf{X} + \mathbf{b}$ with $A = \begin{bmatrix} 2 & 0 \\ 1 & 1 \end{bmatrix}$ and $\mathbf{b} = (0, 1)$. What is $\mathbb{E}[\mathbf{Y}]$?
+- [x] $(2, 4)$
+- [ ] $(2, 3)$
+- [ ] $(1, 2)$
+- [ ] $(3, 4)$
+- [ ] $(2, 2)$
+H: $\mathbb{E}[A\mathbf{X} + \mathbf{b}] = A\boldsymbol\mu + \mathbf{b}$.
+S: $A\boldsymbol\mu = (2, 1 + 2) = (2, 3)$, and adding $\mathbf{b}$ gives $(2, 4)$. Linearity of expectation works for vectors too (Proposition 8.7).
+
+=== q8-048 8.3 mcq 2
+Q: $\mathbf{X} \sim \mathcal{N}(\mathbf{0}, \Sigma)$ with $\Sigma = \operatorname{diag}(9, 1)$. What do the contours of constant density look like?
+- [x] Ellipses whose axis along $x_1$ is 3 times longer than the axis along $x_2$
+- [ ] Circles
+- [ ] Ellipses 9 times longer along $x_1$
+- [ ] Ellipses longer along $x_2$
+- [ ] Squares
+H: The axes point along the eigenvectors of $\Sigma$, with lengths proportional to $\sqrt{\lambda_i}$.
+S: The density is constant on $\mathbf{x}^\top\Sigma^{-1}\mathbf{x} = x_1^2/9 + x_2^2/1 = c$. These are ellipses with semi-axes proportional to $\sqrt9 = 3$ along $x_1$ and $\sqrt1 = 1$ along $x_2$: standard deviations, not variances.
+
+=== q8-049 8.3 mcq 2
+Q: You can generate standard normal vectors $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)$. How do you produce samples from $\mathcal{N}(\boldsymbol\mu, \Sigma)$?
+- [x] $\boldsymbol\mu + L\mathbf{z}$, where $LL^\top = \Sigma$ (e.g. the Cholesky factor)
+- [ ] $\boldsymbol\mu + \Sigma\mathbf{z}$
+- [ ] $\Sigma\boldsymbol\mu + \mathbf{z}$
+- [ ] $\boldsymbol\mu + \mathbf{z}/\Sigma$
+- [ ] $(\mathbf{z} - \boldsymbol\mu)\Sigma$
+H: Proposition 8.7: $\operatorname{Cov}(L\mathbf{z}) = LIL^\top$.
+S: $\mathbb{E}[\boldsymbol\mu + L\mathbf{z}] = \boldsymbol\mu$ and $\operatorname{Cov}(\boldsymbol\mu + L\mathbf{z}) = LIL^\top = \Sigma$. Linear maps of Gaussians are Gaussian, so this has the right distribution. Using $\Sigma$ itself would give covariance $\Sigma^2$. This is also the reparameterisation trick of VAEs.
+
+=== q8-050 8.3 mcq 3
+Q: $\mathbf{X} \sim \mathcal{N}(\mathbf{0}, I_2)$ and $\mathbf{Y} = A\mathbf{X}$ with $A = \begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$. What is the distribution of $\mathbf{Y}$?
+- [x] $\mathcal{N}(\mathbf{0}, 2I)$: $Y_1, Y_2$ are independent, each with variance 2
+- [ ] $\mathcal{N}(\mathbf{0}, I)$
+- [ ] $\mathcal{N}(\mathbf{0}, A)$
+- [ ] Not Gaussian, because $A$ is not orthogonal
+- [ ] $\mathcal{N}\!\left(\mathbf{0}, \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}\right)$
+H: $\operatorname{Cov}(\mathbf{Y}) = AIA^\top$.
+S: $\operatorname{Cov}(\mathbf{Y}) = AA^\top = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix}$, and linear maps of Gaussians are Gaussian. So $\mathbf{Y} \sim \mathcal{N}(\mathbf{0}, 2I)$. For jointly Gaussian variables, zero covariance **does** imply independence, so $Y_1 = X_1 + X_2$ and $Y_2 = X_1 - X_2$ are independent.
+
+=== q8-051 8.3 mcq 3
+Q: In the 2-D Gaussian density with $\Sigma = \operatorname{diag}(4, 9)$, what is the normalising constant $1/\sqrt{(2\pi)^2\det\Sigma}$?
+- [x] $\dfrac{1}{12\pi}$
+- [ ] $\dfrac{1}{72\pi^2}$
+- [ ] $\dfrac{1}{2\pi}$
+- [ ] $\dfrac{1}{36}$
+- [ ] $\dfrac{1}{6\pi}$
+H: $\det\Sigma = 36$ and $d = 2$.
+S: $\sqrt{(2\pi)^2 \times 36} = 2\pi \times 6 = 12\pi$, so the constant is $1/(12\pi)$. This is the product of two 1-D constants, $\frac{1}{\sqrt{2\pi\cdot4}}\cdot\frac{1}{\sqrt{2\pi\cdot9}} = \frac{1}{2\pi\cdot 6}$, as it should be for independent components.
+
+=== q8-052 8.3 multi 2
+Q: Which properties does **every** covariance matrix $\Sigma$ have? Select all that apply.
+- [x] It is symmetric.
+- [x] It is positive semidefinite.
+- [x] Its diagonal entries are $\ge 0$.
+- [ ] It is invertible.
+- [ ] It is diagonal.
+H: Proposition 8.7: $\operatorname{Var}(\mathbf{w}^\top\mathbf{X}) = \mathbf{w}^\top\Sigma\mathbf{w}$.
+S: - $\operatorname{Cov}(X_i, X_j) = \operatorname{Cov}(X_j, X_i)$, so $\Sigma$ is symmetric.
+- $\mathbf{w}^\top\Sigma\mathbf{w}$ is a variance, so it is PSD.
+- The diagonal entries are variances, so they are nonnegative.
+- If some combination of features is constant (say $X_2 = 2X_1$), $\Sigma$ is singular. The Gaussian density needs $\Sigma \succ 0$ for exactly this reason.
+- Correlated features give nonzero off-diagonal entries.
+
+=== q8-053 8.3 mcq 2
+Q: $\mathbf{X}$ has covariance $\Sigma$. Over all unit vectors $\mathbf{w}$, which direction maximises $\operatorname{Var}(\mathbf{w}^\top\mathbf{X})$?
+- [x] The eigenvector of $\Sigma$ with the largest eigenvalue
+- [ ] The direction of the mean $\mathbb{E}[\mathbf{X}]$
+- [ ] Any standard basis vector
+- [ ] The eigenvector with the smallest eigenvalue
+- [ ] Every direction gives the same variance.
+H: $\operatorname{Var}(\mathbf{w}^\top\mathbf{X}) = \mathbf{w}^\top\Sigma\mathbf{w}$, a Rayleigh quotient.
+S: $\mathbf{w}^\top\Sigma\mathbf{w}$ over unit $\mathbf{w}$ is maximised by the top eigenvector, with maximum $\lambda_{\max}$ (Theorem 6.15). This is the first principal component. The mean has nothing to do with spread.
+
+=== q8-054 8.3 fill 3
+Q: $X_1, X_2$ are independent with variance 1 each. Let $\mathbf{Y} = (X_1,\; X_1 + X_2)$. What is $\det\operatorname{Cov}(\mathbf{Y})$?
+A: 1
+H: $\mathbf{Y} = A\mathbf{X}$ with $A = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix}$.
+S: $\operatorname{Cov}(\mathbf{Y}) = AIA^\top = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix}\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 1 & 1 \\ 1 & 2 \end{bmatrix}$. Its determinant is $2 - 1 = 1 = (\det A)^2$. Entered as `001`. The entries say $\operatorname{Var}(Y_2) = 2$ and $\operatorname{Cov}(Y_1, Y_2) = 1$.
