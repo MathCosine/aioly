@@ -1,0 +1,875 @@
+# Chapter 4 — Linear Systems, Determinants, and Projections (4.2–4.3)
+
+=== q4-045 4.2.1 mcq 1
+Q: What is the inverse of $\begin{bmatrix} 3 & 1 \\ 5 & 2 \end{bmatrix}$?
+- [x] $\begin{bmatrix} 2 & -1 \\ -5 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} -2 & 1 \\ 5 & -3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1/3 & 1 \\ 1/5 & 1/2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & -5 \\ -1 & 2 \end{bmatrix}$
+H: Swap the diagonal, negate the off-diagonal, divide by $ad - bc$.
+S: Proposition 4.24 gives $\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \dfrac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$. Here $ad - bc = 6 - 5 = 1$, so
+$$A^{-1} = \begin{bmatrix} 2 & -1 \\ -5 & 3 \end{bmatrix}.$$
+Check: $\begin{bmatrix} 3 & 1 \\ 5 & 2 \end{bmatrix}\begin{bmatrix} 2 & -1 \\ -5 & 3 \end{bmatrix} = \begin{bmatrix} 6 - 5 & -3 + 3 \\ 10 - 10 & -5 + 6 \end{bmatrix} = I$. Inverting each entry separately is a common mistake.
+
+=== q4-046 4.2.1 mcq 2
+Q: What is the inverse of $\begin{bmatrix} 4 & 2 \\ 3 & 2 \end{bmatrix}$?
+- [x] $\begin{bmatrix} 1 & -1 \\ -1.5 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & -2 \\ -3 & 4 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 1.5 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} -1 & 1 \\ 1.5 & -2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.5 & -0.5 \\ -0.75 & 1 \end{bmatrix}$
+H: Here $ad - bc = 2$, not 1.
+S: $ad - bc = 8 - 6 = 2$, so
+$$A^{-1} = \frac12\begin{bmatrix} 2 & -2 \\ -3 & 4 \end{bmatrix} = \begin{bmatrix} 1 & -1 \\ -1.5 & 2 \end{bmatrix}.$$
+Forgetting to divide by 2 gives the second option, and the last option divides by 4. Check the first row: $(4, 2)\cdot(1, -1.5) = 1$ and $(4,2)\cdot(-1, 2) = 0$.
+
+=== q4-047 4.2.1 mcq 1
+Q: For invertible $A, B$ of the same size, $(AB)^{-1}$ equals:
+- [x] $B^{-1}A^{-1}$
+- [ ] $A^{-1}B^{-1}$
+- [ ] $A^{-1} + B^{-1}$
+- [ ] $(BA)^{-1}$ only when $A = B$
+- [ ] $BA$
+H: Socks and shoes.
+S: Inverses reverse the order: $(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AA^{-1} = I$, so $(AB)^{-1} = B^{-1}A^{-1}$ (Proposition 4.23). To undo "first socks, then shoes", you take the shoes off first.
+
+=== q4-048 4.2.1 mcq 2
+Q: For which values of $k$ is $\begin{bmatrix} k & 2 \\ 3 & k - 1 \end{bmatrix}$ **singular**?
+- [x] $k = 3$ or $k = -2$
+- [ ] $k = 0$ or $k = 1$
+- [ ] $k = 2$ or $k = 3$
+- [ ] $k = -3$ or $k = 2$
+- [ ] No value of $k$
+H: Singular means $ad - bc = 0$.
+S: $\det = k(k - 1) - 6 = k^2 - k - 6 = (k - 3)(k + 2)$, which vanishes at $k = 3$ or $k = -2$. Check $k = 3$: $\begin{bmatrix} 3 & 2 \\ 3 & 2 \end{bmatrix}$ has equal rows. Check $k = -2$: $\begin{bmatrix} -2 & 2 \\ 3 & -3 \end{bmatrix}$ has proportional rows.
+
+=== q4-049 4.2.1 mcq 2
+Q: $A$ and $B$ are $4 \times 4$ matrices with $AB = I$. Which statement is true?
+- [x] $BA = I$ as well, so $B = A^{-1}$.
+- [ ] $BA$ might not equal $I$; you must check separately.
+- [ ] $A = B$.
+- [ ] $A$ and $B$ must both be symmetric.
+- [ ] $A$ might still be singular.
+H: Theorem 4.22.
+S: For **square** matrices, a one-sided inverse is automatically two-sided (Theorem 4.22): $AB = I$ forces $BA = I$, so $B = A^{-1}$. The proof uses rank–nullity: $B\mathbf{x} = \mathbf{0}$ gives $\mathbf{x} = AB\mathbf{x} = \mathbf{0}$, so $B$ has full rank, and so on. Nothing forces $A = B$ or symmetry.
+
+=== q4-050 4.2.1 mcq 3
+Q: $A \in \mathbb{R}^{2 \times 3}$ and $B \in \mathbb{R}^{3 \times 2}$ satisfy $AB = I_2$. Can $BA = I_3$?
+- [x] No: $\operatorname{rank}(BA) \le 2 < 3$.
+- [ ] Yes, always, by Theorem 4.22.
+- [ ] Yes, whenever $A$ has rank 2.
+- [ ] Only if $B = A^\top$.
+- [ ] Only if $A$ has a zero column.
+H: Theorem 4.22 needs square matrices. Bound the rank of $BA$.
+S: $BA$ is $3 \times 3$, but $\operatorname{rank}(BA) \le \operatorname{rank}(A) \le 2$. A rank-2 matrix cannot equal $I_3$, which has rank 3. So $BA \ne I_3$.
+
+Non-square matrices can have one-sided inverses but never two-sided ones. This is why Definition 4.20 says only square matrices have (two-sided) inverses. Example: $A = [\,I_2 \;\; \mathbf{0}\,]$ and $B = \begin{bmatrix} I_2 \\ \mathbf{0}^\top \end{bmatrix}$ give $AB = I_2$, but $BA = \operatorname{diag}(1,1,0)$.
+
+=== q4-051 4.2.1 multi 2
+Q: For a **square** matrix $A$, which conditions are equivalent to "$A$ is invertible"? Select all that apply.
+- [x] $\operatorname{null}(A) = \{\mathbf{0}\}$
+- [x] The columns of $A$ span $\mathbb{R}^n$
+- [x] $\det A \ne 0$
+- [x] $A^\top$ is invertible
+- [ ] $A$ is symmetric
+- [ ] Every entry of $A$ is nonzero
+H: The Invertible Matrix Theorem (4.26) has eight equivalent conditions.
+S: Theorem 4.26 lists as equivalent: invertible, a unique solution for every $\mathbf{b}$, $\operatorname{null}(A) = \{\mathbf{0}\}$, independent columns, columns spanning $\mathbb{R}^n$, rank $n$, $\det A \ne 0$, and $A^\top$ invertible.
+
+- Symmetry is unrelated: $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ is symmetric and singular, while $\begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$ is invertible but not symmetric.
+- $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ has all entries nonzero and is singular, while $I$ has zeros and is invertible.
+
+=== q4-052 4.2.1 mcq 2
+Q: Which identity is **false** in general for invertible $n \times n$ matrices $A, B$ (with $A + B$ invertible) and $c \ne 0$?
+- [x] $(A + B)^{-1} = A^{-1} + B^{-1}$
+- [ ] $(A^\top)^{-1} = (A^{-1})^\top$
+- [ ] $(cA)^{-1} = c^{-1}A^{-1}$
+- [ ] $(A^{-1})^{-1} = A$
+- [ ] $(AB)^{-1} = B^{-1}A^{-1}$
+H: Even $1 \times 1$ matrices give a counterexample.
+S: The other four are Proposition 4.23. The sum rule fails even for numbers:
+$$\frac{1}{2 + 1} = \frac13 \ne \frac12 + 1 = \frac32.$$
+Inverses do not distribute over addition. This is the first bullet of the book's pitfall box on inverses.
+
+=== q4-053 4.2.1 mcq 2
+Q: You know $AB = AC$ for square matrices. When can you conclude $B = C$?
+- [x] When $A$ is invertible
+- [ ] Always
+- [ ] When $A \ne 0$
+- [ ] When $B$ and $C$ are invertible
+- [ ] When $A$ is symmetric
+H: You need to multiply both sides on the left by something.
+S: If $A$ is invertible, multiply on the left by $A^{-1}$ to get $B = C$. If $A$ is singular this can fail even when $A \ne 0$. For example, with $A = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$, any $B$ and $C$ whose first rows agree give $AB = AC$, so you **cannot cancel a matrix you cannot invert**.
+
+=== q4-054 4.2.1 mcq 1
+Q: In NumPy, what is the recommended way to solve $A\mathbf{x} = \mathbf{b}$ for a square invertible `A`?
+- [x] `np.linalg.solve(A, b)`
+- [ ] `np.linalg.inv(A) @ b`
+- [ ] `b / A`
+- [ ] `A @ b`
+- [ ] `np.linalg.inv(b) @ A`
+H: The pitfall box warns against forming the inverse explicitly.
+S: Use `np.linalg.solve(A, b)`. It solves the system directly, via an LU factorization, and is **faster and more accurate** than computing `np.linalg.inv(A)` and then multiplying. `b / A` is elementwise division, and `A @ b` computes $A\mathbf{b}$, not $A^{-1}\mathbf{b}$.
+
+=== q4-055 4.2.1 mcq 1
+Q: In Gauss–Jordan elimination you row-reduce the augmented matrix $[\,A \mid I\,]$ until the left half becomes $I$. What is then in the right half?
+- [x] $A^{-1}$
+- [ ] $A$
+- [ ] $A^\top$
+- [ ] $I$
+- [ ] $\det(A)\, I$
+H: The row operations amount to multiplying on the left by some $E$ with $EA = I$.
+S: All the row operations together amount to multiplying on the left by one matrix $E$. Reducing the left half to $I$ means $EA = I$, so $E = A^{-1}$. The same operations turn the right half $I$ into $EI = E = A^{-1}$:
+$$[\,A \mid I\,] \longrightarrow [\,I \mid A^{-1}\,].$$
+
+=== q4-056 4.2.1 fill 2
+Q: Solve $\begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}\mathbf{x} = \begin{bmatrix} 7 \\ 4 \end{bmatrix}$ using the inverse, and enter $10x_1 + x_2$.
+A: 31
+H: $ad - bc = 1$ here.
+S: $\det = 2 - 1 = 1$, so $A^{-1} = \begin{bmatrix} 1 & -1 \\ -1 & 2 \end{bmatrix}$ and
+$$\mathbf{x} = A^{-1}\mathbf{b} = \begin{bmatrix} 7 - 4 \\ -7 + 8 \end{bmatrix} = \begin{bmatrix} 3 \\ 1 \end{bmatrix}.$$
+Check: $2 \cdot 3 + 1 = 7$ and $3 + 1 = 4$. So $10x_1 + x_2 = 31$, entered as `031`.
+
+=== q4-057 4.2.1 mcq 1
+Q: For invertible $A, B, C$ of the same size, $(ABC)^{-1}$ equals:
+- [x] $C^{-1}B^{-1}A^{-1}$
+- [ ] $A^{-1}B^{-1}C^{-1}$
+- [ ] $B^{-1}A^{-1}C^{-1}$
+- [ ] $(CBA)^{-1}$
+- [ ] $A^{-1}C^{-1}B^{-1}$
+H: Apply $(XY)^{-1} = Y^{-1}X^{-1}$ twice.
+S: $(ABC)^{-1} = \big((AB)C\big)^{-1} = C^{-1}(AB)^{-1} = C^{-1}B^{-1}A^{-1}$. The order reverses, just as for transposes. Check: $(ABC)(C^{-1}B^{-1}A^{-1}) = AB\,I\,B^{-1}A^{-1} = I$.
+
+=== q4-058 4.2.1 mcq 3
+Q: $A$ is a **nonzero** square matrix with $A^2 = 0$. Which statement is true?
+- [x] $A$ is singular.
+- [ ] $A$ is invertible with $A^{-1} = A$.
+- [ ] $A$ is invertible with $A^{-1} = -A$.
+- [ ] $A$ must be the zero matrix after all.
+- [ ] $A$ is orthogonal.
+H: Suppose $A^{-1}$ existed, and multiply $A^2 = 0$ by it.
+S: If $A$ were invertible, then $A = A^{-1}(AA) = A^{-1}A^2 = A^{-1}0 = 0$, contradicting $A \ne 0$. So $A$ is singular. The example $N = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ shows such matrices exist. Taking determinants also works: $(\det A)^2 = \det(A^2) = 0$.
+
+=== q4-059 4.2.1 mcq 3
+Q: A square matrix satisfies $A^2 - A - I = 0$. What is $A^{-1}$?
+- [x] $A - I$
+- [ ] $A + I$
+- [ ] $I - A$
+- [ ] $A$
+- [ ] $A$ is not invertible.
+H: Rearrange to $A(\text{something}) = I$.
+S: $A^2 - A = I$ factors as $A(A - I) = I$. For square matrices a one-sided inverse is enough (Theorem 4.22), so $A^{-1} = A - I$. (The scalar analogue: the golden ratio $\varphi$ satisfies $\varphi^2 = \varphi + 1$, so $1/\varphi = \varphi - 1$.)
+
+=== q4-060 4.2.2 mcq 1
+Q: What is $\det\begin{bmatrix} 3 & 5 \\ 1 & 2 \end{bmatrix}$?
+- [x] $1$
+- [ ] $11$
+- [ ] $-1$
+- [ ] $6$
+- [ ] $-11$
+H: $ad - bc$.
+S: $\det = ad - bc = 3 \cdot 2 - 5 \cdot 1 = 6 - 5 = 1$. ($11 = ad + bc$ is a common slip.)
+
+=== q4-061 4.2.2 fill 2
+Q: Compute $\det\begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & 2 \\ 1 & 1 & 4 \end{bmatrix}$.
+A: 18
+H: Expand along the first row; the 0 saves work.
+S: Cofactor expansion along row 1:
+$$2\begin{vmatrix} 3 & 2 \\ 1 & 4 \end{vmatrix} - 0 + 1\begin{vmatrix} 1 & 3 \\ 1 & 1 \end{vmatrix} = 2(12 - 2) + (1 - 3) = 20 - 2 = 18.$$
+Entered as `018`.
+
+=== q4-062 4.2.2 mcq 1
+Q: What is $\det\begin{bmatrix} 2 & 7 & 1 \\ 0 & 3 & 9 \\ 0 & 0 & -1 \end{bmatrix}$?
+- [x] $-6$
+- [ ] $6$
+- [ ] $4$
+- [ ] $-60$
+- [ ] $0$
+H: The matrix is triangular.
+S: For a triangular matrix, the determinant is the product of the diagonal (Theorem 4.28(6)): $2 \cdot 3 \cdot (-1) = -6$. The entries above the diagonal do not matter.
+
+=== q4-063 4.2.2 fill 2
+Q: $A$ is a $4 \times 4$ matrix with $\det A = 2$. What is $\det(3A)$?
+A: 162
+H: Scaling the whole matrix scales each of the 4 rows.
+S: $\det(cA) = c^n\det A$, because each of the $n$ rows is multiplied by $c$ and the determinant is linear in each row. Here
+$$\det(3A) = 3^4 \cdot 2 = 81 \cdot 2 = 162.$$
+The tempting $3 \cdot 2 = 6$ is the pitfall the book warns about.
+
+=== q4-064 4.2.2 mcq 1
+Q: $\det A = 4$. What is $\det(A^{-1})$?
+- [x] $1/4$
+- [ ] $4$
+- [ ] $-4$
+- [ ] $16$
+- [ ] It cannot be determined.
+H: $\det(A)\det(A^{-1}) = \det(I)$.
+S: $\det(A)\det(A^{-1}) = \det(AA^{-1}) = \det I = 1$, so $\det(A^{-1}) = 1/\det(A) = 1/4$. Geometrically, if $A$ scales volumes by 4, undoing it scales them by $1/4$.
+
+=== q4-065 4.2.2 mcq 2
+Q: $A$ and $B$ are $3 \times 3$ with $\det A = 3$ and $\det B = -2$. What is $\det(A^\top B)$?
+- [x] $-6$
+- [ ] $6$
+- [ ] $1$
+- [ ] $-18$
+- [ ] $9$
+H: $\det(XY) = \det X\det Y$ and $\det(A^\top) = \det A$.
+S: $\det(A^\top B) = \det(A^\top)\det(B) = \det(A)\det(B) = 3 \cdot (-2) = -6$.
+
+=== q4-066 4.2.2 mcq 1
+Q: $\det A = 5$. You swap rows 1 and 3 of $A$. What is the new determinant?
+- [x] $-5$
+- [ ] $5$
+- [ ] $0$
+- [ ] $15$
+- [ ] $1/5$
+H: Theorem 4.28(2).
+S: Swapping two rows changes the **sign** of the determinant, so the result is $-5$. Geometrically, a swap reverses orientation. Adding a multiple of one row to another leaves the determinant unchanged, and scaling a row by $c$ multiplies it by $c$.
+
+=== q4-067 4.2.2 fill 2
+Q: What is the area of the parallelogram spanned by $(3, 1)$ and $(1, 4)$?
+A: 11
+H: Area $= |ad - bc|$ for the matrix with these columns.
+S: Put the vectors as columns: $\det\begin{bmatrix} 3 & 1 \\ 1 & 4 \end{bmatrix} = 12 - 1 = 11$. By Proposition 4.27 the area is $|11| = 11$, entered as `011`.
+
+=== q4-068 4.2.2 mcq 1
+Q: A $2 \times 2$ matrix $A$ has $\det A = -3$. What does the negative sign tell you about the map $\mathbf{x} \mapsto A\mathbf{x}$?
+- [x] It flips the orientation of the plane, as a reflection does, while scaling areas by 3.
+- [ ] It shrinks areas.
+- [ ] It is not invertible.
+- [ ] It rotates the plane clockwise.
+- [ ] It maps the unit square to a set of negative area.
+H: $|\det A|$ is the area factor; the sign records something else.
+S: $|\det A| = 3$ is the factor by which areas are scaled. The **sign** records orientation: a negative determinant means the map turns the plane over, like a mirror. The map is invertible because $\det \ne 0$, and areas themselves are never negative.
+
+=== q4-069 4.2.2 mcq 1
+Q: What is $\det\begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \\ 7 & 8 & 9 \end{bmatrix}$?
+- [x] $0$
+- [ ] $45$
+- [ ] $-3$
+- [ ] $1$
+- [ ] $15$
+H: Example 3.12: are these rows independent?
+S: The rows satisfy $\mathbf{r}_1 - 2\mathbf{r}_2 + \mathbf{r}_3 = \mathbf{0}$ (Example 3.12), so they are dependent. The matrix is singular and $\det = 0$ (Theorem 4.30).
+
+By cofactors: $1(45 - 48) - 2(36 - 42) + 3(32 - 35) = -3 + 12 - 9 = 0$.
+
+=== q4-070 4.2.2 mcq 2
+Q: $\det A = 3$ for a $3 \times 3$ matrix $A$. Matrix $B$ is obtained from $A$ by multiplying row 1 by 2 and row 3 by 5. What is $\det B$?
+- [x] $30$
+- [ ] $3$
+- [ ] $10$
+- [ ] $21$
+- [ ] $3000$
+H: Linearity in each row separately.
+S: The determinant is linear in each row (Theorem 4.28(3)). Scaling one row by $c$ multiplies the determinant by $c$. Two rows are scaled, by 2 and by 5, so
+$$\det B = 2 \cdot 5 \cdot 3 = 30.$$
+
+=== q4-071 4.2.2 fill 2
+Q: What is the volume of the parallelepiped spanned by $(1, 0, 0)$, $(1, 2, 0)$ and $(1, 2, 3)$?
+A: 6
+H: Put them as columns. The matrix is triangular.
+S: As columns, $\begin{bmatrix} 1 & 1 & 1 \\ 0 & 2 & 2 \\ 0 & 0 & 3 \end{bmatrix}$ is upper triangular with determinant $1 \cdot 2 \cdot 3 = 6$. The volume is $|\det| = 6$, entered as `006`. This is the "volume scaling" meaning of the determinant: the unit cube maps to this parallelepiped.
+
+=== q4-072 4.2.2 multi 2
+Q: Which identities hold for **all** $n \times n$ matrices $A, B$ (with $n \ge 2$)? Select all that apply.
+- [x] $\det(AB) = \det(A)\det(B)$
+- [x] $\det(A^\top) = \det(A)$
+- [x] $\det(AB) = \det(BA)$
+- [ ] $\det(A + B) = \det(A) + \det(B)$
+- [ ] $\det(2A) = 2\det(A)$
+H: The third follows from the first. Test the last two with $A = B = I_2$.
+S: - The product rule and the transpose rule are Theorem 4.28(7) and (8).
+- $\det(AB) = \det A\det B = \det B\det A = \det(BA)$, because numbers commute, even though $AB \ne BA$ in general.
+- With $A = B = I_2$: $\det(A + B) = \det(2I) = 4$, but $\det A + \det B = 2$.
+- $\det(2A) = 2^n\det A$, which is $4\det A$ for $n = 2$.
+
+=== q4-073 4.2.2 mcq 2
+Q: $P$ is the $3 \times 3$ matrix obtained by swapping rows 1 and 2 of $I_3$. What is $\det P$?
+- [x] $-1$
+- [ ] $1$
+- [ ] $0$
+- [ ] $2$
+- [ ] $-2$
+H: One swap applied to $I$.
+S: $\det I_3 = 1$, and one row swap flips the sign, so $\det P = -1$. In general a permutation matrix has determinant $\pm 1$, depending on whether it is made from an even or odd number of swaps.
+
+=== q4-074 4.2.2 mcq 1
+Q: In cofactor expansion, what sign multiplies the cofactor term for entry $(2, 3)$?
+- [x] $-$
+- [ ] $+$
+- [ ] It depends on the value of $a_{23}$.
+- [ ] Always $+$ on the second row
+- [ ] $-$ for $3 \times 3$, $+$ for larger matrices
+H: $(-1)^{i + j}$: a checkerboard starting with $+$ in the top-left.
+S: The sign is $(-1)^{i+j} = (-1)^{2+3} = -1$. In the checkerboard
+$$\begin{matrix} + & - & + \\ - & + & - \\ + & - & + \end{matrix}$$
+position $(2, 3)$ is $-$.
+
+=== q4-075 4.2.2 fill 2
+Q: Compute $\det\begin{bmatrix} 1 & 1 & 1 \\ 1 & 2 & 4 \\ 1 & 3 & 9 \end{bmatrix}$ by elimination.
+A: 2
+H: Use only "add a multiple of one row to another", which doesn't change the determinant, and then multiply the diagonal.
+S: $R_2 - R_1$ and $R_3 - R_1$ give
+$$\begin{bmatrix} 1 & 1 & 1 \\ 0 & 1 & 3 \\ 0 & 2 & 8 \end{bmatrix} \xrightarrow{R_3 - 2R_2} \begin{bmatrix} 1 & 1 & 1 \\ 0 & 1 & 3 \\ 0 & 0 & 2 \end{bmatrix}.$$
+Only operation (3) was used, so the determinant is unchanged. It equals $1 \cdot 1 \cdot 2 = 2$, entered as `002`. (This is a Vandermonde matrix: $\det = (2-1)(3-1)(3-2) = 2$.)
+
+=== q4-076 4.2.2 mcq 1
+Q: Why is cofactor expansion a bad way to compute the determinant of a $20 \times 20$ matrix?
+- [x] It takes roughly $n!$ operations, astronomically many for $n = 20$; elimination takes about $n^3$.
+- [ ] Cofactor expansion only works for symmetric matrices.
+- [ ] It gives the wrong sign for even $n$.
+- [ ] It can only be used along the first row.
+- [ ] It requires the matrix to be invertible.
+H: Count how many smaller determinants each step creates.
+S: Expanding an $n \times n$ determinant creates $n$ determinants of size $n - 1$, each of which creates $n - 1$ more, and so on: about $n!$ terms. $20! \approx 2.4 \times 10^{18}$. Elimination to triangular form needs only about $n^3 = 8000$ operations. Use cofactors only for small matrices or ones with many zeros.
+
+=== q4-077 4.2.2 mcq 1
+Q: According to the "Big Idea" on determinants, what does $\det A = 0$ mean geometrically for a $3 \times 3$ matrix?
+- [x] The map squashes space into a plane, a line or a point, so volumes become 0 and the map cannot be undone.
+- [ ] The map preserves all volumes.
+- [ ] The map is a rotation.
+- [ ] The map flips orientation.
+- [ ] The map sends every vector to $\mathbf{0}$.
+H: $|\det A|$ is the volume scaling factor.
+S: $\mathbf{x} \mapsto A\mathbf{x}$ multiplies volumes by $|\det A|$. A zero determinant means the unit cube is flattened into something of zero volume, a lower-dimensional set. Information is destroyed, so the map cannot be inverted.
+
+It need not send *everything* to $\mathbf{0}$: a projection onto a plane also has determinant 0.
+
+=== q4-078 4.2.2 mcq 3
+Q: A $3 \times 3$ real matrix satisfies $A^3 = 2I$. What is $\det A$?
+- [x] $2$
+- [ ] $8$
+- [ ] $\sqrt[3]{2}$
+- [ ] $2/3$
+- [ ] It cannot be determined.
+H: Take determinants of both sides, using the product rule and $\det(cI_n) = c^n$.
+S: $\det(A^3) = (\det A)^3$ by the product rule, and $\det(2I_3) = 2^3 = 8$. So $(\det A)^3 = 8$, and since $\det A$ is real, $\det A = 2$.
+
+Beware: $\sqrt[3]2$ would be the answer for a $1 \times 1$ matrix. For $3 \times 3$, the $\det(cI) = c^3$ scaling is what matters.
+
+=== q4-079 4.2.2 fill 3
+Q: For which value of $k$ is $\begin{bmatrix} 1 & 2 & 0 \\ 0 & k & 1 \\ 3 & 0 & -1 \end{bmatrix}$ singular?
+A: 6
+H: Compute the determinant by cofactor expansion along the first row, as a function of $k$.
+S: Expand along row 1:
+$$1\begin{vmatrix} k & 1 \\ 0 & -1 \end{vmatrix} - 2\begin{vmatrix} 0 & 1 \\ 3 & -1 \end{vmatrix} + 0 = 1(-k - 0) - 2(0 - 3) = 6 - k.$$
+It is singular iff $\det = 0$, i.e. $k = 6$, entered as `006`. Check: with $k = 6$, $3\times$ row 1 $- 1\times$ row 3 $= (0, 6, 1) = $ row 2, a dependency.
+
+=== q4-080 4.2.2 mcq 2
+Q: Use elimination to compute $\det\begin{bmatrix} 0 & 2 & 1 \\ 1 & 1 & 1 \\ 2 & 0 & 3 \end{bmatrix}$.
+- [x] $-4$
+- [ ] $4$
+- [ ] $0$
+- [ ] $6$
+- [ ] $-6$
+H: You need a row swap first. Keep track of it.
+S: Swap rows 1 and 2 (sign flips): $\begin{bmatrix} 1 & 1 & 1 \\ 0 & 2 & 1 \\ 2 & 0 & 3 \end{bmatrix}$. Then $R_3 - 2R_1$ gives $(0, -2, 1)$, and $R_3 + R_2$ gives $(0, 0, 2)$. The triangular matrix has diagonal product $1 \cdot 2 \cdot 2 = 4$. One swap makes $\det = -4$.
+
+Cofactor check along row 1: $0 - 2(3 - 2) + 1(0 - 2) = -4$.
+
+=== q4-081 4.3.1 mcq 1
+Q: Which set of vectors is **orthonormal**?
+- [x] $\left\{\tfrac{1}{\sqrt2}(1, 1),\; \tfrac{1}{\sqrt2}(1, -1)\right\}$
+- [ ] $\{(1, 1),\; (1, -1)\}$
+- [ ] $\left\{(1, 0),\; \tfrac{1}{\sqrt2}(1, 1)\right\}$
+- [ ] $\{(0.6, 0.8),\; (0.8, 0.6)\}$
+- [ ] $\{(2, 0),\; (0, 2)\}$
+H: Orthonormal means $\mathbf{q}_i\cdot\mathbf{q}_j = \delta_{ij}$: unit length and mutually orthogonal.
+S: Check both conditions for each set.
+
+- $\tfrac{1}{\sqrt2}(1,1)$ and $\tfrac{1}{\sqrt2}(1,-1)$: each has length 1, and their dot product is $\tfrac12(1 - 1) = 0$. Orthonormal.
+- $(1,1)$ and $(1,-1)$ are orthogonal but have length $\sqrt2$, so they are only orthogonal.
+- $(1,0)$ and $\tfrac{1}{\sqrt2}(1,1)$ have dot product $\tfrac{1}{\sqrt2} \ne 0$.
+- $(0.6, 0.8)$ and $(0.8, 0.6)$ are unit vectors with dot product $0.96 \ne 0$.
+- $(2,0)$ and $(0,2)$ are orthogonal but not unit.
+
+=== q4-082 4.3.1 fill 2
+Q: With the orthonormal basis $\mathbf{q}_1 = \tfrac{1}{\sqrt2}(1, 1)$, $\mathbf{q}_2 = \tfrac{1}{\sqrt2}(1, -1)$, write $\mathbf{x} = (5, 3) = c_1\mathbf{q}_1 + c_2\mathbf{q}_2$. What is $c_1^2 + c_2^2$?
+A: 34
+H: Each coordinate is a dot product. Or skip the coordinates entirely: Theorem 4.33.
+S: Coordinates in an orthonormal basis are dot products: $c_1 = \mathbf{q}_1\cdot\mathbf{x} = 8/\sqrt2$ and $c_2 = \mathbf{q}_2\cdot\mathbf{x} = 2/\sqrt2$. So
+$$c_1^2 + c_2^2 = \frac{64}{2} + \frac{4}{2} = 34.$$
+Theorem 4.33 says this must equal $\|\mathbf{x}\|^2 = 25 + 9 = 34$, entered as `034`.
+
+=== q4-083 4.3.1 mcq 1
+Q: $\mathbf{q}_1, \ldots, \mathbf{q}_n$ is an orthonormal basis of $\mathbb{R}^n$, and $\mathbf{x} = \sum_i c_i\mathbf{q}_i$. How do you find $c_i$?
+- [x] $c_i = \mathbf{q}_i\cdot\mathbf{x}$
+- [ ] Solve an $n \times n$ linear system for all the $c_i$ at once
+- [ ] $c_i = x_i$, the $i$-th component of $\mathbf{x}$
+- [ ] $c_i = \|\mathbf{x}\|/n$
+- [ ] $c_i = \mathbf{q}_i\cdot\mathbf{q}_i$
+H: Dot both sides with $\mathbf{q}_i$.
+S: Take the dot product of $\mathbf{x} = \sum_j c_j\mathbf{q}_j$ with $\mathbf{q}_i$. Orthonormality kills every term except $j = i$:
+$$\mathbf{q}_i\cdot\mathbf{x} = \sum_j c_j\,\mathbf{q}_i\cdot\mathbf{q}_j = \sum_j c_j\delta_{ij} = c_i.$$
+With a general basis you must solve a system. With an orthonormal basis each coordinate is a **single dot product**. $c_i = x_i$ holds only for the standard basis.
+
+=== q4-084 4.3.1 mcq 2
+Q: Can you find **four** nonzero, mutually orthogonal vectors in $\mathbb{R}^3$?
+- [x] No: nonzero orthogonal vectors are independent, and $\mathbb{R}^3$ has no 4 independent vectors.
+- [ ] Yes, for example the standard basis plus $(1, 1, 1)$.
+- [ ] Yes, but only if they are not unit vectors.
+- [ ] Yes, any four vectors on a sphere work.
+- [ ] Only if one of them is $\mathbf{0}$, which is excluded.
+H: Proposition 4.32 together with Theorem 3.15(b).
+S: Proposition 4.32: nonzero orthogonal vectors are linearly independent. Theorem 3.15(b): more than $n$ vectors in $\mathbb{R}^n$ are dependent. So at most 3 nonzero mutually orthogonal vectors fit in $\mathbb{R}^3$. $(1,1,1)$ is not orthogonal to $\mathbf{e}_1$, since the dot product is 1.
+
+=== q4-085 4.3.1 mcq 1
+Q: What does the Kronecker delta $\delta_{ij}$ equal?
+- [x] $1$ if $i = j$, and $0$ otherwise
+- [ ] $0$ if $i = j$, and $1$ otherwise
+- [ ] $i - j$
+- [ ] $\mathbf{q}_i + \mathbf{q}_j$
+- [ ] $1$ always
+H: It packages "orthonormal" into one formula.
+S: $\delta_{ij} = 1$ when $i = j$ and $0$ when $i \ne j$. So "$\mathbf{q}_i\cdot\mathbf{q}_j = \delta_{ij}$" says compactly that each $\mathbf{q}_i$ has length 1 and different $\mathbf{q}$'s are orthogonal. It is also the $(i,j)$ entry of the identity matrix.
+
+=== q4-086 4.3.1 mcq 2
+Q: $\mathbf{q}_1 = (0.6, 0.8)$ and $\mathbf{q}_2 = (-0.8, 0.6)$ form an orthonormal basis. Write $\mathbf{x} = (5, 0)$ as $c_1\mathbf{q}_1 + c_2\mathbf{q}_2$.
+- [x] $c_1 = 3,\; c_2 = -4$
+- [ ] $c_1 = 5,\; c_2 = 0$
+- [ ] $c_1 = 4,\; c_2 = 3$
+- [ ] $c_1 = -3,\; c_2 = 4$
+- [ ] $c_1 = 0.6,\; c_2 = -0.8$
+H: $c_i = \mathbf{q}_i\cdot\mathbf{x}$.
+S: $c_1 = (0.6, 0.8)\cdot(5, 0) = 3$ and $c_2 = (-0.8, 0.6)\cdot(5, 0) = -4$.
+
+Check: $3(0.6, 0.8) - 4(-0.8, 0.6) = (1.8 + 3.2,\; 2.4 - 2.4) = (5, 0)$, and $3^2 + 4^2 = 25 = \|\mathbf{x}\|^2$.
+
+=== q4-087 4.3.2 mcq 1
+Q: What is the projection of $\mathbf{b} = (2, 3)$ onto the line spanned by $\mathbf{a} = (1, 0)$?
+- [x] $(2, 0)$
+- [ ] $(0, 3)$
+- [ ] $(2, 3)$
+- [ ] $(1, 0)$
+- [ ] $(3, 0)$
+H: $\operatorname{proj}_{\mathbf{a}}(\mathbf{b}) = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}$.
+S: $\mathbf{a}\cdot\mathbf{b} = 2$ and $\mathbf{a}\cdot\mathbf{a} = 1$, so the projection is $2\,(1, 0) = (2, 0)$. Projecting onto the $x_1$-axis keeps the first coordinate. The residual $(0, 3)$ is orthogonal to the axis.
+
+=== q4-088 4.3.2 mcq 2
+Q: Project $\mathbf{b} = (4, 2)$ onto the line spanned by $\mathbf{a} = (1, 1)$.
+- [x] $(3, 3)$
+- [ ] $(6, 6)$
+- [ ] $(2, 2)$
+- [ ] $(4, 2)$
+- [ ] $(1, 1)$
+H: Divide by $\mathbf{a}\cdot\mathbf{a} = 2$, not by $\|\mathbf{a}\|$.
+S: $t^* = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}} = \dfrac{6}{2} = 3$, so $\mathbf{p} = 3(1, 1) = (3, 3)$. Check: the residual $\mathbf{e} = (1, -1)$ is orthogonal to $\mathbf{a}$. Forgetting to divide by $\mathbf{a}\cdot\mathbf{a}$ gives $(6, 6)$.
+
+=== q4-089 4.3.2 fill 2
+Q: What is the **squared** distance from $\mathbf{b} = (1, 2, 3)$ to the line spanned by $\mathbf{a} = (1, 1, 1)$?
+A: 2
+H: Project, then measure the residual.
+S: $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\mathbf{a} = \dfrac{6}{3}(1,1,1) = (2, 2, 2)$. The residual is $\mathbf{e} = \mathbf{b} - \mathbf{p} = (-1, 0, 1)$, which is orthogonal to $\mathbf{a}$. The squared distance is $\|\mathbf{e}\|^2 = 1 + 0 + 1 = 2$, entered as `002`.
+
+Projecting onto $(1,\ldots,1)$ replaces every entry by the mean, here 2, which is a useful fact in statistics.
+
+=== q4-090 4.3.2 mcq 2
+Q: What is the projection matrix onto the line spanned by $\mathbf{a} = (1, 2)$?
+- [x] $\dfrac15\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$
+- [ ] $\dfrac{1}{\sqrt5}\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$
+- [ ] $\dfrac15\begin{bmatrix} 1 & 0 \\ 0 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$
+H: $P = \dfrac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}}$.
+S: $\mathbf{a}\mathbf{a}^\top = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ and $\mathbf{a}^\top\mathbf{a} = 5$, so $P = \tfrac15\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$.
+
+Checks: $P\mathbf{a} = \tfrac15(5, 10) = \mathbf{a}$, so points on the line stay put. $P(2, -1) = \mathbf{0}$, so the orthogonal direction is killed. Dividing by $\sqrt5$ is wrong, because $P^2 \ne P$ then.
+
+=== q4-091 4.3.2 mcq 2
+Q: $P = \dfrac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}}$ is the projection onto a line. What is $P^5$?
+- [x] $P$
+- [ ] $5P$
+- [ ] $P^5 \ne P$ in general
+- [ ] $I$
+- [ ] $0$
+H: What happens if you project a point that is already on the line?
+S: Projecting twice is the same as projecting once, since a point already on the line stays where it is. So $P^2 = P$, and then $P^5 = P$. Algebraically,
+$$P^2 = \frac{\mathbf{a}(\mathbf{a}^\top\mathbf{a})\mathbf{a}^\top}{(\mathbf{a}^\top\mathbf{a})^2} = \frac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}} = P.$$
+
+=== q4-092 4.3.2 mcq 1
+Q: What is the rank of the projection matrix onto a line in $\mathbb{R}^n$ ($n \ge 2$)?
+- [x] $1$
+- [ ] $n$
+- [ ] $n - 1$
+- [ ] $0$
+- [ ] $2$
+H: $P$ is a multiple of an outer product.
+S: $P = \mathbf{a}\mathbf{a}^\top/(\mathbf{a}^\top\mathbf{a})$ is a nonzero multiple of the outer product $\mathbf{a}\mathbf{a}^\top$, so it has **rank one** (Proposition 4.19). Its column space is the line itself, which is everything $P$ can output.
+
+=== q4-093 4.3.2 mcq 2
+Q: Project $\mathbf{b} = (3, 4)$ onto the line spanned by $\mathbf{a} = (2, 1)$. What is the residual $\mathbf{e} = \mathbf{b} - \operatorname{proj}_{\mathbf{a}}(\mathbf{b})$?
+- [x] $(-1, 2)$
+- [ ] $(4, 2)$
+- [ ] $(1, 3)$
+- [ ] $(1, -2)$
+- [ ] $(0, 0)$
+H: First $t^* = \mathbf{a}\cdot\mathbf{b}/\mathbf{a}\cdot\mathbf{a}$.
+S: $t^* = (6 + 4)/5 = 2$, so $\mathbf{p} = 2(2, 1) = (4, 2)$ and $\mathbf{e} = (3, 4) - (4, 2) = (-1, 2)$. Check: $\mathbf{a}\cdot\mathbf{e} = -2 + 2 = 0$, so the residual meets the line at a right angle, as Theorem 4.34 guarantees.
+
+=== q4-094 4.3.2 mcq 1
+Q: If $\mathbf{b} \perp \mathbf{a}$ (and $\mathbf{a} \ne \mathbf{0}$), what is $\operatorname{proj}_{\mathbf{a}}(\mathbf{b})$?
+- [x] $\mathbf{0}$
+- [ ] $\mathbf{b}$
+- [ ] $\mathbf{a}$
+- [ ] Undefined
+- [ ] $-\mathbf{b}$
+H: Look at the numerator $\mathbf{a}\cdot\mathbf{b}$.
+S: $\operatorname{proj}_{\mathbf{a}}(\mathbf{b}) = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\mathbf{a} = 0 \cdot \mathbf{a} = \mathbf{0}$. The closest point on the line to a perpendicular vector is the origin, and the whole of $\mathbf{b}$ is residual.
+
+=== q4-095 4.3.2 mcq 2
+Q: How does $\operatorname{proj}_{\mathbf{a}}(\mathbf{b})$ change if $\mathbf{a}$ is replaced by $-3\mathbf{a}$?
+- [x] It does not change.
+- [ ] It is multiplied by $-3$.
+- [ ] It is multiplied by $9$.
+- [ ] It is multiplied by $-1/3$.
+- [ ] It flips to the other side of the origin.
+H: The projection depends only on the **line**, not on which vector spans it.
+S: Replacing $\mathbf{a}$ by $c\mathbf{a}$ gives
+$$\frac{(c\mathbf{a})\cdot\mathbf{b}}{(c\mathbf{a})\cdot(c\mathbf{a})}\,c\mathbf{a} = \frac{c^2}{c^2}\cdot\frac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}.$$
+The scalars cancel, so the projection is unchanged. This makes sense geometrically: $\mathbf{a}$ and $-3\mathbf{a}$ span the same line, and "the closest point on the line" refers only to the line.
+
+=== q4-096 4.3.2 mcq 3
+Q: What is $\operatorname{tr}(P)$ for the projection matrix $P = \dfrac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}}$ onto a line in $\mathbb{R}^n$?
+- [x] $1$
+- [ ] $n$
+- [ ] $\|\mathbf{a}\|^2$
+- [ ] $0$
+- [ ] It depends on $\mathbf{a}$.
+H: The cyclic property of the trace.
+S: By the cyclic property, $\operatorname{tr}(\mathbf{a}\mathbf{a}^\top) = \operatorname{tr}(\mathbf{a}^\top\mathbf{a}) = \mathbf{a}^\top\mathbf{a}$. So
+$$\operatorname{tr}(P) = \frac{\mathbf{a}^\top\mathbf{a}}{\mathbf{a}^\top\mathbf{a}} = 1.$$
+In general, the trace of a projection matrix equals the dimension of the subspace it projects onto, here a line. For $\mathbf{a} = (1,2)$: $\tfrac15(1 + 4) = 1$.
+
+=== q4-097 4.3.3 mcq 1
+Q: The least-squares solution $\hat{\mathbf{x}}$ of $A\mathbf{x} \approx \mathbf{b}$ satisfies which equations?
+- [x] $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$
+- [ ] $A\hat{\mathbf{x}} = \mathbf{b}$
+- [ ] $AA^\top\hat{\mathbf{x}} = \mathbf{b}$
+- [ ] $A^\top\hat{\mathbf{x}} = \mathbf{b}$
+- [ ] $\hat{\mathbf{x}} = A^\top\mathbf{b}$, always
+H: The residual must be orthogonal to every column of $A$.
+S: The best point has residual $\mathbf{e} = \mathbf{b} - A\hat{\mathbf{x}}$ orthogonal to every column: $A^\top(\mathbf{b} - A\hat{\mathbf{x}}) = \mathbf{0}$. Rearranged, these are the **normal equations** $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$.
+
+$A\hat{\mathbf{x}} = \mathbf{b}$ usually has no solution, which is the reason for least squares in the first place. $\hat{\mathbf{x}} = A^\top\mathbf{b}$ holds only when $A$ has orthonormal columns.
+
+=== q4-098 4.3.3 mcq 1
+Q: For the least-squares solution, the residual $\mathbf{e} = \mathbf{b} - A\hat{\mathbf{x}}$ satisfies:
+- [x] $A^\top\mathbf{e} = \mathbf{0}$: it is orthogonal to every column of $A$
+- [ ] $\mathbf{e} = \mathbf{0}$
+- [ ] $A\mathbf{e} = \mathbf{0}$
+- [ ] $\mathbf{e}$ is parallel to $\mathbf{b}$
+- [ ] $\|\mathbf{e}\| = \|\mathbf{b}\|$
+H: This is the normal equations, read geometrically.
+S: Theorem 4.37(c): the normal equations say exactly $A^\top\mathbf{e} = \mathbf{0}$, i.e. $\mathbf{a}_j\cdot\mathbf{e} = 0$ for every column. Hence $\mathbf{e}$ is orthogonal to every vector in $\operatorname{col}(A)$. The residual is $\mathbf{0}$ only if $\mathbf{b} \in \operatorname{col}(A)$.
+
+=== q4-099 4.3.3 mcq 1
+Q: When is $A^\top A$ invertible?
+- [x] Exactly when the columns of $A$ are linearly independent
+- [ ] Exactly when $A$ is square
+- [ ] Always
+- [ ] Exactly when the rows of $A$ are linearly independent
+- [ ] Exactly when $A$ is symmetric
+H: Lemma 4.36.
+S: Lemma 4.36 shows $\operatorname{null}(A^\top A) = \operatorname{null}(A)$. So $A^\top A$ (square, $n \times n$) is invertible iff $\operatorname{null}(A) = \{\mathbf{0}\}$, i.e. the **columns of $A$ are independent**. A tall data matrix with independent features qualifies, even though it is not square.
+
+=== q4-100 4.3.3 fill 2
+Q: Fit the least-squares line $y = c_0 + c_1t$ to the points $(t, y) = (0, 0)$, $(1, 1)$, $(2, 5)$. Enter $10c_1$, ten times the slope.
+A: 25
+H: Set up $A$ with a column of ones, then solve $A^\top A\hat{\mathbf{c}} = A^\top\mathbf{y}$.
+S: $A = \begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \end{bmatrix}$ and $\mathbf{y} = (0, 1, 5)$. Then
+$$A^\top A = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}, \qquad A^\top\mathbf{y} = \begin{bmatrix} 6 \\ 11 \end{bmatrix}.$$
+$\det(A^\top A) = 15 - 9 = 6$, so
+$$\hat{\mathbf{c}} = \frac16\begin{bmatrix} 5 & -3 \\ -3 & 3 \end{bmatrix}\begin{bmatrix} 6 \\ 11 \end{bmatrix} = \frac16\begin{bmatrix} -3 \\ 15 \end{bmatrix} = \begin{bmatrix} -0.5 \\ 2.5 \end{bmatrix}.$$
+The slope is $2.5$, so $10c_1 = 25$, entered as `025`. Check: the residuals are $(0.5, -1, 0.5)$, which sum to 0 and are orthogonal to $t = (0,1,2)$.
+
+=== q4-101 4.3.3 mcq 2
+Q: You fit a constant $y \approx c$ to data $y_1, \ldots, y_n$ by least squares, so $A = \mathbf{1}$ (a single column of ones). What is $\hat c$?
+- [x] The mean $\bar y = \frac1n\sum_i y_i$
+- [ ] The median of the $y_i$
+- [ ] The sum $\sum_i y_i$
+- [ ] The largest $y_i$
+- [ ] $0$
+H: Compute $A^\top A$ and $A^\top\mathbf{y}$ for $A = \mathbf{1}$.
+S: With $A = \mathbf{1}$, $A^\top A = \mathbf{1}^\top\mathbf{1} = n$ and $A^\top\mathbf{y} = \sum_i y_i$. The normal equation $n\hat c = \sum_i y_i$ gives $\hat c = \bar y$. The mean is the least-squares "best constant", which is also why the `MeanRegressor` of §2.11 is the natural baseline.
+
+=== q4-102 4.3.3 mcq 1
+Q: If $\mathbf{b}$ already lies in $\operatorname{col}(A)$ (and $A$ has independent columns), what does least squares return?
+- [x] The exact solution of $A\mathbf{x} = \mathbf{b}$, with residual $\mathbf{0}$
+- [ ] A vector with nonzero residual, because least squares always approximates
+- [ ] The zero vector
+- [ ] It fails, because $A^\top A$ is singular
+- [ ] $A^\top\mathbf{b}$
+H: What is the closest point of $\operatorname{col}(A)$ to a point already in it?
+S: The closest point of $\operatorname{col}(A)$ to $\mathbf{b}$ is $\mathbf{b}$ itself, so $\mathbf{p} = \mathbf{b}$ and $\mathbf{e} = \mathbf{0}$. The unique $\hat{\mathbf{x}}$ with $A\hat{\mathbf{x}} = \mathbf{b}$ is the exact solution. Least squares generalizes ordinary solving rather than replacing it.
+
+=== q4-103 4.3.3 fill 2
+Q: In the proof of Theorem 4.37, $\|\mathbf{b} - A\mathbf{x}\|^2 = \|\mathbf{e}\|^2 + \|A(\hat{\mathbf{x}} - \mathbf{x})\|^2$. Suppose $\|\mathbf{e}\|^2 = 3$ and, for some other $\mathbf{x}$, $\|A(\hat{\mathbf{x}} - \mathbf{x})\|^2 = 4$. What is $\|\mathbf{b} - A\mathbf{x}\|^2$?
+A: 7
+H: The two pieces are orthogonal, so the Pythagorean theorem applies.
+S: $\mathbf{b} - A\mathbf{x} = \mathbf{e} + A(\hat{\mathbf{x}} - \mathbf{x})$, and the pieces are orthogonal because $\mathbf{e} \perp \operatorname{col}(A)$. By Pythagoras, $\|\mathbf{b} - A\mathbf{x}\|^2 = 3 + 4 = 7$, entered as `007`.
+
+The decomposition proves optimality: any $\mathbf{x} \ne \hat{\mathbf{x}}$ adds a nonnegative amount to $\|\mathbf{e}\|^2$, and a strictly positive amount when the columns are independent.
+
+=== q4-104 4.3.3 mcq 1
+Q: For data matrix $X$ (independent columns) and targets $\mathbf{y}$, what is the ordinary least squares (OLS) estimator?
+- [x] $\hat{\mathbf{w}} = (X^\top X)^{-1}X^\top\mathbf{y}$
+- [ ] $\hat{\mathbf{w}} = X^{-1}\mathbf{y}$
+- [ ] $\hat{\mathbf{w}} = (XX^\top)^{-1}X\mathbf{y}$
+- [ ] $\hat{\mathbf{w}} = X^\top\mathbf{y}$
+- [ ] $\hat{\mathbf{w}} = (X^\top X)X^\top\mathbf{y}$
+H: Solve the normal equations $X^\top X\mathbf{w} = X^\top\mathbf{y}$.
+S: Theorem 4.37 with $A = X$ and $\mathbf{b} = \mathbf{y}$ gives the OLS estimator $\hat{\mathbf{w}} = (X^\top X)^{-1}X^\top\mathbf{y}$, the "Big Idea" of §4.3.3. $X$ is usually tall, so $X^{-1}$ does not exist, and $(XX^\top)^{-1}$ has the wrong shape.
+
+=== q4-105 4.3.3 mcq 3
+Q: $A \in \mathbb{R}^{n \times n}$ is **square and invertible**. What is the projection matrix $P = A(A^\top A)^{-1}A^\top$?
+- [x] $I$
+- [ ] $AA^\top$
+- [ ] $A^{-1}$
+- [ ] $0$
+- [ ] $A^\top A$
+H: Use $(A^\top A)^{-1} = A^{-1}(A^\top)^{-1}$.
+S: For invertible square $A$, $(A^\top A)^{-1} = A^{-1}(A^\top)^{-1}$, so
+$$P = AA^{-1}(A^\top)^{-1}A^\top = I \cdot I = I.$$
+This makes sense: the columns span all of $\mathbb{R}^n$, so every $\mathbf{b}$ is already in the column space and projects to itself. The formula $(A^\top A)^{-1} = A^{-1}(A^\top)^{-1}$ is valid **only** for square invertible $A$.
+
+=== q4-106 4.3.3 mcq 3
+Q: Solve the least-squares problem for $A = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{bmatrix}$ and $\mathbf{b} = (1, 1, 0)$.
+- [x] $\hat{\mathbf{x}} = (1/3,\; 1/3)$
+- [ ] $\hat{\mathbf{x}} = (1,\; 1)$
+- [ ] $\hat{\mathbf{x}} = (1/2,\; 1/2)$
+- [ ] $\hat{\mathbf{x}} = (0,\; 0)$
+- [ ] $\hat{\mathbf{x}} = (2/3,\; 2/3)$
+H: $A^\top A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$.
+S: $A^\top A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ and $A^\top\mathbf{b} = (1 + 0,\; 1 + 0) = (1, 1)$. The normal equations $2x_1 + x_2 = 1$, $x_1 + 2x_2 = 1$ give $x_1 = x_2 = 1/3$.
+
+Check: $\mathbf{p} = A\hat{\mathbf{x}} = (1/3, 1/3, 2/3)$ and $\mathbf{e} = (2/3, 2/3, -2/3)$. Then $A^\top\mathbf{e} = (2/3 - 2/3,\; 2/3 - 2/3) = \mathbf{0}$. Note that $(1, 1)$ would fit the first two equations exactly, but the third badly.
+
+=== q4-107 4.3.3 mcq 1
+Q: In linear regression, the vector of fitted values $X\hat{\mathbf{w}}$ is:
+- [x] The orthogonal projection of $\mathbf{y}$ onto the column space of $X$
+- [ ] Equal to $\mathbf{y}$
+- [ ] Orthogonal to $\mathbf{y}$
+- [ ] The projection of $\mathbf{y}$ onto the null space of $X$
+- [ ] A random vector with the same mean as $\mathbf{y}$
+H: The Big Idea at the end of §4.3.3.
+S: The fitted values $X\hat{\mathbf{w}}$ are the point of $\operatorname{col}(X)$ closest to $\mathbf{y}$: its **orthogonal projection**. The residual $\mathbf{y} - X\hat{\mathbf{w}}$ is orthogonal to every feature column. This geometric view explains why residuals are uncorrelated with each feature.
+
+=== q4-108 4.3.3 mcq 2
+Q: In the proof of Lemma 4.36, from $A^\top A\mathbf{x} = \mathbf{0}$ we want to conclude $A\mathbf{x} = \mathbf{0}$. Which step does it?
+- [x] Multiply on the left by $\mathbf{x}^\top$ to get $\|A\mathbf{x}\|^2 = 0$
+- [ ] Multiply on the left by $(A^\top)^{-1}$
+- [ ] Take the determinant of both sides
+- [ ] Transpose both sides
+- [ ] Multiply on the right by $\mathbf{x}$
+H: Turn the vector equation into a statement about a length.
+S: $0 = \mathbf{x}^\top A^\top A\mathbf{x} = (A\mathbf{x})^\top(A\mathbf{x}) = \|A\mathbf{x}\|^2$, and a vector with zero length is $\mathbf{0}$. The book flags this trick, multiplying by $\mathbf{x}^\top$ to turn $A^\top A\mathbf{x}$ into $\|A\mathbf{x}\|^2$, because it recurs with positive definite matrices. $(A^\top)^{-1}$ need not exist, since $A$ is usually not square.
+
+=== q4-109 4.3.3 mcq 3
+Q: You add one more feature column to the data matrix $X$ (keeping the columns independent) and refit least squares. What happens to the residual norm $\|\mathbf{y} - X\hat{\mathbf{w}}\|$?
+- [x] It decreases or stays the same.
+- [ ] It always increases.
+- [ ] It always stays exactly the same.
+- [ ] It can go either way.
+- [ ] It becomes zero.
+H: How does $\operatorname{col}(X)$ change when you add a column?
+S: Adding a column can only **enlarge** the column space, because the old combinations are still available, with weight 0 on the new feature. The closest point in a larger subspace is at least as close, so the residual cannot grow. It stays the same if the new feature is useless, e.g. if it is orthogonal to the current residual.
+
+This is why training error alone always "improves" as you add features. Chapter 10 explains why that can mean overfitting.
+
+=== q4-110 4.3.3 multi 3
+Q: $A \in \mathbb{R}^{m \times n}$ ($m > n$) has independent columns, and $P = A(A^\top A)^{-1}A^\top$. Which statements are true? Select all that apply.
+- [x] $P^\top = P$
+- [x] $P^2 = P$
+- [x] $PA = A$
+- [x] $\operatorname{rank}(P) = n$
+- [ ] $P = I_m$
+- [ ] $P$ is invertible
+H: $PA$: multiply out. For the rank, note $\operatorname{col}(P) \subseteq \operatorname{col}(A)$ and $PA = A$.
+S: - $P^\top = P$ and $P^2 = P$ is Proposition 4.38.
+- $PA = A(A^\top A)^{-1}(A^\top A) = A$: vectors already in $\operatorname{col}(A)$ stay put.
+- $\operatorname{col}(P) \subseteq \operatorname{col}(A)$ gives $\operatorname{rank} P \le n$, and $PA = A$ gives $\operatorname{rank} P \ge \operatorname{rank} A = n$. So $\operatorname{rank} P = n$.
+- $P \ne I_m$, since vectors orthogonal to $\operatorname{col}(A)$ are sent to $\mathbf{0}$ (and they exist because $m > n$).
+- $P$ is $m \times m$ with rank $n < m$, so it is singular.
+
+=== q4-111 4.3.4 mcq 1
+Q: Which matrix is **orthogonal**?
+- [x] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 0 \\ 0 & 1/2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.6 & 0.8 \\ 0.8 & 0.6 \end{bmatrix}$
+H: Orthogonal means the columns are **orthonormal**: $Q^\top Q = I$.
+S: - $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ has columns $\mathbf{e}_2, \mathbf{e}_1$, which are orthonormal. It is a permutation (or reflection) matrix, so it is orthogonal.
+- The shear's columns $(1,0)$ and $(1,1)$ are not orthogonal.
+- $\operatorname{diag}(2, 1/2)$ has columns that are not unit length, even though its determinant is 1.
+- $\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$ has orthogonal columns of length $\sqrt2$, not 1.
+- In the last matrix, the columns' dot product is $0.96 \ne 0$.
+
+=== q4-112 4.3.4 mcq 1
+Q: Which value could be the determinant of an orthogonal matrix?
+- [x] $-1$
+- [ ] $2$
+- [ ] $0$
+- [ ] $1/2$
+- [ ] $3$
+H: Take the determinant of $Q^\top Q = I$.
+S: $1 = \det(Q^\top Q) = \det(Q^\top)\det Q = (\det Q)^2$, so $\det Q = \pm 1$. Rotations have $+1$ and reflections have $-1$.
+
+=== q4-113 4.3.4 mcq 1
+Q: $Q$ is a $2 \times 2$ orthogonal matrix and $\mathbf{x} = (3, 4)$. What is $\|Q\mathbf{x}\|$?
+- [x] $5$
+- [ ] $7$
+- [ ] $25$
+- [ ] It depends on $Q$.
+- [ ] $1$
+H: Theorem 4.41.
+S: Orthogonal matrices preserve length: $\|Q\mathbf{x}\|^2 = \mathbf{x}^\top Q^\top Q\mathbf{x} = \mathbf{x}^\top\mathbf{x}$. So $\|Q\mathbf{x}\| = \|\mathbf{x}\| = \sqrt{9 + 16} = 5$, whatever orthogonal $Q$ is: a rotation, a reflection or a permutation.
+
+=== q4-114 4.3.4 multi 2
+Q: $Q_1, Q_2$ are $n \times n$ orthogonal matrices. Which of these are **also** orthogonal? Select all that apply.
+- [x] $Q_1Q_2$
+- [x] $Q_1^\top$
+- [x] $Q_1^{-1}$
+- [ ] $Q_1 + Q_2$
+- [ ] $2Q_1$
+H: Check $M^\top M = I$ for each.
+S: - $(Q_1Q_2)^\top(Q_1Q_2) = Q_2^\top Q_1^\top Q_1Q_2 = Q_2^\top Q_2 = I$.
+- $Q_1^\top = Q_1^{-1}$, and $(Q_1^\top)^\top Q_1^\top = Q_1Q_1^\top = I$ by Theorem 4.22.
+- $Q_1^{-1}$ is the same matrix as $Q_1^\top$.
+- $Q_1 + Q_2$ fails, e.g. $I + I = 2I$.
+- $2Q_1$ doubles lengths, and $(2Q_1)^\top(2Q_1) = 4I$.
+
+=== q4-115 4.3.4 mcq 2
+Q: $Q \in \mathbb{R}^{5 \times 2}$ has orthonormal columns. Which statement is true?
+- [x] $Q^\top Q = I_2$, and $QQ^\top$ is the $5 \times 5$ projection onto $\operatorname{col}(Q)$, with rank 2.
+- [ ] $QQ^\top = I_5$.
+- [ ] $Q$ is an orthogonal matrix.
+- [ ] $Q^{-1} = Q^\top$.
+- [ ] $Q^\top Q$ is $5 \times 5$.
+H: Remark 4.42 on tall matrices with orthonormal columns.
+S: Orthonormal columns give $Q^\top Q = I_2$, which is $2 \times 2$. Substituting into the projection formula gives $P = Q(Q^\top Q)^{-1}Q^\top = QQ^\top$, the projection onto the 2-dimensional $\operatorname{col}(Q)$. It has rank 2, so it is **not** $I_5$. "Orthogonal matrix" is reserved for **square** matrices, and a non-square $Q$ has no two-sided inverse.
+
+=== q4-116 4.3.4 fill 3
+Q: Let $\mathbf{q}_1 = \tfrac12(1, 1, 1, 1)$ and $\mathbf{q}_2 = \tfrac12(1, -1, 1, -1)$, and $\mathbf{b} = (1, 2, 3, 4)$. With $Q = [\mathbf{q}_1 \;\; \mathbf{q}_2]$, the projection of $\mathbf{b}$ onto $\operatorname{col}(Q)$ is $\mathbf{p} = QQ^\top\mathbf{b}$. What is $\|\mathbf{p}\|^2$?
+A: 26
+H: With orthonormal columns, $\hat{\mathbf{x}} = Q^\top\mathbf{b}$ and $\|\mathbf{p}\|^2 = \|\hat{\mathbf{x}}\|^2$.
+S: The columns are orthonormal (each has length 1, and their dot product is $\tfrac14(1 - 1 + 1 - 1) = 0$). So no inverse is needed:
+$$\hat{\mathbf{x}} = Q^\top\mathbf{b} = \left(\tfrac12(1 + 2 + 3 + 4),\; \tfrac12(1 - 2 + 3 - 4)\right) = (5, -1).$$
+Then $\mathbf{p} = 5\mathbf{q}_1 - \mathbf{q}_2 = (2.5, 2.5, 2.5, 2.5) - (0.5, -0.5, 0.5, -0.5) = (2, 3, 2, 3)$, and
+$$\|\mathbf{p}\|^2 = 4 + 9 + 4 + 9 = 26 = 5^2 + (-1)^2.$$
+The last equality holds because $\mathbf{q}_1, \mathbf{q}_2$ are orthonormal. The answer is `026`.
+
+=== q4-117 4.3.4 mcq 1
+Q: $Q$ is orthogonal and $\mathbf{u}\cdot\mathbf{v} = 7$. What is $(Q\mathbf{u})\cdot(Q\mathbf{v})$?
+- [x] $7$
+- [ ] $-7$
+- [ ] $49$
+- [ ] $0$
+- [ ] It depends on $Q$.
+H: $(Q\mathbf{u})^\top(Q\mathbf{v}) = \mathbf{u}^\top Q^\top Q\mathbf{v}$.
+S: $(Q\mathbf{u})\cdot(Q\mathbf{v}) = \mathbf{u}^\top Q^\top Q\mathbf{v} = \mathbf{u}^\top\mathbf{v} = 7$. Orthogonal matrices preserve **dot products**, and therefore lengths, distances and angles (Theorem 4.41).
+
+=== q4-118 4.3.4 mcq 2
+Q: A $2 \times 2$ orthogonal matrix has determinant $-1$. Geometrically, it is:
+- [x] A reflection
+- [ ] A rotation
+- [ ] A shear
+- [ ] A projection
+- [ ] A scaling by $-1$ in both directions
+H: Determinant sign and orientation.
+S: Orthogonal matrices preserve lengths and angles. $\det = +1$ means orientation is preserved, a **rotation**. $\det = -1$ means orientation is reversed, a **reflection**. Scaling both axes by $-1$ is $-I$, which in 2D is the rotation by $180^\circ$ and has $\det = +1$.
+
+=== q4-119 4.3.5 mcq 1
+Q: Gram–Schmidt applied to the single vector $\mathbf{a}_1 = (3, 4)$ gives:
+- [x] $\mathbf{q}_1 = (0.6, 0.8)$
+- [ ] $\mathbf{q}_1 = (3, 4)$
+- [ ] $\mathbf{q}_1 = (0.75, 1)$
+- [ ] $\mathbf{q}_1 = (3/7, 4/7)$
+- [ ] $\mathbf{q}_1 = (4, -3)$
+H: For $k = 1$ the sum is empty: just normalise.
+S: $\mathbf{u}_1 = \mathbf{a}_1$ and $\mathbf{q}_1 = \mathbf{u}_1/\|\mathbf{u}_1\| = (3, 4)/5 = (0.6, 0.8)$. Dividing by the $\ell_1$ norm (7) gives the wrong length.
+
+=== q4-120 4.3.5 mcq 2
+Q: Apply Gram–Schmidt to $\mathbf{a}_1 = (1, 0)$ and $\mathbf{a}_2 = (2, 3)$. What is $\mathbf{q}_2$?
+- [x] $(0, 1)$
+- [ ] $(2, 3)/\sqrt{13}$
+- [ ] $(0, 3)$
+- [ ] $(1, 0)$
+- [ ] $(-3, 2)/\sqrt{13}$
+H: Subtract from $\mathbf{a}_2$ its projection onto $\mathbf{q}_1$, then normalise.
+S: $\mathbf{q}_1 = (1, 0)$ and $\mathbf{q}_1\cdot\mathbf{a}_2 = 2$, so
+$$\mathbf{u}_2 = (2, 3) - 2(1, 0) = (0, 3), \qquad \mathbf{q}_2 = \frac{(0, 3)}{3} = (0, 1).$$
+$(0, 3)$ is $\mathbf{u}_2$ before normalising, and $(-3,2)/\sqrt{13}$ is orthogonal to $\mathbf{a}_2$, not to $\mathbf{a}_1$.
+
+=== q4-121 4.3.5 fill 2
+Q: Apply Gram–Schmidt to $\mathbf{a}_1 = (1, 1, 0)$ and $\mathbf{a}_2 = (2, 0, 2)$. What is $\|\mathbf{u}_2\|^2$, the squared length of $\mathbf{u}_2$ **before** normalising?
+A: 6
+H: $\mathbf{u}_2 = \mathbf{a}_2 - (\mathbf{q}_1\cdot\mathbf{a}_2)\,\mathbf{q}_1$, with $\mathbf{q}_1 = (1,1,0)/\sqrt2$.
+S: $\mathbf{q}_1 = \tfrac{1}{\sqrt2}(1, 1, 0)$ and $\mathbf{q}_1\cdot\mathbf{a}_2 = 2/\sqrt2 = \sqrt2$, so
+$$\mathbf{u}_2 = (2, 0, 2) - \sqrt2\cdot\tfrac{1}{\sqrt2}(1, 1, 0) = (1, -1, 2).$$
+Check: $\mathbf{u}_2\cdot\mathbf{a}_1 = 1 - 1 + 0 = 0$. Then $\|\mathbf{u}_2\|^2 = 1 + 1 + 4 = 6$, entered as `006`, and $\mathbf{q}_2 = (1, -1, 2)/\sqrt6$.
+
+=== q4-122 4.3.5 mcq 2
+Q: What happens when Gram–Schmidt is applied to $\mathbf{a}_1 = (1, 2)$ and $\mathbf{a}_2 = (2, 4)$?
+- [x] $\mathbf{u}_2 = \mathbf{0}$, so $\mathbf{q}_2$ cannot be formed: the input vectors are dependent.
+- [ ] It produces $\mathbf{q}_2 = (-2, 1)/\sqrt5$.
+- [ ] It produces $\mathbf{q}_2 = \mathbf{q}_1$.
+- [ ] It produces the standard basis.
+- [ ] It works but $\mathbf{q}_1$ and $\mathbf{q}_2$ are not orthogonal.
+H: Theorem 4.44 requires independent inputs.
+S: $\mathbf{a}_2 = 2\mathbf{a}_1$ lies entirely in $\operatorname{span}\{\mathbf{q}_1\}$, so subtracting its projection leaves $\mathbf{u}_2 = \mathbf{0}$, and dividing by $\|\mathbf{u}_2\| = 0$ is impossible. Theorem 4.44's proof shows $\mathbf{u}_k \ne \mathbf{0}$ **exactly because** the inputs are independent. A zero $\mathbf{u}_k$ signals a dependency.
+
+=== q4-123 4.3.5 mcq 1
+Q: In the decomposition $A = QR$ produced by Gram–Schmidt (for independent columns), what does $R$ look like?
+- [x] Upper triangular with positive diagonal entries $r_{kk} = \|\mathbf{u}_k\|$
+- [ ] Lower triangular with ones on the diagonal
+- [ ] Diagonal
+- [ ] Orthogonal
+- [ ] Symmetric
+H: Each $\mathbf{a}_k$ is a combination of $\mathbf{q}_1, \ldots, \mathbf{q}_k$ only.
+S: Rearranging Gram–Schmidt gives $\mathbf{a}_k = \sum_{j \le k} r_{jk}\mathbf{q}_j$, with $r_{jk} = \mathbf{q}_j\cdot\mathbf{a}_k$ for $j < k$ and $r_{kk} = \|\mathbf{u}_k\| > 0$. Column $k$ of $R$ has nonzeros only in rows $j \le k$, so $R$ is **upper triangular** with a positive diagonal. "Lower triangular with ones on the diagonal" describes $L$ in $A = LU$.
+
+=== q4-124 4.3.5 mcq 2
+Q: Given $A = QR$ (with $Q$ having orthonormal columns), the normal equations for least squares reduce to which system?
+- [x] $R\hat{\mathbf{x}} = Q^\top\mathbf{b}$, solved by back substitution
+- [ ] $Q\hat{\mathbf{x}} = R^\top\mathbf{b}$
+- [ ] $\hat{\mathbf{x}} = Q^\top\mathbf{b}$, with no further work
+- [ ] $R^\top R\hat{\mathbf{x}} = \mathbf{b}$
+- [ ] $QR\hat{\mathbf{x}} = \mathbf{b}$, solved exactly
+H: Substitute $A = QR$ into $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$ and use $Q^\top Q = I$.
+S: $A^\top A = R^\top Q^\top QR = R^\top R$ and $A^\top\mathbf{b} = R^\top Q^\top\mathbf{b}$. So the normal equations become $R^\top R\hat{\mathbf{x}} = R^\top Q^\top\mathbf{b}$. $R^\top$ is invertible (its diagonal is positive), so
+$$R\hat{\mathbf{x}} = Q^\top\mathbf{b},$$
+a triangular system solved by back substitution. This is the numerically stable way to do least squares.
+
+=== q4-125 4.3.5 mcq 3
+Q: Let $A = [\mathbf{a}_1 \;\; \mathbf{a}_2]$ with columns $\mathbf{a}_1 = (3, 4)$ and $\mathbf{a}_2 = (1, 7)$. What is $R$ in the Gram–Schmidt factorization $A = QR$?
+- [x] $\begin{bmatrix} 5 & 6.2 \\ 0 & 3.4 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 5 & 0 \\ 6.2 & 3.4 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 5 & 31 \\ 0 & 17 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 6.2 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 5 & 6.2 \\ 0 & 5 \end{bmatrix}$
+H: $r_{11} = \|\mathbf{a}_1\|$, $r_{12} = \mathbf{q}_1\cdot\mathbf{a}_2$, $r_{22} = \|\mathbf{u}_2\|$. Sanity check: $\det A = r_{11}r_{22}$.
+S: - $r_{11} = \|(3, 4)\| = 5$ and $\mathbf{q}_1 = (0.6, 0.8)$.
+- $r_{12} = \mathbf{q}_1\cdot\mathbf{a}_2 = 0.6 + 5.6 = 6.2$.
+- $\mathbf{u}_2 = (1, 7) - 6.2(0.6, 0.8) = (-2.72, 2.04)$, and $r_{22} = \|\mathbf{u}_2\| = \sqrt{7.3984 + 4.1616} = \sqrt{11.56} = 3.4$.
+
+So $R = \begin{bmatrix} 5 & 6.2 \\ 0 & 3.4 \end{bmatrix}$. Check: $\det A = 3 \cdot 7 - 1 \cdot 4 = 17 = 5 \times 3.4 = \det Q\det R$, with $\det Q = 1$ here.
+
+=== q4-126 4.3.5 mcq 2
+Q: Gram–Schmidt turns independent $\mathbf{a}_1, \ldots, \mathbf{a}_n$ into orthonormal $\mathbf{q}_1, \ldots, \mathbf{q}_n$. Which statement is guaranteed by Theorem 4.44?
+- [x] $\operatorname{span}\{\mathbf{q}_1, \mathbf{q}_2\} = \operatorname{span}\{\mathbf{a}_1, \mathbf{a}_2\}$
+- [ ] $\mathbf{q}_2$ is a multiple of $\mathbf{a}_2$
+- [ ] $\mathbf{q}_k = \mathbf{a}_k/\|\mathbf{a}_k\|$ for every $k$
+- [ ] The $\mathbf{q}$'s are the same no matter what order the $\mathbf{a}$'s are processed in
+- [ ] $\mathbf{q}_1\cdot\mathbf{a}_2 = 0$
+H: The theorem says the spans agree for every $k$.
+S: Theorem 4.44: $\operatorname{span}\{\mathbf{q}_1, \ldots, \mathbf{q}_k\} = \operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_k\}$ for **every** $k$, so the first two spans agree.
+
+The others are false in general:
+
+- $\mathbf{q}_2$ is a combination of $\mathbf{a}_2$ and $\mathbf{q}_1$, not a multiple of $\mathbf{a}_2$.
+- Normalising each $\mathbf{a}_k$ separately does not make them orthogonal.
+- Changing the order changes the result.
+- $\mathbf{q}_1\cdot\mathbf{a}_2 = r_{12}$ is generally nonzero, because it is exactly what gets subtracted.

@@ -1,0 +1,498 @@
+# Chapter 4 — Linear Systems, Determinants, and Projections (4.1)
+
+=== q4-001 4.1.1 mcq 1
+Q: Solve the system $x_1 + x_2 = 5$, $x_1 - x_2 = 1$.
+- [x] $(x_1, x_2) = (3, 2)$
+- [ ] $(x_1, x_2) = (2, 3)$
+- [ ] $(x_1, x_2) = (4, 1)$
+- [ ] $(x_1, x_2) = (5, 1)$
+- [ ] There is no solution.
+H: Add the two equations.
+S: Adding the equations gives $2x_1 = 6$, so $x_1 = 3$. Then $x_2 = 5 - 3 = 2$.
+
+In the **row picture**, the two lines $x_1 + x_2 = 5$ and $x_1 - x_2 = 1$ cross at the point $(3, 2)$.
+
+=== q4-002 4.1.1 mcq 1
+Q: The system $\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}\mathbf{x} = \begin{bmatrix} 5 \\ 1 \end{bmatrix}$ has solution $\mathbf{x} = (3, 2)$. What does this mean in the **column picture**?
+- [x] $3\,(1, 1) + 2\,(1, -1) = (5, 1)$
+- [ ] The lines $x_1 + x_2 = 5$ and $x_1 - x_2 = 1$ meet at $(3, 2)$
+- [ ] $3\,(1, 1) + 2\,(5, 1) = (1, -1)$
+- [ ] The columns $(1,1)$ and $(1,-1)$ are orthogonal
+- [ ] $(3, 2)$ lies in the null space of the matrix
+H: The column picture asks which combination of the columns produces $\mathbf{b}$.
+S: The column picture reads $A\mathbf{x} = x_1\mathbf{a}_1 + x_2\mathbf{a}_2$. A solution gives the **weights** that combine the columns into $\mathbf{b}$:
+$$3\begin{bmatrix} 1 \\ 1 \end{bmatrix} + 2\begin{bmatrix} 1 \\ -1 \end{bmatrix} = \begin{bmatrix} 5 \\ 1 \end{bmatrix}.$$
+The "lines meeting at a point" statement is the **row picture** of the same fact.
+
+=== q4-003 4.1.1 mcq 2
+Q: A system of 3 equations in 2 unknowns is drawn in the row picture as three lines in the plane, and the three lines have no point in common. What can you conclude?
+- [x] The system has no solution: $\mathbf{b}$ is not in the column space of $A$.
+- [ ] The system has infinitely many solutions.
+- [ ] The system has exactly three solutions.
+- [ ] The columns of $A$ must be dependent.
+- [ ] One of the equations must be $0 = 0$.
+H: A solution is a point lying on every line.
+S: In the row picture, a solution must satisfy every equation, i.e. lie on **all** the lines. No common point means no solution. In the column picture, $\mathbf{b}$ is not a combination of the two columns: $\mathbf{b} \notin \operatorname{col}(A)$.
+
+This is typical for "tall" systems with more equations than unknowns, which is exactly the situation least squares handles in §4.3.3.
+
+=== q4-004 4.1.1 mcq 1
+Q: In the row picture of a system with **three** unknowns, each single equation $a_1x_1 + a_2x_2 + a_3x_3 = b$ (with $(a_1,a_2,a_3) \ne \mathbf{0}$) describes:
+- [x] A plane in $\mathbb{R}^3$
+- [ ] A line in $\mathbb{R}^3$
+- [ ] A point in $\mathbb{R}^3$
+- [ ] A line in $\mathbb{R}^2$
+- [ ] All of $\mathbb{R}^3$
+H: One linear constraint removes one dimension.
+S: One nontrivial linear equation in $n$ unknowns describes a **hyperplane**, a set of dimension $n - 1$. In $\mathbb{R}^3$ that is a plane, and in $\mathbb{R}^2$ a line. The solution set of the system is the intersection of these planes.
+
+=== q4-005 4.1.1 mcq 1
+Q: In the "map picture", when does $A\mathbf{x} = \mathbf{b}$ have a solution?
+- [x] Exactly when $\mathbf{b}$ is in the range (column space) of the map $\mathbf{x} \mapsto A\mathbf{x}$
+- [ ] Exactly when $A$ is square
+- [ ] Exactly when $\mathbf{b} \ne \mathbf{0}$
+- [ ] Exactly when $\mathbf{b}$ is in the null space of $A$
+- [ ] Always, for any $A$ and $\mathbf{b}$
+H: The map picture asks whether $\mathbf{b}$ is ever an output.
+S: The map picture asks: is $\mathbf{b}$ one of the outputs $A\mathbf{x}$? The set of all outputs is the range, $\operatorname{col}(A) = \{A\mathbf{x}\}$, so the system is solvable **iff $\mathbf{b} \in \operatorname{col}(A)$** (Proposition 4.2). If so, the solutions are exactly the inputs that land on $\mathbf{b}$.
+
+=== q4-006 4.1.1 fill 2
+Q: Solve $\begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}\mathbf{x} = \begin{bmatrix} 8 \\ 9 \end{bmatrix}$ and enter $10x_1 + x_2$.
+A: 32
+H: Eliminate $x_1$ using the second equation.
+S: From the second equation, $x_1 = 9 - 3x_2$. Substituting into the first gives $2(9 - 3x_2) + x_2 = 8$, so $-5x_2 = -10$ and $x_2 = 2$. Then $x_1 = 3$.
+
+Check the column picture: $3(2, 1) + 2(1, 3) = (8, 9)$. So $10x_1 + x_2 = 32$, entered as `032`.
+
+=== q4-007 4.1.2 mcq 1
+Q: Let $A \in \mathbb{R}^{3 \times 5}$. Where do $\operatorname{col}(A)$ and $\operatorname{null}(A)$ live?
+- [x] $\operatorname{col}(A) \subseteq \mathbb{R}^3$ and $\operatorname{null}(A) \subseteq \mathbb{R}^5$
+- [ ] $\operatorname{col}(A) \subseteq \mathbb{R}^5$ and $\operatorname{null}(A) \subseteq \mathbb{R}^3$
+- [ ] Both are subspaces of $\mathbb{R}^3$
+- [ ] Both are subspaces of $\mathbb{R}^5$
+- [ ] Both are subspaces of $\mathbb{R}^{15}$
+H: Outputs $A\mathbf{x}$ have one entry per row; inputs $\mathbf{x}$ have one entry per column.
+S: The column space consists of outputs $A\mathbf{x}$, which have $m = 3$ entries, so $\operatorname{col}(A) \subseteq \mathbb{R}^3$. The null space consists of inputs $\mathbf{x}$ with $A\mathbf{x} = \mathbf{0}$, which have $n = 5$ entries, so $\operatorname{null}(A) \subseteq \mathbb{R}^5$. Mixing these up is a very common slip.
+
+=== q4-008 4.1.2 mcq 2
+Q: Which vector lies in the null space of $A = \begin{bmatrix} 1 & 2 & 3 \\ 2 & 4 & 6 \end{bmatrix}$?
+- [x] $(1, 1, -1)$
+- [ ] $(1, 2, 3)$
+- [ ] $(2, -1, 1)$
+- [ ] $(1, 1, 1)$
+- [ ] $(3, 0, 1)$
+H: The second row is twice the first, so you only need $x_1 + 2x_2 + 3x_3 = 0$.
+S: $\mathbf{x} \in \operatorname{null}(A)$ iff $A\mathbf{x} = \mathbf{0}$. Row 2 is $2\times$ row 1, so the only condition is $x_1 + 2x_2 + 3x_3 = 0$.
+
+| vector | $x_1 + 2x_2 + 3x_3$ |
+|---|---|
+| $(1,1,-1)$ | $1 + 2 - 3 = 0$ |
+| $(1,2,3)$ | 14 |
+| $(2,-1,1)$ | 3 |
+| $(1,1,1)$ | 6 |
+| $(3,0,1)$ | 6 |
+
+Only $(1,1,-1)$ works.
+
+=== q4-009 4.1.2 mcq 2
+Q: $\mathbf{x}_p = (1, 2)$ solves $A\mathbf{x} = \mathbf{b}$, and $\operatorname{null}(A) = \operatorname{span}\{(1, -1)\}$. Which of these is **also** a solution?
+- [x] $(3, 0)$
+- [ ] $(2, 2)$
+- [ ] $(0, 0)$
+- [ ] $(2, 3)$
+- [ ] $(1, -1)$
+H: Every solution has the form $\mathbf{x}_p + t\,(1, -1)$.
+S: By Theorem 4.3, the solutions are exactly $\mathbf{x}_p + \mathbf{z}$ with $\mathbf{z} \in \operatorname{null}(A)$, i.e. $(1 + t,\; 2 - t)$ for $t \in \mathbb{R}$. These are the points whose coordinates sum to 3.
+
+- $(3, 0)$ is $t = 2$, so it is a solution.
+- $(2,2)$ and $(2,3)$ do not sum to 3.
+- $(0, 0)$ is not a solution (it would mean $\mathbf{b} = \mathbf{0}$).
+- $(1, -1)$ is in the null space, so $A(1,-1) = \mathbf{0} \ne \mathbf{b}$.
+
+=== q4-010 4.1.2 mcq 2
+Q: A system $A\mathbf{x} = \mathbf{b}$ is known to have two **different** solutions $\mathbf{x}_1 \ne \mathbf{x}_2$. What must be true?
+- [x] It has infinitely many solutions.
+- [ ] It has exactly two solutions.
+- [ ] $\mathbf{b} = \mathbf{0}$.
+- [ ] $A$ is invertible.
+- [ ] The columns of $A$ are independent.
+H: What is $A(\mathbf{x}_1 - \mathbf{x}_2)$?
+S: $A(\mathbf{x}_1 - \mathbf{x}_2) = \mathbf{b} - \mathbf{b} = \mathbf{0}$, so $\mathbf{z} = \mathbf{x}_1 - \mathbf{x}_2$ is a **nonzero** null vector. Then every $\mathbf{x}_1 + t\mathbf{z}$ is a solution, since $A(\mathbf{x}_1 + t\mathbf{z}) = \mathbf{b} + t\,\mathbf{0}$, which gives infinitely many solutions.
+
+A linear system therefore has 0, 1 or infinitely many solutions, never exactly two. The columns are dependent, because the nonzero $\mathbf{z}$ is a dependency, so $A$ cannot be invertible.
+
+=== q4-011 4.1.2 multi 3
+Q: Let $A \in \mathbb{R}^{n \times n}$ and $\mathbf{b} \ne \mathbf{0}$. Which of these sets are **subspaces**? Select all that apply.
+- [x] $\operatorname{null}(A)$
+- [x] $\operatorname{col}(A)$
+- [x] $\{\mathbf{x} : A\mathbf{x} = \mathbf{x}\}$
+- [ ] $\{\mathbf{x} : A\mathbf{x} = \mathbf{b}\}$
+- [ ] $\{\mathbf{x} : \|A\mathbf{x}\| \le 1\}$
+H: For the third, rewrite $A\mathbf{x} = \mathbf{x}$ as a homogeneous system.
+S: - The null space and the column space are subspaces (Proposition 4.2).
+- $A\mathbf{x} = \mathbf{x}$ is equivalent to $(A - I)\mathbf{x} = \mathbf{0}$, so the set is $\operatorname{null}(A - I)$, a subspace.
+- With $\mathbf{b} \ne \mathbf{0}$, the solution set of $A\mathbf{x} = \mathbf{b}$ does not contain $\mathbf{0}$, because $A\mathbf{0} = \mathbf{0} \ne \mathbf{b}$. If nonempty it is an *affine* subspace $\mathbf{x}_p + \operatorname{null}(A)$.
+- $\{\|A\mathbf{x}\| \le 1\}$ is not closed under scaling: if $A\mathbf{x} \ne \mathbf{0}$ is in it, a large multiple of $\mathbf{x}$ is not.
+
+=== q4-012 4.1.2 mcq 2
+Q: A solvable system $A\mathbf{x} = \mathbf{b}$ turns out to have **exactly one** solution. What does that tell you about $A$?
+- [x] $\operatorname{null}(A) = \{\mathbf{0}\}$, i.e. the columns of $A$ are linearly independent.
+- [ ] $A$ must be square.
+- [ ] $A$ must be invertible.
+- [ ] The rows of $A$ are independent.
+- [ ] $\mathbf{b}$ must be $\mathbf{0}$.
+H: Corollary 4.4.
+S: By Theorem 4.3 the solutions are $\mathbf{x}_p + \operatorname{null}(A)$, so there is exactly one iff $\operatorname{null}(A) = \{\mathbf{0}\}$. That is the same as the columns being independent (Corollary 4.4).
+
+$A$ need not be square. A tall $5 \times 3$ matrix with independent columns has at most one solution for every $\mathbf{b}$, and a non-square matrix is never invertible.
+
+=== q4-013 4.1.2 mcq 2
+Q: What is $\operatorname{null}(A)$ for $A = \begin{bmatrix} 1 & -1 & 0 \\ 0 & 1 & -1 \end{bmatrix}$?
+- [x] The line spanned by $(1, 1, 1)$
+- [ ] The plane $x_1 + x_2 + x_3 = 0$
+- [ ] $\{\mathbf{0}\}$ only
+- [ ] The line spanned by $(1, -1, 0)$
+- [ ] All of $\mathbb{R}^3$
+H: The equations say $x_1 = x_2$ and $x_2 = x_3$.
+S: $A\mathbf{x} = \mathbf{0}$ means $x_1 - x_2 = 0$ and $x_2 - x_3 = 0$, i.e. $x_1 = x_2 = x_3$. So $\operatorname{null}(A) = \{t(1, 1, 1)\}$, a line. Consistent with rank–nullity (§4.1.4): rank 2 and $n = 3$ leave a 1-dimensional null space.
+
+=== q4-014 4.1.2 mcq 2
+Q: For $A = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{bmatrix}$, which $\mathbf{b}$ lies in $\operatorname{col}(A)$, so that $A\mathbf{x} = \mathbf{b}$ is solvable?
+- [x] $(2, 3, 5)$
+- [ ] $(1, 1, 1)$
+- [ ] $(1, 2, 4)$
+- [ ] $(0, 0, 1)$
+- [ ] $(3, 1, 2)$
+H: $A\mathbf{x} = (x_1,\; x_2,\; x_1 + x_2)$.
+S: $A\mathbf{x} = x_1(1,0,1) + x_2(0,1,1) = (x_1, x_2, x_1 + x_2)$, so the column space is the plane where **third = first + second**. Only $(2, 3, 5)$ satisfies $2 + 3 = 5$, with solution $\mathbf{x} = (2, 3)$. For the others the third component is wrong, and the system is inconsistent.
+
+=== q4-015 4.1.2 mcq 1
+Q: $A\mathbf{x}_p = \mathbf{b}$ and $A\mathbf{z} = \mathbf{0}$. What is $A(\mathbf{x}_p + 5\mathbf{z})$?
+- [x] $\mathbf{b}$
+- [ ] $6\mathbf{b}$
+- [ ] $\mathbf{b} + 5\mathbf{z}$
+- [ ] $\mathbf{0}$
+- [ ] $5\mathbf{b}$
+H: Use linearity.
+S: $A(\mathbf{x}_p + 5\mathbf{z}) = A\mathbf{x}_p + 5A\mathbf{z} = \mathbf{b} + \mathbf{0} = \mathbf{b}$. Adding any null vector to a solution gives another solution. This is the easy half of Theorem 4.3.
+
+=== q4-016 4.1.3 multi 1
+Q: Which of these are **elementary row operations** in the sense of Definition 4.5? Select all that apply.
+- [x] Swap two rows
+- [x] Multiply a row by a nonzero scalar
+- [x] Add a multiple of one row to a different row
+- [ ] Multiply a row by $0$
+- [ ] Add the same constant to every entry of a row
+- [ ] Swap two columns
+H: The allowed operations must be reversible and must act on whole equations.
+S: The three elementary operations are swapping rows, scaling a row by a **nonzero** scalar, and adding a multiple of one row to **another** row. Each can be undone, so none changes the solution set (Proposition 4.6).
+
+- Multiplying by 0 destroys an equation and cannot be undone.
+- Adding a constant to each entry of a row (including the right-hand side) is not a valid equation manipulation. For $x + y = 2$ it gives $(x+1) + (y+1) = 3$, which changes the constraint.
+- Swapping columns reorders the unknowns. It is not a row operation.
+
+=== q4-017 4.1.3 mcq 2
+Q: Why must the scalar in "multiply a row by a scalar" be **nonzero**?
+- [x] Multiplying by 0 cannot be undone, so it could change the solution set by erasing an equation.
+- [ ] Because zero rows are not allowed in echelon form.
+- [ ] Because multiplying by 0 changes the determinant's sign.
+- [ ] Because 0 is not a real number.
+- [ ] It doesn't matter; zero is allowed.
+H: The proof of Proposition 4.6 uses reversibility.
+S: The proof that row operations preserve solutions has two halves. Old solutions solve the new system, because each new equation is a combination of old ones. New solutions solve the old system, because **each operation can be undone**. Multiplying a row by $c \ne 0$ is undone by multiplying by $1/c$. Multiplying by 0 turns the equation into $0 = 0$, which is irreversible and can enlarge the solution set.
+
+=== q4-018 4.1.3 mcq 1
+Q: Which matrix is in **row echelon form**?
+- [x] $\begin{bmatrix} 1 & 2 & 3 \\ 0 & 0 & 4 \\ 0 & 0 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 0 & 0 \\ 0 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 & 3 \\ 0 & 4 & 5 \\ 0 & 6 & 7 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 0 \\ 3 & 1 \end{bmatrix}$
+H: Zero rows at the bottom; each pivot strictly to the right of the pivot above.
+S: Definition 4.7 requires (i) zero rows at the bottom, and (ii) each row's first nonzero entry (its pivot) strictly to the right of the pivot in the row above.
+
+- The first matrix has pivots in columns 1 and 3 and a zero row last, so it is in echelon form.
+- $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$: row 2's pivot (column 1) is left of row 1's (column 2).
+- The $3 \times 2$ matrix has a zero row above a nonzero row.
+- In the fourth, the entry 6 sits below the pivot 4.
+- $\begin{bmatrix} 2 & 0 \\ 3 & 1 \end{bmatrix}$ has a nonzero entry below the first pivot.
+
+=== q4-019 4.1.3 fill 2
+Q: Solve by elimination and enter $100x + 10y + z$:
+$$\begin{aligned} x + y + z &= 6 \\ 2x + 3y + z &= 11 \\ x + 2y + 3z &= 14 \end{aligned}$$
+A: 123
+H: Clear $x$ from rows 2 and 3 using row 1, then clear $y$ from row 3.
+S: Augmented matrix and elimination:
+$$\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 2 & 3 & 1 & 11 \\ 1 & 2 & 3 & 14 \end{array}\right] \to \left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & 1 & -1 & -1 \\ 0 & 1 & 2 & 8 \end{array}\right] \to \left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & 1 & -1 & -1 \\ 0 & 0 & 3 & 9 \end{array}\right].$$
+Back substitution gives $z = 3$, then $y = -1 + 3 = 2$, then $x = 6 - 2 - 3 = 1$. So $100x + 10y + z = 123$. Every column has a pivot, so the solution is unique.
+
+=== q4-020 4.1.3 mcq 1
+Q: After elimination, the augmented matrix $[A \mid \mathbf{b}]$ has the row $[\,0 \;\; 0 \;\; 0 \mid 5\,]$. What does this mean?
+- [x] The system has no solution.
+- [ ] $x_3 = 5$.
+- [ ] The system has infinitely many solutions.
+- [ ] The system has a unique solution.
+- [ ] The row can be deleted without effect.
+H: Translate the row back into an equation.
+S: The row says $0x_1 + 0x_2 + 0x_3 = 5$, i.e. $0 = 5$, which is impossible. Row operations do not change the solution set, so the original system has **no solution**: it is inconsistent, and $\mathbf{b} \notin \operatorname{col}(A)$. A row $[\,0 \; 0 \; 0 \mid 0\,]$, in contrast, is harmless.
+
+=== q4-021 4.1.3 mcq 2
+Q: Which is the complete solution of $x_1 + x_2 + 2x_3 = 3$, $\;2x_1 + 2x_2 + 5x_3 = 7$?
+- [x] $\mathbf{x} = (1, 0, 1) + t\,(-1, 1, 0)$, $t \in \mathbb{R}$
+- [ ] $\mathbf{x} = (1, 0, 1)$ only
+- [ ] $\mathbf{x} = (1, 1, 1) + t\,(1, 1, 0)$, $t \in \mathbb{R}$
+- [ ] $\mathbf{x} = (3, 0, 0) + t\,(-2, 0, 1)$, $t \in \mathbb{R}$
+- [ ] There is no solution.
+H: Subtract $2\times$ row 1 from row 2. Which column has no pivot?
+S: Row 2 minus $2\times$ row 1 gives $x_3 = 1$. The pivots are in columns 1 and 3, so $x_2 = t$ is free. Then $x_1 = 3 - t - 2 = 1 - t$, so
+$$\mathbf{x} = \begin{bmatrix} 1 - t \\ t \\ 1 \end{bmatrix} = \underbrace{\begin{bmatrix} 1 \\ 0 \\ 1 \end{bmatrix}}_{\mathbf{x}_p} + t\underbrace{\begin{bmatrix} -1 \\ 1 \\ 0 \end{bmatrix}}_{\in\,\operatorname{null}(A)}.$$
+Check: $A(-1,1,0) = (0, 0)$ and $A(1,0,1) = (3, 7)$. The option $(3,0,0) + t(-2,0,1)$ fails because $(3,0,0)$ gives $2x_1 + 2x_2 + 5x_3 = 6 \ne 7$.
+
+=== q4-022 4.1.3 mcq 1
+Q: A system in unknowns $x_1, x_2, x_3, x_4$ reduces to the echelon form $\begin{bmatrix} 1 & 3 & 0 & 2 \\ 0 & 0 & 1 & 4 \end{bmatrix}$ (coefficient part). Which are the **free** variables?
+- [x] $x_2$ and $x_4$
+- [ ] $x_1$ and $x_3$
+- [ ] $x_4$ only
+- [ ] $x_3$ and $x_4$
+- [ ] None
+H: Pivot columns hold pivot variables; the rest are free.
+S: The pivots (first nonzero entries of each row) are in columns 1 and 3, so $x_1, x_3$ are pivot variables. The non-pivot columns 2 and 4 give the **free variables $x_2, x_4$**. With 2 free variables, the null space has dimension 2.
+
+=== q4-023 4.1.3 mcq 1
+Q: Back-substitute to solve $\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & 2 & 1 & 5 \\ 0 & 0 & 3 & 9 \end{array}\right]$.
+- [x] $(x, y, z) = (2, 1, 3)$
+- [ ] $(x, y, z) = (1, 2, 3)$
+- [ ] $(x, y, z) = (3, 1, 2)$
+- [ ] $(x, y, z) = (6, 5, 9)$
+- [ ] $(x, y, z) = (2, 2.5, 3)$
+H: Start from the last row.
+S: Bottom up:
+
+- $3z = 9$, so $z = 3$;
+- $2y + z = 5$, so $y = 1$;
+- $x + y + z = 6$, so $x = 2$.
+
+=== q4-024 4.1.3 mcq 2
+Q: Elimination on $A = \begin{bmatrix} 2 & 1 \\ 6 & 5 \end{bmatrix}$ subtracts $3\times$ row 1 from row 2, giving $U = \begin{bmatrix} 2 & 1 \\ 0 & 2 \end{bmatrix}$. In the factorization $A = LU$, what is $L$?
+- [x] $\begin{bmatrix} 1 & 0 \\ 3 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ -3 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 3 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 0 \\ 6 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$
+H: $L$ records the multipliers, with a positive sign, below a diagonal of ones.
+S: Remark 4.9: record each multiplier $\ell_{ij}$ used to subtract $\ell_{ij}\times$ row $j$ from row $i$ in a lower triangular $L$ with ones on the diagonal. Here $\ell_{21} = 3$, so
+$$LU = \begin{bmatrix} 1 & 0 \\ 3 & 1 \end{bmatrix}\begin{bmatrix} 2 & 1 \\ 0 & 2 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 6 & 3 + 2 \end{bmatrix} = A.$$
+The sign is $+3$: $L$ *adds back* what elimination subtracted.
+
+=== q4-025 4.1.3 fill 2
+Q: Perform elimination (no row swaps) on $A = \begin{bmatrix} 1 & 2 & 0 \\ 3 & 7 & 2 \\ 2 & 6 & 5 \end{bmatrix}$ to get $A = LU$. What is the **sum of the three below-diagonal entries** of $L$?
+A: 7
+H: The multipliers are $\ell_{21}$, $\ell_{31}$, then $\ell_{32}$ (computed after the first column is cleared).
+S: - $\ell_{21} = 3$: row 2 becomes $(3,7,2) - 3(1,2,0) = (0, 1, 2)$.
+- $\ell_{31} = 2$: row 3 becomes $(2,6,5) - 2(1,2,0) = (0, 2, 5)$.
+- $\ell_{32} = 2$: the new row 3 becomes $(0,2,5) - 2(0,1,2) = (0, 0, 1)$.
+
+So $L = \begin{bmatrix} 1 & 0 & 0 \\ 3 & 1 & 0 \\ 2 & 2 & 1 \end{bmatrix}$ and $U = \begin{bmatrix} 1 & 2 & 0 \\ 0 & 1 & 2 \\ 0 & 0 & 1 \end{bmatrix}$. The below-diagonal sum is $3 + 2 + 2 = 7$, entered as `007`. (Bonus: $\det A = 1 \cdot 1 \cdot 1 = 1$.)
+
+=== q4-026 4.1.3 mcq 1
+Q: Why do numerical libraries factor $A = LU$ before solving $A\mathbf{x} = \mathbf{b}$?
+- [x] After factoring once, each new right-hand side $\mathbf{b}$ is solved by two quick triangular solves: $L\mathbf{y} = \mathbf{b}$, then $U\mathbf{x} = \mathbf{y}$.
+- [ ] $LU$ makes $A$ orthogonal.
+- [ ] $LU$ avoids the need for any arithmetic.
+- [ ] $LU$ always gives the least-squares solution.
+- [ ] It is required for the determinant to exist.
+H: Triangular systems are solved by substitution.
+S: Elimination does the expensive work (about $n^3$ operations) once and records it as $A = LU$. Then $A\mathbf{x} = \mathbf{b}$ becomes $L(U\mathbf{x}) = \mathbf{b}$: solve $L\mathbf{y} = \mathbf{b}$ by forward substitution, then $U\mathbf{x} = \mathbf{y}$ by back substitution. Each takes only about $n^2$ operations, which is cheap when there are many right-hand sides.
+
+=== q4-027 4.1.3 mcq 2
+Q: $A \in \mathbb{R}^{3 \times 5}$. What can you say about $A\mathbf{x} = \mathbf{0}$ with no further information?
+- [x] It has a nonzero solution.
+- [ ] Its only solution is $\mathbf{x} = \mathbf{0}$.
+- [ ] It may have no solution at all.
+- [ ] It has exactly 5 solutions.
+- [ ] It has a nonzero solution only if $A$ has a zero row.
+H: Theorem 4.11: more unknowns than equations.
+S: With $n = 5$ unknowns and $m = 3$ equations, an echelon form has at most 3 pivots, so at least $5 - 3 = 2$ variables are free. Setting one free variable to 1 and back-substituting gives a **nonzero** solution (Theorem 4.11). A homogeneous system is never inconsistent, because $\mathbf{x} = \mathbf{0}$ always works.
+
+=== q4-028 4.1.3 mcq 1
+Q: Which statement about a homogeneous system $A\mathbf{x} = \mathbf{0}$ is **always** true?
+- [x] It has at least one solution.
+- [ ] It has exactly one solution.
+- [ ] It has infinitely many solutions.
+- [ ] It has no solution unless $A$ is square.
+- [ ] Its solutions form an affine subspace that misses $\mathbf{0}$.
+H: Try the obvious candidate.
+S: $\mathbf{x} = \mathbf{0}$ always satisfies $A\mathbf{0} = \mathbf{0}$, so a homogeneous system can **never be inconsistent**. Whether $\mathbf{0}$ is the *only* solution depends on whether there are free variables, i.e. whether the columns are independent. The solution set is $\operatorname{null}(A)$, a subspace that does contain $\mathbf{0}$.
+
+=== q4-029 4.1.4 mcq 1
+Q: What is the rank of $\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$?
+- [x] $1$
+- [ ] $2$
+- [ ] $0$
+- [ ] $4$
+- [ ] $3$
+H: How many independent columns are there?
+S: The second column is twice the first, so the column space is the line $\operatorname{span}\{(1,2)\}$, and the rank (its dimension) is $1$. Elimination gives the same answer: $\begin{bmatrix} 1 & 2 \\ 0 & 0 \end{bmatrix}$ has one pivot.
+
+=== q4-030 4.1.4 fill 2
+Q: What is the rank of $A = \begin{bmatrix} 1 & 2 & 3 \\ 2 & 4 & 6 \\ 1 & 0 & 1 \end{bmatrix}$?
+A: 2
+H: Row rank equals column rank. Is one row a multiple of another?
+S: Row 2 is $2\times$ row 1, so it adds nothing. Rows 1 and 3 are not multiples of each other, so they are independent. The row rank is 2, and since row rank equals column rank (Theorem 4.15), $\operatorname{rank}(A) = 2$, entered as `002`.
+
+Elimination confirms it: $R_2 - 2R_1$ gives $(0,0,0)$ and $R_3 - R_1$ gives $(0,-2,-2)$, so there are 2 pivots.
+
+=== q4-031 4.1.4 mcq 2
+Q: $A \in \mathbb{R}^{6 \times 4}$ has rank 4. What is $\operatorname{rank}(A^\top)$?
+- [x] $4$
+- [ ] $6$
+- [ ] $2$
+- [ ] $10$
+- [ ] It depends on the entries.
+H: Theorem 4.15.
+S: Row rank always equals column rank: $\operatorname{rank}(A^\top) = \operatorname{rank}(A) = 4$. Here $A$ has full column rank, and $A^\top \in \mathbb{R}^{4 \times 6}$ has full row rank.
+
+=== q4-032 4.1.4 fill 2
+Q: $A \in \mathbb{R}^{5 \times 9}$ has a null space of dimension 6. What is $\operatorname{rank}(A)$?
+A: 3
+H: Rank–nullity: $\operatorname{rank}(A) + \dim\operatorname{null}(A) = n$, the number of **columns**.
+S: Rank–nullity uses $n = 9$, the number of columns (inputs): $\operatorname{rank}(A) = 9 - 6 = 3$, entered as `003`. Of the 9 input dimensions, 3 survive into the output and 6 are crushed to zero. A common mistake is to use $m = 5$ instead of $n$.
+
+=== q4-033 4.1.4 mcq 1
+Q: What is the largest possible rank of a $3 \times 7$ matrix?
+- [x] $3$
+- [ ] $7$
+- [ ] $21$
+- [ ] $4$
+- [ ] $10$
+H: $\operatorname{rank}(A) \le \min(m, n)$.
+S: The rank is at most the number of rows, since $\operatorname{col}(A) \subseteq \mathbb{R}^3$, and at most the number of columns. So $\operatorname{rank}(A) \le \min(3, 7) = 3$. The bound is attained when the three rows are independent: full row rank.
+
+=== q4-034 4.1.4 mcq 2
+Q: What is the rank of $\begin{bmatrix} 2 & 4 & 6 \\ 1 & 2 & 3 \\ 3 & 6 & 9 \end{bmatrix}$?
+- [x] $1$
+- [ ] $2$
+- [ ] $3$
+- [ ] $0$
+- [ ] $9$
+H: Is every row a multiple of $(1, 2, 3)$?
+S: Every row is a multiple of $(1,2,3)$ (by 2, 1 and 3), so the matrix is the outer product
+$$\begin{bmatrix} 2 \\ 1 \\ 3 \end{bmatrix}\begin{bmatrix} 1 & 2 & 3 \end{bmatrix}.$$
+By Proposition 4.19, a nonzero outer product $\mathbf{u}\mathbf{v}^\top$ has rank 1.
+
+=== q4-035 4.1.4 mcq 3
+Q: $A \in \mathbb{R}^{5 \times 3}$ and $B \in \mathbb{R}^{3 \times 5}$. Can the $5 \times 5$ product $AB$ be invertible?
+- [x] No, never: $\operatorname{rank}(AB) \le 3 < 5$.
+- [ ] Yes, whenever $A$ and $B$ both have rank 3.
+- [ ] Yes, always.
+- [ ] Only if $A = B^\top$.
+- [ ] Only if $BA$ is also invertible.
+H: Proposition 4.18 bounds the rank of a product.
+S: $\operatorname{rank}(AB) \le \min(\operatorname{rank}A, \operatorname{rank}B) \le 3$, since $A$ has only 3 columns. An invertible $5 \times 5$ matrix needs rank 5, so $AB$ is **never** invertible. The map passes through $\mathbb{R}^3$ in the middle and cannot recover 5 dimensions.
+
+(The $3 \times 3$ product $BA$, on the other hand, *can* be invertible.)
+
+=== q4-036 4.1.4 multi 2
+Q: $A \in \mathbb{R}^{4 \times 6}$ has rank 4. Which statements are true? Select all that apply.
+- [x] $A\mathbf{x} = \mathbf{b}$ has a solution for every $\mathbf{b} \in \mathbb{R}^4$.
+- [x] $\dim\operatorname{null}(A) = 2$.
+- [x] The rows of $A$ are linearly independent.
+- [ ] The columns of $A$ are linearly independent.
+- [ ] $A\mathbf{x} = \mathbf{b}$ has exactly one solution for every $\mathbf{b}$.
+H: Full **row** rank, and a wide matrix.
+S: - $\operatorname{rank} = 4 = m$, so $\operatorname{col}(A)$ is a 4-dimensional subspace of $\mathbb{R}^4$, i.e. all of $\mathbb{R}^4$. Every $\mathbf{b}$ is reachable.
+- Rank–nullity gives $\dim\operatorname{null}(A) = 6 - 4 = 2$.
+- Row rank = column rank = 4 = number of rows, so the rows are independent.
+- Six vectors in $\mathbb{R}^4$ cannot be independent.
+- With a 2-dimensional null space, every solvable system has **infinitely many** solutions. This is the "wide, independent rows" line of the table.
+
+=== q4-037 4.1.4 mcq 3
+Q: $A = \begin{bmatrix} 1 & 2 & 1 \\ 2 & 4 & 3 \\ 3 & 6 & 4 \end{bmatrix}$ row-reduces to $R = \begin{bmatrix} 1 & 2 & 1 \\ 0 & 0 & 1 \\ 0 & 0 & 0 \end{bmatrix}$. Which set is a **basis of $\operatorname{col}(A)$**?
+- [x] $\{(1, 2, 3),\; (1, 3, 4)\}$
+- [ ] $\{(1, 0, 0),\; (1, 1, 0)\}$
+- [ ] $\{(1, 2, 3),\; (2, 4, 6)\}$
+- [ ] $\{(1, 2, 1),\; (0, 0, 1)\}$
+- [ ] $\{(1, 2, 3)\}$
+H: Theorem 4.14: take the pivot columns **of $A$ itself**, not of $R$.
+S: The pivots of $R$ are in columns 1 and 3. By Theorem 4.14, **columns 1 and 3 of $A$** form a basis of $\operatorname{col}(A)$: $(1, 2, 3)$ and $(1, 3, 4)$.
+
+- The pivot columns *of $R$*, $(1,0,0)$ and $(1,1,0)$, span the plane $x_3 = 0$. That is not $\operatorname{col}(A)$, because $(1,2,3)$ has $x_3 \ne 0$. Row operations change the column space; they only preserve the *relations* among columns.
+- $(2,4,6)$ is a multiple of $(1,2,3)$, so that pair is dependent.
+- The rows of $R$ span the row space, not the column space.
+- One vector is too few, since the rank is 2.
+
+=== q4-038 4.1.4 mcq 2
+Q: The column space of a $4 \times 4$ matrix $A$ is a plane through the origin. What is $\dim\operatorname{null}(A)$?
+- [x] $2$
+- [ ] $1$
+- [ ] $3$
+- [ ] $0$
+- [ ] $4$
+H: A plane has dimension 2. Use rank–nullity.
+S: A plane is 2-dimensional, so $\operatorname{rank}(A) = 2$, and rank–nullity gives $\dim\operatorname{null}(A) = 4 - 2 = 2$. Two input dimensions survive and two are crushed to $\mathbf{0}$.
+
+=== q4-039 4.1.4 mcq 2
+Q: $A \in \mathbb{R}^{3 \times 8}$ has rank 3. How many solutions does $A\mathbf{x} = \mathbf{b}$ have?
+- [x] Infinitely many, for every $\mathbf{b} \in \mathbb{R}^3$
+- [ ] Exactly one, for every $\mathbf{b}$
+- [ ] None or exactly one, depending on $\mathbf{b}$
+- [ ] None or infinitely many, depending on $\mathbf{b}$
+- [ ] Exactly 5
+H: Full row rank (always solvable) plus a nontrivial null space.
+S: $\operatorname{rank} = 3 = m$, so $\operatorname{col}(A) = \mathbb{R}^3$ and every $\mathbf{b}$ is reachable. Rank–nullity gives $\dim\operatorname{null}(A) = 8 - 3 = 5 > 0$, so each solvable system has infinitely many solutions. This is the "$r = m < n$" row of the book's table.
+
+=== q4-040 4.1.4 mcq 2
+Q: $A \in \mathbb{R}^{4 \times 4}$ has rank 3, and $\mathbf{b}$ is a vector you know nothing about. How many solutions can $A\mathbf{x} = \mathbf{b}$ have?
+- [x] None or infinitely many
+- [ ] Exactly one
+- [ ] None or exactly one
+- [ ] Always infinitely many
+- [ ] Always none
+H: Rank-deficient in both directions.
+S: With $r = 3 < 4$, the column space is a 3-dimensional subspace of $\mathbb{R}^4$, so some $\mathbf{b}$ are unreachable and give no solution. The null space has dimension $4 - 3 = 1$, so any reachable $\mathbf{b}$ has infinitely many solutions. Exactly one solution is impossible. This is the "rank-deficient" row of the table.
+
+=== q4-041 4.1.4 fill 2
+Q: What is $\dim\operatorname{null}(A)$ for $A = \begin{bmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \\ 1 & 2 & 1 \end{bmatrix}$?
+A: 1
+H: Is one row the sum of the others? Then use rank–nullity.
+S: Row 3 = row 1 + row 2, and rows 1 and 2 are independent, so $\operatorname{rank}(A) = 2$. Rank–nullity gives $\dim\operatorname{null}(A) = 3 - 2 = 1$, entered as `001`.
+
+Explicitly, $x_1 + x_2 = 0$ and $x_2 + x_3 = 0$ give $\mathbf{x} = t(1, -1, 1)$.
+
+=== q4-042 4.1.4 mcq 2
+Q: For which $t$ does $\begin{bmatrix} 1 & 2 & t \\ 2 & 4 & 6 \end{bmatrix}$ have rank 1?
+- [x] $t = 3$
+- [ ] $t = 6$
+- [ ] $t = 2$
+- [ ] $t = 0$
+- [ ] Every $t$, because the first two columns are dependent
+H: Rank 1 means the two rows are multiples of each other.
+S: For rank 1, row 2 must be a multiple of row 1. Comparing the first entries, row 2 would have to be $2\times$ row 1 $= (2, 4, 2t)$. Matching the third entry gives $2t = 6$, so $t = 3$.
+
+For any other $t$ the rows are independent and the rank is 2. The first two *columns* being dependent does not settle it, because column 3 can still be independent of them.
+
+=== q4-043 4.1.4 mcq 2
+Q: A fine-tuning method stores a weight update as $W = UV^\top$ with $U \in \mathbb{R}^{1000 \times 8}$ and $V \in \mathbb{R}^{1000 \times 8}$. What is the largest possible rank of $W$?
+- [x] $8$
+- [ ] $1000$
+- [ ] $16$
+- [ ] $64$
+- [ ] $1$
+H: $UV^\top$ is a sum of how many rank-one matrices?
+S: By the outer-product view, $UV^\top = \sum_{k=1}^{8} \mathbf{u}_k\mathbf{v}_k^\top$ is a sum of 8 rank-one matrices, so it has rank at most 8. Equivalently, $\operatorname{rank}(UV^\top) \le \operatorname{rank}(U) \le 8$ by Proposition 4.18.
+
+This is the idea of LoRA: a $1000 \times 1000$ update ($10^6$ numbers) is described with only $2 \times 8000 = 16{,}000$ numbers.
+
+=== q4-044 4.1.4 multi 2
+Q: Which statements hold for **every** matrix (with compatible shapes)? Select all that apply.
+- [x] $\operatorname{rank}(A) = \operatorname{rank}(A^\top)$
+- [x] $\operatorname{rank}(A) \le \min(m, n)$ for $A \in \mathbb{R}^{m \times n}$
+- [x] $\operatorname{rank}(AB) \le \operatorname{rank}(A)$
+- [ ] $\operatorname{rank}(A + B) = \operatorname{rank}(A) + \operatorname{rank}(B)$
+- [ ] $\operatorname{rank}(A)$ equals the number of nonzero entries of $A$
+H: Test the last two on $A = B = I_2$ and on $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$.
+S: - Row rank equals column rank (Theorem 4.15).
+- The rank is the dimension of a subspace of $\mathbb{R}^m$ spanned by $n$ vectors, so it is at most $\min(m, n)$.
+- $\operatorname{col}(AB) \subseteq \operatorname{col}(A)$ (Proposition 4.18).
+- For $A = B = I_2$: $\operatorname{rank}(A + B) = 2 \ne 4$. Only the inequality $\le$ holds (Problem 4.3).
+- $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ has four nonzero entries but rank 1.
