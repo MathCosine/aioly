@@ -1,0 +1,1050 @@
+# Chapter 2 — Python for Machine Learning (2.1–2.6)
+
+=== q2-001 2.1 mcq 1
+Q: What does this print?
+```python
+print(type(8 / 4))
+```
+- [x] `<class 'float'>`
+- [ ] `<class 'int'>`
+- [ ] `<class 'bool'>`
+- [ ] `<class 'str'>`
+- [ ] `<class 'NoneType'>`
+H: Look at the operator table: what does `/` always return?
+S: The operator `/` is **true division**, and it always returns a `float`, even when the result is a whole number. So `8 / 4` is `2.0`, and `type(2.0)` is `<class 'float'>`.
+
+To get an `int` you would use floor division: `8 // 4` is `2`.
+
+=== q2-002 2.1 mcq 2
+Q: What does this print?
+```python
+print(-17 // 5, -17 % 5)
+```
+- [x] `-4 3`
+- [ ] `-3 -2`
+- [ ] `-3 2`
+- [ ] `-4 -3`
+- [ ] `-3.4 3`
+H: `//` rounds **down** (toward $-\infty$), and `%` takes the sign of the divisor. Check with `a == (a // b) * b + a % b`.
+S: Floor division rounds down: $-17/5 = -3.4$, and rounding down gives $-4$ (not $-3$, which would be rounding toward zero).
+
+The remainder is fixed by the identity `a == (a // b) * b + a % b`:
+$$-17 = (-4)\cdot 5 + r \quad\Longrightarrow\quad r = -17 + 20 = 3.$$
+It has the sign of the divisor $5$, as the table says. The output is `-4 3`.
+
+=== q2-003 2.1 fill 2
+Q: What number does this print?
+```python
+print(2 ** 10 // 3 % 100)
+```
+A: 41
+H: `**` binds tightest. Then `//` and `%` have equal precedence and are applied left to right.
+S: Precedence: `**` first, then `//` and `%` (same level, left to right).
+
+1. `2 ** 10` $= 1024$.
+2. `1024 // 3` $= 341$, since $3 \cdot 341 = 1023$.
+3. `341 % 100` $= 41$.
+
+The answer is `041`.
+
+=== q2-004 2.1 mcq 2
+Q: What does this print?
+```python
+print(-2 ** 2)
+```
+- [x] `-4`
+- [ ] `4`
+- [ ] `0.25`
+- [ ] `-0.25`
+- [ ] A `SyntaxError`
+H: Which is applied first: the unary minus or the power?
+S: The power operator `**` binds **more tightly** than the unary minus, so `-2 ** 2` means `-(2 ** 2)` $= -4$.
+
+To square $-2$ you must write `(-2) ** 2`, which gives `4`. This matters in formulas such as `-x ** 2` inside a Gaussian exponent: it means $-(x^2)$, which is usually what you want, but you should know why.
+
+=== q2-005 2.1 mcq 1
+Q: A computed float `a` should equal $0.3$ in exact arithmetic. Which test does the book recommend?
+- [x] `math.isclose(a, 0.3)`
+- [ ] `a == 0.3`
+- [ ] `a is 0.3`
+- [ ] `round(a) == round(0.3)`
+- [ ] `int(a) == int(0.3)`
+H: Floating-point arithmetic rounds, so exact comparison is unreliable.
+S: Most decimal fractions cannot be stored exactly in binary, so floating-point results carry tiny rounding errors (for example, `0.1 + 0.2` is `0.30000000000000004`). The rule is: **never test floats with `==`**. Instead check closeness, with `math.isclose(a, b)` or `abs(a - b) < 1e-9`.
+
+- `a == 0.3` fails for exactly this reason.
+- `a is 0.3` tests object identity, not value.
+- `round(a)` and `int(a)` both turn $0.3$ into $0$. They would also accept $a = 0.4$, so they are far too coarse.
+
+=== q2-006 2.1 mcq 2
+Q: What does this print?
+```python
+print(0.1 * 3 == 0.3, abs(0.1 * 3 - 0.3) < 1e-9)
+```
+- [x] `False True`
+- [ ] `True True`
+- [ ] `False False`
+- [ ] `True False`
+- [ ] A `TypeError`
+H: Is $0.1$ stored exactly in binary? What is the size of the rounding error compared with $10^{-9}$?
+S: $0.1$ cannot be represented exactly in binary floating point. Multiplying by $3$ gives `0.30000000000000004`, which is not the same float as `0.3`, so `==` gives `False`.
+
+The difference is about $4 \times 10^{-17}$, far below the tolerance $10^{-9}$, so the closeness test gives `True`. This is exactly why the book says to compare floats with a tolerance.
+
+=== q2-007 2.1 mcq 1
+Q: What does this print?
+```python
+print(7 % 3, -7 % 3)
+```
+- [x] `1 2`
+- [ ] `1 -1`
+- [ ] `1 1`
+- [ ] `-1 2`
+- [ ] `1 -2`
+H: The remainder has the same sign as the divisor, here positive.
+S: - `7 % 3`: $7 = 2 \cdot 3 + 1$, so the remainder is $1$.
+- `-7 % 3`: floor division gives `-7 // 3` $= \lfloor -2.33 \rfloor = -3$. Then
+$$-7 = (-3)\cdot 3 + r \;\Longrightarrow\; r = 2.$$
+
+The remainder takes the sign of the divisor $3$, so it is $2$, not $-1$. The output is `1 2`.
+
+=== q2-008 2.1 multi 2
+Q: Which of these expressions evaluate to `True`? Select all that apply.
+- [x] `0 < 0.5 < 1`
+- [x] `1 < 3 > 2`
+- [x] `3 > 2 > 1`
+- [ ] `1 < 2 < 0`
+- [ ] `(1 < 2) < 0`
+H: A chained comparison `a < b < c` means `a < b and b < c`. Parentheses break the chain.
+S: Python reads a chain like `a op1 b op2 c` as `a op1 b and b op2 c`.
+
+- `0 < 0.5 < 1` means `0 < 0.5 and 0.5 < 1`, which is `True`.
+- `1 < 3 > 2` means `1 < 3 and 3 > 2`, which is `True`. It looks odd, but it is legal.
+- `3 > 2 > 1` means `3 > 2 and 2 > 1`, which is `True`.
+- `1 < 2 < 0` means `1 < 2 and 2 < 0`, which is `False`.
+- `(1 < 2) < 0` is **not** a chain. `(1 < 2)` is `True`, which behaves as $1$ in arithmetic comparisons, and `1 < 0` is `False`.
+
+=== q2-009 2.1 mcq 1
+Q: Roughly how many significant decimal digits does a Python `float` (64-bit floating point) carry?
+- [x] About 15–16
+- [ ] About 7
+- [ ] Exactly 10
+- [ ] About 32
+- [ ] Unlimited, like `int`
+H: It is the double-precision format used by NumPy's `float64` as well.
+S: A Python `float` is a 64-bit (double-precision) floating-point number, accurate to **about 15–16 significant digits**.
+
+The other options are wrong:
+
+- About 7 digits is single precision (`float32`), common in deep learning.
+- Python's `int` is the type with **unlimited** size, so `2 ** 100` is exact. Floats are not.
+
+=== q2-010 2.1 fill 2
+Q: Python integers have unlimited size, so `2 ** 100` is computed exactly. How many digits does it have, i.e. what does `print(len(str(2 ** 100)))` print?
+A: 31
+H: The number of digits of a positive integer $N$ is $\lfloor \log_{10} N \rfloor + 1$, and $\log_{10} 2 \approx 0.30103$.
+S: Since `int` has unlimited size, `2 ** 100` is the exact integer $1267650600228229401496703205376$.
+
+Count its digits with logarithms:
+$$\log_{10} 2^{100} = 100 \log_{10} 2 \approx 30.103,$$
+so $10^{30} < 2^{100} < 10^{31}$ and the number has $\lfloor 30.103 \rfloor + 1 = 31$ digits. The answer is `031`.
+
+=== q2-011 2.1 mcq 1
+Q: What does this print?
+```python
+print(7 / 2, 7 // 2)
+```
+- [x] `3.5 3`
+- [ ] `3 3`
+- [ ] `3.5 3.5`
+- [ ] `3 3.5`
+- [ ] `3.5 4`
+H: One operator is true division, the other is floor division.
+S: - `/` is true division and always returns a float: `7 / 2` $= 3.5$.
+- `//` is floor division (round down): `7 // 2` $= 3$.
+
+So the output is `3.5 3`.
+
+=== q2-012 2.1 mcq 2
+Q: What does this print?
+```python
+print(7.0 // 2)
+```
+- [x] `3.0`
+- [ ] `3`
+- [ ] `3.5`
+- [ ] `4.0`
+- [ ] A `TypeError`
+H: Floor division rounds down, but what type does it produce when one operand is a float?
+S: Floor division rounds down: $7/2 = 3.5$ becomes $3$. Because one operand is a float, the result is a **float**, so it prints `3.0`.
+
+Mixing an `int` and a `float` in arithmetic always produces a `float`.
+
+=== q2-013 2.1 fill 2
+Q: What number does this print?
+```python
+print(abs(-23 // 6) * 100 + -23 % 6)
+```
+A: 401
+H: Unary minus binds tighter than `//` and `%`, so both operate on $-23$. Floor rounds toward $-\infty$.
+S: The unary minus applies first, so both operations act on $-23$.
+
+- `-23 // 6`: $-23/6 \approx -3.83$, and rounding down gives $-4$. So `abs(-4)` $= 4$.
+- `-23 % 6`: from $-23 = (-4)\cdot 6 + r$, we get $r = 1$. This agrees with the identity `a == (a // b) * b + a % b`.
+
+So the expression is $4 \cdot 100 + 1 = 401$.
+
+=== q2-014 2.1 mcq 1
+Q: Which of these expressions produces a value of type `int`?
+- [x] `2 ** 3`
+- [ ] `8 / 1`
+- [ ] `1e3`
+- [ ] `4 * 0.5`
+- [ ] `float(3)`
+H: Any true division, float literal or float operand makes a float.
+S: - `2 ** 3` is `8`, an `int`, because both operands are ints and the exponent is non-negative.
+- `8 / 1` is `8.0`, because `/` always returns a float.
+- `1e3` is scientific notation, which is always a float (`1000.0`).
+- `4 * 0.5` is `2.0`, because a float operand makes the result a float.
+- `float(3)` is `3.0` by construction.
+
+=== q2-015 2.2 mcq 1
+Q: What does this print?
+```python
+a, b = 1, 2
+a, b = b, a
+print(a, b)
+```
+- [x] `2 1`
+- [ ] `1 2`
+- [ ] `2 2`
+- [ ] `1 1`
+- [ ] A `SyntaxError`
+H: The right-hand side is evaluated completely before any name is rebound.
+S: In `a, b = b, a`, Python first evaluates the right side, building the tuple `(2, 1)`. Only then does it unpack, binding `a` to `2` and `b` to `1`. This is the idiomatic swap with no temporary variable, so it prints `2 1`.
+
+=== q2-016 2.2 mcq 2
+Q: What does this print?
+```python
+a = 3
+b = a
+a += 1
+print(a, b)
+```
+- [x] `4 3`
+- [ ] `4 4`
+- [ ] `3 3`
+- [ ] `3 4`
+- [ ] An error
+H: Integers cannot be changed in place. What does `a += 1` do to the name `a`?
+S: Variables are names attached to objects.
+
+- `b = a` attaches the name `b` to the same object, the integer `3`.
+- Integers are **immutable**, so `a += 1` cannot change that object. It creates a new object `4` and **rebinds** `a` to it.
+- `b` still names `3`.
+
+So it prints `4 3`. Contrast this with lists, where `append` changes the shared object itself.
+
+=== q2-017 2.2 mcq 2
+Q: What does this print?
+```python
+x = [1]
+y = x
+x = x + [2]
+print(y)
+```
+- [x] `[1]`
+- [ ] `[1, 2]`
+- [ ] `[2]`
+- [ ] `[[1], 2]`
+- [ ] An error
+H: Does `x + [2]` modify the existing list, or build a new one?
+S: `x + [2]` builds a **brand-new list** `[1, 2]`, and `x = ...` rebinds the name `x` to it. The original list object, which `y` still names, is untouched, so `y` is `[1]`.
+
+Only operations that *mutate* the object, such as `append` or `extend`, are visible through every name for it.
+
+=== q2-018 2.2 mcq 3
+Q: What does this print? (Compare it carefully with `x = x + [2]`.)
+```python
+x = [1]
+y = x
+x += [2]
+print(y)
+```
+- [x] `[1, 2]`
+- [ ] `[1]`
+- [ ] `[2]`
+- [ ] `[[1], [2]]`
+- [ ] An error
+H: For lists, `+=` is not shorthand for "build a new list and rebind". It behaves like `extend`.
+S: For a **list**, `x += [2]` extends the existing list **in place**, like `x.extend([2])`, and then rebinds `x` to that same object. Because `y` names the same list, `y` is now `[1, 2]`.
+
+This is a subtle difference.
+
+- `x = x + [2]` creates a new list, and `y` is unaffected.
+- `x += [2]` mutates the shared list, and `y` sees the change.
+
+For immutable types like `int` (previous questions), `+=` necessarily creates a new object.
+
+=== q2-019 2.2 mcq 1
+Q: Which description of the statement `x = 5` matches the book's model of Python variables?
+- [x] It creates the integer object `5` and binds the name `x` to it; a variable is a label on an object.
+- [ ] It reserves a memory box called `x` and copies the value `5` into it.
+- [ ] It declares `x` to be of type `int` forever.
+- [ ] It creates a copy of the number `5` that is private to `x`.
+- [ ] It defines a function named `x`.
+H: The book contrasts "a label attached to an object" with "a box that holds a value".
+S: In Python, **a variable is a label attached to an object, not a box that holds a value.** `x = 5` creates (or reuses) the object `5` and attaches the name `x` to it.
+
+This model explains aliasing: after `b = a`, both labels are on the same object. It also explains that names have no fixed type, since `x = "hi"` later simply moves the label to a string.
+
+=== q2-020 2.2 fill 2
+Q: What number does this print?
+```python
+a, b, c = 1, 2, 3
+a, b, c = c, a, b
+print(100 * a + 10 * b + c)
+```
+A: 312
+H: Evaluate the right-hand tuple first, using the *old* values.
+S: The right side `c, a, b` is evaluated with the old values: `(3, 1, 2)`. Then it is unpacked, giving $a = 3$, $b = 1$, $c = 2$. So
+$$100 \cdot 3 + 10 \cdot 1 + 2 = 312.$$
+
+=== q2-021 2.2 mcq 1
+Q: What does this print?
+```python
+count = 10
+count -= 3
+count *= 2
+print(count)
+```
+- [x] `14`
+- [ ] `4`
+- [ ] `17`
+- [ ] `20`
+- [ ] `7`
+H: `count -= 3` means `count = count - 3`.
+S: Augmented assignment applies the operation and rebinds the name:
+
+- `count -= 3` gives $10 - 3 = 7$;
+- `count *= 2` gives $7 \cdot 2 = 14$.
+
+It prints `14`.
+
+=== q2-022 2.3 mcq 1
+Q: What does this print?
+```python
+loss = 0.123456
+print(f"{loss:.4f}")
+```
+- [x] `0.1235`
+- [ ] `0.1234`
+- [ ] `0.123456`
+- [ ] `1.2346e-01`
+- [ ] `  0.12`
+H: `.4f` means four digits after the decimal point, rounded.
+S: The format spec `:.4f` prints a fixed-point number with **four digits after the decimal point**, rounding the rest. $0.123456$ rounds to $0.1235$, because the fifth digit is $5$ followed by $6$.
+
+=== q2-023 2.3 mcq 2
+Q: What does this print?
+```python
+print(f"{12345.678:.2e}")
+```
+- [x] `1.23e+04`
+- [ ] `12345.68`
+- [ ] `1.2e+04`
+- [ ] `12.35e+03`
+- [ ] `1.23E4`
+H: `e` means scientific notation, and `.2` is the number of digits after the decimal point of the mantissa.
+S: `:.2e` writes the number in **scientific notation** with 2 digits after the point:
+$$12345.678 = 1.2345678 \times 10^4 \approx 1.23 \times 10^4.$$
+Python prints it as `1.23e+04`. The exponent always has a sign and at least two digits.
+
+=== q2-024 2.3 mcq 2
+Q: What does this print?
+```python
+print(f"[{7:3d}]")
+```
+- [x] `[  7]`
+- [ ] `[7]`
+- [ ] `[7  ]`
+- [ ] `[007]`
+- [ ] `[7.000]`
+H: `:3d` pads an integer to a minimum width of 3. Which side do numbers pad on?
+S: `:3d` formats an integer in a field at least 3 characters wide. Numbers are **right-aligned** by default, so two spaces are added on the left: `[  7]`.
+
+Zero-padding would need `:03d`, giving `007`. This is how the book's training logs line up their columns, as in `f"epoch {epoch:3d} loss {loss:.4f}"`.
+
+=== q2-025 2.3 mcq 1
+Q: What does this print?
+```python
+s = "gradient"
+print(s[0], s[-1], s[2:5])
+```
+- [x] `g t adi`
+- [ ] `g t adie`
+- [ ] `g n adi`
+- [ ] `r t die`
+- [ ] `g t rad`
+H: Number the characters from 0. The slice stop is excluded.
+S: Index the characters of `"gradient"`:
+
+| char | g | r | a | d | i | e | n | t |
+|---|---|---|---|---|---|---|---|---|
+| index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+
+- `s[0]` is `g`, and `s[-1]` (the last character) is `t`.
+- `s[2:5]` takes positions $2, 3, 4$ (the stop $5$ is excluded), giving `adi`.
+
+=== q2-026 2.3 mcq 2
+Q: What does this print?
+```python
+print("a,b,,c".split(","))
+```
+- [x] `['a', 'b', '', 'c']`
+- [ ] `['a', 'b', 'c']`
+- [ ] `['a', 'b', ',', 'c']`
+- [ ] `['a,b,,c']`
+- [ ] `('a', 'b', '', 'c')`
+H: What lies between two consecutive commas?
+S: `split(",")` cuts the string at **every** comma and returns a **list** of the pieces. Between the two adjacent commas there is an empty string, so it appears as `''`:
+`['a', 'b', '', 'c']`.
+
+(With no argument, `split()` splits on runs of whitespace and never produces empty strings, but an explicit separator does.)
+
+=== q2-027 2.3 mcq 1
+Q: What does this print?
+```python
+print("-".join(["x", "y", "z"]))
+```
+- [x] `x-y-z`
+- [ ] `-x-y-z-`
+- [ ] `xyz`
+- [ ] `['x', '-', 'y', '-', 'z']`
+- [ ] `x-y-z-`
+H: `sep.join(items)` puts `sep` *between* consecutive items.
+S: `"-".join(words)` concatenates the strings in the list with the separator `"-"` **between** consecutive items, not at the ends. The result is the single string `x-y-z`.
+
+=== q2-028 2.3 mcq 1
+Q: What does this print?
+```python
+print("  loss: 0.5\n".strip().upper())
+```
+- [x] `LOSS: 0.5`
+- [ ] `  LOSS: 0.5`
+- [ ] `loss: 0.5`
+- [ ] `LOSS:0.5`
+- [ ] `Loss: 0.5`
+H: `strip` removes whitespace from both ends only.
+S: Methods chain left to right.
+
+1. `.strip()` removes leading and trailing whitespace, including the newline, giving `"loss: 0.5"`. The inner space stays.
+2. `.upper()` uppercases the letters, giving `"LOSS: 0.5"`. Digits and punctuation are unchanged.
+
+=== q2-029 2.3 fill 2
+Q: What number does this print?
+```python
+print(len("deep learning".replace("e", "")))
+```
+A: 10
+H: Count the characters (including the space), then subtract the number of `e`s.
+S: `"deep learning"` has 13 characters: 4 in `deep`, 1 space and 8 in `learning`. It contains three `e`s: two in `deep` and one in `learning`.
+
+`replace("e", "")` deletes every `e`, giving `"dp larning"` of length $13 - 3 = 10$. The answer is `010`.
+
+=== q2-030 2.3 mcq 2
+Q: What does this print?
+```python
+epoch, loss = 7, 0.0314159
+print(f"epoch {epoch:3d} loss {loss:.2e}")
+```
+- [x] `epoch   7 loss 3.14e-02`
+- [ ] `epoch 7 loss 3.14e-02`
+- [ ] `epoch   7 loss 0.03`
+- [ ] `epoch 007 loss 3.14e-02`
+- [ ] `epoch   7 loss 3.1416e-02`
+H: Apply `:3d` (width-3 integer) and `:.2e` (2 decimals, scientific) separately.
+S: - `{epoch:3d}` puts `7` right-aligned in width 3, giving two spaces then `7`. Together with the literal space before it, that is `epoch   7`.
+- `{loss:.2e}` writes $0.0314159 = 3.14159 \times 10^{-2}$ with 2 decimals, giving `3.14e-02`.
+
+The full line is `epoch   7 loss 3.14e-02`.
+
+=== q2-031 2.3 mcq 2
+Q: What happens when this runs?
+```python
+s = "loss"
+s[0] = "L"
+```
+- [x] A `TypeError`, because strings cannot be changed in place
+- [ ] `s` becomes `"Loss"`
+- [ ] `s` becomes `"L"`
+- [ ] An `IndexError`
+- [ ] Nothing happens; the assignment is ignored
+H: Strings support indexing for reading. Can you assign to an index?
+S: Strings are **immutable** sequences: you can read `s[0]`, but you cannot assign to it. Python raises
+`TypeError: 'str' object does not support item assignment`.
+
+To get `"Loss"`, build a new string, for example `"L" + s[1:]` or `s.capitalize()`.
+
+=== q2-032 2.4 mcq 1
+Q: What does this print?
+```python
+xs = [3, 1, 4, 1, 5, 9, 2]
+print(xs[2:5])
+```
+- [x] `[4, 1, 5]`
+- [ ] `[1, 4, 1]`
+- [ ] `[4, 1, 5, 9]`
+- [ ] `[1, 4, 1, 5]`
+- [ ] `[4, 5]`
+H: Positions start at 0; the stop index is excluded.
+S: `xs[2:5]` takes positions $2, 3, 4$. The slice has $5 - 2 = 3$ elements.
+
+| index | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| value | 3 | 1 | **4** | **1** | **5** | 9 | 2 |
+
+The result is `[4, 1, 5]`.
+
+=== q2-033 2.4 mcq 1
+Q: What does this print?
+```python
+xs = [3, 1, 4, 1, 5, 9, 2]
+print(xs[-3:], xs[:-3])
+```
+- [x] `[5, 9, 2] [3, 1, 4, 1]`
+- [ ] `[9, 2] [3, 1, 4, 1, 5]`
+- [ ] `[5, 9, 2] [3, 1, 4]`
+- [ ] `[2, 9, 5] [3, 1, 4, 1]`
+- [ ] `[1, 5, 9, 2] [3, 1, 4]`
+H: `-3` refers to position $n - 3$. The two slices split the list with no overlap.
+S: With $n = 7$, the index $-3$ means position $7 - 3 = 4$.
+
+- `xs[-3:]` is `xs[4:]`, the last three elements: `[5, 9, 2]`.
+- `xs[:-3]` is `xs[:4]`, everything before position 4: `[3, 1, 4, 1]`.
+
+Because the stop is excluded, `xs[:k]` and `xs[k:]` split the list cleanly into two parts.
+
+=== q2-034 2.4 mcq 2
+Q: What does this print?
+```python
+xs = list(range(10))
+print(xs[1:8:3])
+```
+- [x] `[1, 4, 7]`
+- [ ] `[1, 4, 7, 10]`
+- [ ] `[1, 3, 5, 7]`
+- [ ] `[3, 6]`
+- [ ] `[1, 4]`
+H: Start at 1, step by 3, and stop before position 8.
+S: `xs` is `[0, 1, ..., 9]`, and `xs[1:8:3]` starts at position 1 and takes every 3rd element while the position is less than 8. The positions are $1, 4, 7$ (the next would be $10 \ge 8$). Since `xs[i] == i`, the result is `[1, 4, 7]`.
+
+=== q2-035 2.4 mcq 2
+Q: What does this print?
+```python
+xs = list(range(6))
+print(xs[::-2])
+```
+- [x] `[5, 3, 1]`
+- [ ] `[4, 2, 0]`
+- [ ] `[5, 3, 1, -1]`
+- [ ] `[0, 2, 4]`
+- [ ] `[6, 4, 2]`
+H: With a negative step and omitted start, the slice starts at the **last** element.
+S: With a negative step and the start and stop omitted, the slice runs backwards from the last element to the beginning. `xs` is `[0, 1, 2, 3, 4, 5]`, so it takes positions $5, 3, 1$, giving `[5, 3, 1]`.
+
+(`xs[::-1]` would be the whole list reversed.)
+
+=== q2-036 2.4 fill 2
+Q: A list `xs` has 50 elements. How many elements does `xs[-30:-5]` contain?
+A: 25
+H: Convert negative indices: $-k$ means $n - k$.
+S: With $n = 50$: $-30$ becomes position $20$ and $-5$ becomes position $45$. So `xs[-30:-5]` equals `xs[20:45]`, which has $45 - 20 = 25$ elements, using the stop-excluded rule. The answer is `025`.
+
+=== q2-037 2.4 mcq 2
+Q: What does this print?
+```python
+xs = [1, 2, 3]
+ys = xs
+ys = ys + [4]
+ys.append(5)
+print(xs)
+```
+- [x] `[1, 2, 3]`
+- [ ] `[1, 2, 3, 4, 5]`
+- [ ] `[1, 2, 3, 5]`
+- [ ] `[1, 2, 3, 4]`
+- [ ] `[4, 5]`
+H: After `ys = ys + [4]`, are `xs` and `ys` still the same object?
+S: Follow the objects.
+
+1. `ys = xs`: both names refer to the same list `[1, 2, 3]`.
+2. `ys = ys + [4]`: `+` builds a **new** list `[1, 2, 3, 4]` and rebinds `ys` to it. Now `xs` and `ys` are different objects.
+3. `ys.append(5)` modifies only the new list.
+
+So `xs` is still `[1, 2, 3]`.
+
+=== q2-038 2.4 mcq 2
+Q: What does this print?
+```python
+def add_bias(v):
+    v.append(1)
+    return v
+
+x = [5, 6]
+y = add_bias(x)
+print(x, y is x)
+```
+- [x] `[5, 6, 1] True`
+- [ ] `[5, 6] False`
+- [ ] `[5, 6] True`
+- [ ] `[5, 6, 1] False`
+- [ ] `[5, 6, 1, 1] True`
+H: Passing a list to a function passes a name for the *same* object.
+S: The parameter `v` becomes another name for the caller's list, because passing an argument never copies. `v.append(1)` mutates that list, so the caller sees `x == [5, 6, 1]`.
+
+The function returns the same object, so `y is x` is `True`. The book's aliasing pitfall warns about exactly this: "if the function modifies the list, the caller sees the change."
+
+=== q2-039 2.4 mcq 2
+Q: What does this print?
+```python
+xs = [3, 1, 2]
+r = xs.sort()
+print(r, xs)
+```
+- [x] `None [1, 2, 3]`
+- [ ] `[1, 2, 3] [1, 2, 3]`
+- [ ] `[1, 2, 3] [3, 1, 2]`
+- [ ] `None [3, 1, 2]`
+- [ ] A `TypeError`
+H: `xs.sort()` works in place. What does a method that works in place usually return?
+S: `xs.sort()` sorts the list **in place** and returns `None`. So `r` is `None` and `xs` is now `[1, 2, 3]`.
+
+A classic bug is writing `xs = xs.sort()`, which throws the list away and leaves `xs` as `None`. Use `sorted(xs)` when you want a new sorted list and the original left unchanged.
+
+=== q2-040 2.4 mcq 1
+Q: Which statement about `sorted(xs)` and `xs.sort()` is correct?
+- [x] `sorted(xs)` returns a new sorted list and leaves `xs` unchanged; `xs.sort()` sorts `xs` in place.
+- [ ] Both return a new list; neither changes `xs`.
+- [ ] Both sort `xs` in place.
+- [ ] `xs.sort()` returns a new list; `sorted(xs)` sorts in place.
+- [ ] `sorted` only works on numbers, while `sort` works on any list.
+H: One is a built-in function, the other is a list method.
+S: The built-in `sorted(xs)` **returns a new sorted list** and leaves `xs` unchanged. The list method `xs.sort()` **sorts in place** and returns `None`. Both work on any list whose elements can be compared, including strings.
+
+=== q2-041 2.4 mcq 3
+Q: What does this print?
+```python
+a = [[1, 2], [3, 4]]
+b = a.copy()
+b[0][0] = 99
+b[1] = [0, 0]
+print(a)
+```
+- [x] `[[99, 2], [3, 4]]`
+- [ ] `[[1, 2], [3, 4]]`
+- [ ] `[[99, 2], [0, 0]]`
+- [ ] `[[1, 2], [0, 0]]`
+- [ ] `[[99, 0], [3, 4]]`
+H: `copy()` makes a new outer list "with the same elements". Are the inner lists copied?
+S: `a.copy()` creates a **new outer list** whose elements are the **same inner list objects**. This is a *shallow* copy.
+
+- `b[0][0] = 99` reaches through `b[0]`, which is the very same inner list as `a[0]`, and mutates it. So `a[0]` becomes `[99, 2]`.
+- `b[1] = [0, 0]` replaces slot 1 of the *outer* list `b` only. `a`'s outer list is a different object, so `a[1]` is still `[3, 4]`.
+
+The result is `[[99, 2], [3, 4]]`. Fully independent nested lists need a deep copy, for example `[row.copy() for row in a]`, or simply NumPy arrays.
+
+=== q2-042 2.4 fill 2
+Q: What number does this print?
+```python
+grid = [[0] * 4] * 5
+grid[2][3] = 1
+print(sum(sum(row) for row in grid))
+```
+A: 5
+H: How many distinct row objects does `[[0] * 4] * 5` contain?
+S: The outer `* 5` copies the **reference** to a single inner list five times, so all five "rows" are the same object. Setting `grid[2][3] = 1` changes that one shared row, and every row shows a `1` in column 3.
+
+Each of the 5 rows therefore sums to $1$, and the total is $5$. The answer is `005`. Building the grid with `[[0] * 4 for _ in range(5)]` would give 5 independent rows and a total of $1$.
+
+=== q2-043 2.4 mcq 1
+Q: What does this print?
+```python
+xs = [10, 20]
+xs.extend([30, 40])
+xs.append([50])
+print(len(xs))
+```
+- [x] `5`
+- [ ] `4`
+- [ ] `6`
+- [ ] `3`
+- [ ] An error
+H: `extend` adds each item; `append` adds its argument as one item.
+S: - `extend([30, 40])` appends **each** element, giving `[10, 20, 30, 40]` (length 4).
+- `append([50])` adds the list `[50]` as a **single** element, giving `[10, 20, 30, 40, [50]]` (length 5).
+
+So it prints `5`.
+
+=== q2-044 2.4 mcq 1
+Q: What does this print?
+```python
+xs = [0, 1, 2]
+xs.insert(1, 9)
+last = xs.pop()
+print(last, xs)
+```
+- [x] `2 [0, 9, 1]`
+- [ ] `9 [0, 1, 2]`
+- [ ] `2 [0, 1, 9]`
+- [ ] `0 [9, 1, 2]`
+- [ ] `[2] [0, 9, 1]`
+H: `insert(i, v)` puts `v` at position `i`; `pop()` removes and returns the last element.
+S: - `xs.insert(1, 9)` puts `9` at position 1, shifting the rest right: `[0, 9, 1, 2]`.
+- `xs.pop()` removes and **returns** the last element, `2`, leaving `[0, 9, 1]`.
+
+It prints `2 [0, 9, 1]`.
+
+=== q2-045 2.4 multi 2
+Q: Which of these produce a **new** list with the same elements as `a`, so that appending to the result does not change `a`? Select all that apply.
+- [x] `a.copy()`
+- [x] `a[:]`
+- [x] `list(a)`
+- [ ] `b = a`, then use `b`
+- [ ] `[a]`
+H: Assignment never copies. Slicing and constructing do.
+S: - `a.copy()` creates a new list (the book's fix for aliasing).
+- `a[:]` is a full slice, and slicing a list always builds a new list.
+- `list(a)` constructs a new list from the elements of `a`.
+- `b = a` only attaches a second name to the **same** list, so appending through `b` changes `a`.
+- `[a]` is a new list of length 1 whose single element *is* `a`. It does not contain `a`'s elements.
+
+(All three copies are *shallow*: nested lists inside would still be shared.)
+
+=== q2-046 2.4 mcq 1
+Q: What does this print?
+```python
+print(3 in [1, 2, 3], "a" in "cat", 4 in [[4]])
+```
+- [x] `True True False`
+- [ ] `True True True`
+- [ ] `True False False`
+- [ ] `False True False`
+- [ ] A `TypeError`
+H: `in` checks whether something is an *element* of the container. For strings it checks substrings.
+S: - `3 in [1, 2, 3]` is `True`, because 3 is an element.
+- `"a" in "cat"` is `True`, because for strings `in` tests for a substring.
+- `4 in [[4]]` is `False`. The only element of `[[4]]` is the list `[4]`, and `4 != [4]`. Membership does not look inside nested lists.
+
+=== q2-047 2.5 mcq 1
+Q: What does this print?
+```python
+point = (3, 4)
+x, y = point
+print(x * y, len(point))
+```
+- [x] `12 2`
+- [ ] `7 2`
+- [ ] `12 1`
+- [ ] `(3, 4) 2`
+- [ ] A `TypeError`
+H: Tuple unpacking assigns the components in order.
+S: `x, y = point` **unpacks** the tuple, giving $x = 3$ and $y = 4$. So `x * y` $= 12$, and the tuple has 2 elements. It prints `12 2`.
+
+=== q2-048 2.5 mcq 2
+Q: What happens when this runs?
+```python
+shape = (3, 4)
+shape[0] = 5
+```
+- [x] A `TypeError`, because tuples are immutable
+- [ ] `shape` becomes `(5, 4)`
+- [ ] `shape` becomes `(5,)`
+- [ ] An `IndexError`
+- [ ] A `KeyError`
+H: How does a tuple differ from a list?
+S: A tuple is an **immutable** sequence. Its elements cannot be reassigned, so Python raises
+`TypeError: 'tuple' object does not support item assignment`.
+
+To "change" a shape you build a new tuple, for example `shape = (5,) + shape[1:]`. Immutability is one reason NumPy uses tuples for shapes.
+
+=== q2-049 2.5 mcq 2
+Q: What does this print?
+```python
+d = {"a": 1}
+print(d.get("b", 0), d.get("a", 0), d.get("c"))
+```
+- [x] `0 1 None`
+- [ ] `0 1 0`
+- [ ] `1 1 None`
+- [ ] A `KeyError`
+- [ ] `None 1 None`
+H: `get` never raises for a missing key. What is its default when you don't give one?
+S: `d.get(key, default)` returns `d[key]` if the key exists, and `default` otherwise. With no default argument it returns `None`.
+
+- `d.get("b", 0)` gives `0`, since `"b"` is missing.
+- `d.get("a", 0)` gives `1`, since `"a"` exists.
+- `d.get("c")` gives `None`, since it is missing and no default was given.
+
+Unlike `d["c"]`, none of these raises a `KeyError`.
+
+=== q2-050 2.5 mcq 1
+Q: What happens when this runs?
+```python
+d = {"lr": 0.1}
+print(d["epochs"])
+```
+- [x] A `KeyError`
+- [ ] It prints `None`
+- [ ] It prints `0`
+- [ ] An `IndexError`
+- [ ] A `NameError`
+H: Square-bracket lookup and `get` handle missing keys differently.
+S: `d[key]` **raises a `KeyError`** if the key is missing. Use `d.get("epochs", default)` when a missing key is expected.
+
+`IndexError` is for sequence positions out of range, and `NameError` is for an undefined variable name, not a missing dictionary key.
+
+=== q2-051 2.5 fill 2
+Q: What number does this print?
+```python
+words = "the cat and the hat and the bat".split()
+counts = {}
+for w in words:
+    counts[w] = counts.get(w, 0) + 1
+print(counts["the"] * 10 + len(counts))
+```
+A: 35
+H: Count occurrences of `the`, then count the distinct words.
+S: The loop is the standard word-count pattern: `counts.get(w, 0) + 1` starts each new word at 1.
+
+The words are `the, cat, and, the, hat, and, the, bat`. So `the` appears 3 times, `and` twice, and `cat`, `hat` and `bat` once each.
+
+- `counts["the"]` is $3$.
+- `len(counts)` is the number of distinct keys: `the, cat, and, hat, bat`, so $5$.
+
+The result is $3 \cdot 10 + 5 = 35$.
+
+=== q2-052 2.5 mcq 1
+Q: What does this print?
+```python
+s = {3, 1, 3, 2, 1}
+print(len(s))
+```
+- [x] `3`
+- [ ] `5`
+- [ ] `2`
+- [ ] `1`
+- [ ] A `TypeError`
+H: A set has no duplicates.
+S: A set is an unordered collection **with no duplicates**, so `{3, 1, 3, 2, 1}` is just `{1, 2, 3}` and its length is `3`. This makes sets the quickest way to count distinct items, for example `len(set(labels))` gives the number of classes.
+
+=== q2-053 2.5 mcq 2
+Q: What does this print?
+```python
+a = {1, 2, 3}
+b = {2, 3, 4}
+print(a & b, a - b)
+```
+- [x] `{2, 3} {1}`
+- [ ] `{1, 2, 3, 4} {1}`
+- [ ] `{2, 3} {1, 4}`
+- [ ] `{1, 4} {1}`
+- [ ] `{2, 3} {4}`
+H: `&` is intersection; `-` is difference (in the first set but not the second).
+S: The usual set operations:
+
+- `a & b` is the **intersection**, the elements in both: `{2, 3}`.
+- `a - b` is the **difference**, the elements of `a` not in `b`: `{1}`.
+
+For reference, `a | b` (union) would be `{1, 2, 3, 4}`, and `a ^ b` (symmetric difference) would be `{1, 4}`.
+
+=== q2-054 2.5 mcq 2
+Q: What does this print?
+```python
+d = {"x": 1, "y": 2}
+print([k + str(v) for k, v in d.items()])
+```
+- [x] `['x1', 'y2']`
+- [ ] `['x', 'y']`
+- [ ] `[('x', 1), ('y', 2)]`
+- [ ] `['1x', '2y']`
+- [ ] `['x1y2']`
+H: `items()` yields `(key, value)` pairs, in insertion order.
+S: `d.items()` iterates over `(key, value)` pairs in insertion order, and each pair is unpacked into `k, v`. The expression `k + str(v)` concatenates the key with the value converted to a string, giving `['x1', 'y2']`.
+
+=== q2-055 2.5 multi 2
+Q: For a dictionary `d`, which of these loops give you **both** the key and the value on each iteration? Select all that apply.
+- [x] `for k, v in d.items():`
+- [x] `for k, v in zip(d.keys(), d.values()):`
+- [ ] `for k, v in d:`
+- [ ] `for k, v in enumerate(d):`
+- [ ] `for k, v in d.values():`
+H: Iterating over a dict directly gives only its keys.
+S: - `d.items()` yields `(key, value)` pairs. This is the standard way.
+- `zip(d.keys(), d.values())` pairs keys with values. Keys and values are iterated in the same (insertion) order, so this works, though `items()` is clearer.
+- `for k, v in d:` iterates over **keys** only, and tries to unpack each key into two names. That fails unless the keys happen to be pairs.
+- `enumerate(d)` gives `(position, key)`, not the value.
+- `d.values()` gives values only.
+
+=== q2-056 2.5 mcq 1
+Q: NumPy reports the shape of a $3 \times 4$ array as `(3, 4)`. What Python type is that shape?
+- [x] A tuple
+- [ ] A list
+- [ ] A set
+- [ ] A dictionary
+- [ ] A string
+H: It is a fixed group of values that should not change.
+S: Shapes are **tuples**, written with parentheses. A tuple is an immutable sequence, which suits a fixed group of values like a shape. Tuples can be unpacked, as in `n, d = X.shape`.
+
+=== q2-057 2.6 fill 1
+Q: How many numbers does `range(5, 50, 5)` produce?
+A: 9
+H: Write them out: start at 5, add 5, and stop *before* 50.
+S: `range(start, stop, step)` follows the stop-excluded rule. The values are $5, 10, 15, \ldots, 45$, and $50$ is excluded. That is $45/5 = 9$ numbers. The answer is `009`.
+
+=== q2-058 2.6 mcq 1
+Q: What does this print?
+```python
+for i, ch in enumerate("ab"):
+    print(i, ch, end="; ")
+```
+- [x] `0 a; 1 b; `
+- [ ] `1 a; 2 b; `
+- [ ] `a 0; b 1; `
+- [ ] `0 ab; `
+- [ ] `0; 1; `
+H: `enumerate` yields `(position, item)`, with positions starting at 0.
+S: `enumerate` pairs each item with its **position, starting at 0**. A string is iterable character by character, so the loop sees `(0, 'a')` and then `(1, 'b')`. With `end="; "` each print ends in `"; "` instead of a newline, so the output is `0 a; 1 b; `.
+
+=== q2-059 2.6 mcq 2
+Q: What does this print?
+```python
+print(sum(u * v for u, v in zip([1, 2, 3], [4, 5])))
+```
+- [x] `14`
+- [ ] `32`
+- [ ] `29`
+- [ ] A `ValueError` because the lengths differ
+- [ ] `[4, 10]`
+H: How long is `zip` of a 3-element list and a 2-element list?
+S: `zip` walks through the sequences in step and **stops at the shortest one**. Here it yields only `(1, 4)` and `(2, 5)`, so the sum is $1 \cdot 4 + 2 \cdot 5 = 14$.
+
+No error is raised. That makes this "dot product" silently wrong for vectors of different lengths, which is why the book's `dot` function checks `len(u) != len(v)` and raises a `ValueError` itself.
+
+=== q2-060 2.6 fill 2
+Q: What number does this print?
+```python
+total = 0
+for k in range(1, 20):
+    if k % 3 == 0:
+        continue
+    if k > 10:
+        break
+    total += k
+print(total)
+```
+A: 37
+H: `continue` skips multiples of 3; `break` stops the whole loop at the first non-multiple of 3 that exceeds 10.
+S: Go through $k = 1, 2, \ldots$:
+
+- multiples of 3 ($3, 6, 9$) hit `continue` and are skipped;
+- $k = 1, 2, 4, 5, 7, 8, 10$ are added;
+- $k = 11$ is not a multiple of 3 and is greater than 10, so `break` ends the loop.
+
+The total is $1 + 2 + 4 + 5 + 7 + 8 + 10 = 37$.
+
+=== q2-061 2.6 mcq 2
+Q: Exactly one of these conditions is **true** in an `if` statement. Which?
+- [x] `[0]`
+- [ ] `[]`
+- [ ] `0.0`
+- [ ] `""`
+- [ ] `None`
+H: Empty containers are false. Is a list containing a zero empty?
+S: In a condition, the values `0`, `0.0`, `None`, `False` and empty containers (`""`, `[]`, `{}`) are false, and everything else is true.
+
+`[0]` is a list with **one element**, so it is not empty and is therefore true, even though its element is zero. The other four are all on the "false" list.
+
+=== q2-062 2.6 multi 2
+Q: Which of these values count as **false** in an `if` condition? Select all that apply.
+- [x] `0`
+- [x] `None`
+- [x] `{}`
+- [x] `0.0`
+- [ ] `"0"`
+- [ ] `[[]]`
+H: Zero numbers, `None`, `False` and *empty* containers are false.
+S: - `0` and `0.0` are zero numbers, so they are false.
+- `None` is false.
+- `{}` is an empty dictionary, so it is false.
+- `"0"` is a **non-empty string** (one character), so it is true.
+- `[[]]` is a list containing one element (an empty list), so the outer list is non-empty and true.
+
+So `if xs:` is the idiomatic test for "the list is not empty".
+
+=== q2-063 2.6 fill 3
+Q: Newton's method for $x^2 = \text{target}$, exactly as in the book. How many steps does it take?
+```python
+x, target = 1.0, 9.0
+steps = 0
+while abs(x * x - target) > 1e-12:
+    x = 0.5 * (x + target / x)
+    steps += 1
+print(steps)
+```
+A: 6
+H: Run the iteration by hand: $x \mapsto \frac12(x + 9/x)$, starting from $x = 1$. Newton converges quadratically, roughly doubling the correct digits each step.
+S: The update is $x_{k+1} = \tfrac12\left(x_k + 9/x_k\right)$, starting from $x_0 = 1$:
+
+| step | $x$ | $\lvert x^2 - 9\rvert$ |
+|---|---|---|
+| 1 | $5$ | $16$ |
+| 2 | $3.4$ | $2.56$ |
+| 3 | $3.0235\ldots$ | $\approx 0.142$ |
+| 4 | $3.00009\ldots$ | $\approx 5.5\times 10^{-4}$ |
+| 5 | $3.0000000014\ldots$ | $\approx 8\times 10^{-9}$ |
+| 6 | $3.0$ (to machine precision) | $0$ |
+
+After step 5 the error is still about $10^{-8} > 10^{-12}$, but step 6 squares it to far below the tolerance. The loop runs 6 times, so the answer is `006`.
+
+=== q2-064 2.6 fill 1
+Q: What number does this print?
+```python
+n, steps = 100, 0
+while n > 1:
+    n //= 2
+    steps += 1
+print(steps)
+```
+A: 6
+H: Track $n$: 100, 50, …
+S: Each pass halves $n$ with floor division: $100 \to 50 \to 25 \to 12 \to 6 \to 3 \to 1$. That is 6 halvings, after which `n > 1` is false and the loop stops. The answer is `006`.
+
+(In general this counts $\lfloor \log_2 n \rfloor$, and $\log_2 100 \approx 6.64$.)
+
+=== q2-065 2.6 mcq 1
+Q: What does `list(range(2, 8, 2))` evaluate to?
+- [x] `[2, 4, 6]`
+- [ ] `[2, 4, 6, 8]`
+- [ ] `[2, 3, 4, 5, 6, 7]`
+- [ ] `[4, 6, 8]`
+- [ ] `[0, 2, 4, 6]`
+H: Stop is excluded, just like slices.
+S: `range(start, stop, step)` starts at 2 and adds 2 while the value stays **below** 8, giving $2, 4, 6$. The value 8 is excluded by the same rule as slices.
+
+=== q2-066 2.6 mcq 2
+Q: What does this print?
+```python
+d = {"a": 1, "b": 2}
+out = []
+for k in d:
+    out.append(k)
+print(out)
+```
+- [x] `['a', 'b']`
+- [ ] `[1, 2]`
+- [ ] `[('a', 1), ('b', 2)]`
+- [ ] `['a', 1, 'b', 2]`
+- [ ] A `TypeError`
+H: What does iterating directly over a dictionary give you?
+S: A `for` loop over a dictionary iterates over its **keys**, in insertion order, so `out` is `['a', 'b']`. Use `d.values()` for the values or `d.items()` for pairs.

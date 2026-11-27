@@ -1,0 +1,925 @@
+# Chapter 2 — Python for Machine Learning (2.7–2.11)
+
+=== q2-067 2.7 mcq 1
+Q: What does this evaluate to?
+```python
+[k * k for k in range(1, 6) if k % 2 == 1]
+```
+- [x] `[1, 9, 25]`
+- [ ] `[1, 4, 9, 16, 25]`
+- [ ] `[4, 16]`
+- [ ] `[1, 3, 5]`
+- [ ] `[0, 4, 16]`
+H: The `if` clause filters which values of `k` are used; the expression in front transforms them.
+S: `range(1, 6)` gives $1, \ldots, 5$. The filter `k % 2 == 1` keeps the odd values $1, 3, 5$, and the expression `k * k` squares them, giving `[1, 9, 25]`. In set-builder notation this is $\{k^2 : 1 \le k \le 5,\ k \text{ odd}\}$.
+
+=== q2-068 2.7 mcq 2
+Q: What does this print?
+```python
+M = [[1, 2], [3, 4], [5, 6]]
+print([[row[j] for row in M] for j in range(2)])
+```
+- [x] `[[1, 3, 5], [2, 4, 6]]`
+- [ ] `[[1, 2], [3, 4], [5, 6]]`
+- [ ] `[[1, 2, 3], [4, 5, 6]]`
+- [ ] `[[1, 3], [2, 4], [5, 6]]`
+- [ ] An `IndexError`
+H: The outer comprehension runs over column indices `j`. The inner one collects entry `j` of every row.
+S: This is the book's transpose pattern.
+
+- For $j = 0$, the inner list collects entry 0 of each row: `[1, 3, 5]`.
+- For $j = 1$, it collects entry 1 of each row: `[2, 4, 6]`.
+
+So row $j$ of the result is column $j$ of `M`, which is the transpose: a $2 \times 3$ matrix `[[1, 3, 5], [2, 4, 6]]`.
+
+=== q2-069 2.7 mcq 2
+Q: What does this evaluate to?
+```python
+[[i * j for j in range(3)] for i in range(2)]
+```
+- [x] `[[0, 0, 0], [0, 1, 2]]`
+- [ ] `[[0, 0], [0, 1], [0, 2]]`
+- [ ] `[[0, 1, 2], [0, 1, 2]]`
+- [ ] `[0, 0, 0, 0, 1, 2]`
+- [ ] `[[1, 2, 3], [2, 4, 6]]`
+H: The outer loop makes the rows, one per `i`.
+S: The outer comprehension produces one row per $i \in \{0, 1\}$. Each row lists $i \cdot j$ for $j \in \{0, 1, 2\}$.
+
+- $i = 0$: `[0, 0, 0]`.
+- $i = 1$: `[0, 1, 2]`.
+
+The result is a $2 \times 3$ nested list, `[[0, 0, 0], [0, 1, 2]]`. Unlike `[[0] * 3] * 2`, each row here is a separate list.
+
+=== q2-070 2.7 mcq 2
+Q: What does this evaluate to?
+```python
+{w: len(w) for w in ["ai", "ml", "nlp"]}
+```
+- [x] `{'ai': 2, 'ml': 2, 'nlp': 3}`
+- [ ] `{2: 'ai', 2: 'ml', 3: 'nlp'}`
+- [ ] `[2, 2, 3]`
+- [ ] `{'ai', 'ml', 'nlp'}`
+- [ ] `{2: 'ml', 3: 'nlp'}`
+H: `key: value` inside braces makes a dictionary comprehension.
+S: A comprehension of the form `{key_expr: value_expr for ...}` builds a **dictionary**. Each word becomes a key, mapped to its length: `{'ai': 2, 'ml': 2, 'nlp': 3}`.
+
+=== q2-071 2.7 fill 2
+Q: What number does this print?
+```python
+print(sum(x * x for x in range(1, 8) if x % 2 == 0))
+```
+A: 56
+H: Which values of $x$ between 1 and 7 are even?
+S: The generator expression keeps the even values $x = 2, 4, 6$ and squares them:
+$$4 + 16 + 36 = 56.$$
+Because there are no square brackets, `sum` consumes the values one at a time without building a list.
+
+=== q2-072 2.7 mcq 1
+Q: How does `sum(x * x for x in xs)` differ from `sum([x * x for x in xs])`?
+- [x] The first uses a generator expression, which produces values one at a time without building a list; the result is the same.
+- [ ] The first raises a `SyntaxError`; generator expressions need square brackets.
+- [ ] The first returns a generator object instead of a number.
+- [ ] The first sums only the first element.
+- [ ] The second is lazy; the first builds a list.
+H: What does dropping the square brackets change?
+S: Without square brackets, `x * x for x in xs` is a **generator expression**. It produces values one at a time as `sum` asks for them, **without building a list** in memory. The sum is identical. With brackets, a full list is built first and then summed.
+
+=== q2-073 2.7 mcq 2
+Q: What does this print?
+```python
+print(len({x % 3 for x in range(10)}))
+```
+- [x] `3`
+- [ ] `10`
+- [ ] `4`
+- [ ] `2`
+- [ ] `{0, 1, 2}`
+H: Braces without a colon make a set comprehension. Sets drop duplicates.
+S: `{x % 3 for x in range(10)}` is a **set comprehension**. The remainders of $0, \ldots, 9$ modulo 3 only take the values $0, 1, 2$, and duplicates vanish in a set. So the set is `{0, 1, 2}`, of length `3`.
+
+=== q2-074 2.7 mcq 2
+Q: A student tries to transpose `M = [[1, 2, 3], [4, 5, 6]]` with
+```python
+MT = [[row[j] for j in range(len(M[0]))] for row in M]
+```
+What is `MT`?
+- [x] `[[1, 2, 3], [4, 5, 6]]`, an unchanged copy of `M`
+- [ ] `[[1, 4], [2, 5], [3, 6]]`
+- [ ] `[[1, 4, 2], [5, 3, 6]]`
+- [ ] `[1, 2, 3, 4, 5, 6]`
+- [ ] An `IndexError`
+H: Here the **outer** loop is over rows. What does each inner list collect?
+S: The outer comprehension runs over **rows**, and for each row the inner one collects `row[0], row[1], row[2]`, which is just that row again. So `MT` is a row-by-row copy of `M`, `[[1, 2, 3], [4, 5, 6]]`.
+
+For the transpose, the outer loop must run over **column indices** $j$, and the inner one must collect `row[j]` from every row:
+`[[row[j] for row in M] for j in range(len(M[0]))]`, which gives `[[1, 4], [2, 5], [3, 6]]`.
+
+=== q2-075 2.7 fill 2
+Q: What number does this print?
+```python
+print(sum([1 for c in "comprehension" if c in "aeiou"]))
+```
+A: 5
+H: The list holds one `1` for each vowel. Count the vowels.
+S: The comprehension appends a `1` for every character that is a vowel, so the sum counts the vowels. Spelling out `c o m p r e h e n s i o n`, the vowels are o, e, e, i, o. That is $5$, so the answer is `005`.
+
+=== q2-076 2.8 mcq 1
+Q: What does this print?
+```python
+def double(x):
+    x * 2
+
+print(double(3))
+```
+- [x] `None`
+- [ ] `6`
+- [ ] `3`
+- [ ] Nothing at all
+- [ ] A `SyntaxError`
+H: Is there a `return` statement?
+S: The body computes `x * 2` and throws the value away. **A function without a `return` statement returns `None`**, so `print` shows `None`.
+
+In a notebook cell the last bare expression is displayed, but that rule applies to cells, not to function bodies.
+
+=== q2-077 2.8 fill 1
+Q: What number does this print?
+```python
+def stats(xs):
+    return min(xs), max(xs)
+
+lo, hi = stats([4, 1, 7])
+print(hi - lo)
+```
+A: 6
+H: Returning `a, b` returns a tuple, which the caller unpacks.
+S: `return min(xs), max(xs)` returns the **tuple** `(1, 7)`. The caller unpacks it with `lo, hi = ...`, so $lo = 1$ and $hi = 7$, and $hi - lo = 6$. The answer is `006`.
+
+=== q2-078 2.8 fill 2
+Q: What number does this print?
+```python
+def f(a, b=2, c=3):
+    return 100 * a + 10 * b + c
+
+print(f(1, c=5))
+```
+A: 125
+H: `a` is given positionally, `c` by name, and `b` keeps its default.
+S: The call binds `a = 1` positionally and `c = 5` by keyword. `b` is not passed, so it takes its default `2`. The result is $100 \cdot 1 + 10 \cdot 2 + 5 = 125$.
+
+=== q2-079 2.8 mcq 2
+Q: What does this print?
+```python
+def g(*args, **kwargs):
+    return len(args), sorted(kwargs)
+
+print(g(1, 2, 3, lr=0.1, epochs=5))
+```
+- [x] `(3, ['epochs', 'lr'])`
+- [ ] `(5, ['epochs', 'lr'])`
+- [ ] `(3, [0.1, 5])`
+- [ ] `(3, {'lr': 0.1, 'epochs': 5})`
+- [ ] A `TypeError`
+H: `*args` collects extra positional arguments into a tuple; `**kwargs` collects keyword arguments into a dictionary.
+S: - `*args` collects the positional arguments into the tuple `(1, 2, 3)`, so `len(args)` is $3$.
+- `**kwargs` collects the keyword arguments into the dict `{'lr': 0.1, 'epochs': 5}`.
+- `sorted(kwargs)` iterates over the dict's **keys** and sorts them alphabetically, giving `['epochs', 'lr']`.
+
+The function returns a tuple, which prints as `(3, ['epochs', 'lr'])`.
+
+=== q2-080 2.8 mcq 2
+Q: What does this print?
+```python
+def tally(word, counts={}):
+    counts[word] = counts.get(word, 0) + 1
+    return counts
+
+tally("a")
+tally("b")
+print(tally("a"))
+```
+- [x] `{'a': 2, 'b': 1}`
+- [ ] `{'a': 1}`
+- [ ] `{'a': 2}`
+- [ ] `{'a': 1, 'b': 1}`
+- [ ] A `KeyError`
+H: When is the default dictionary created: once, or on every call?
+S: A default value is created **once, when the function is defined**, not on each call. All three calls that omit `counts` share the same dictionary.
+
+1. `tally("a")` gives `{'a': 1}`.
+2. `tally("b")` gives `{'a': 1, 'b': 1}`, in the same dict.
+3. `tally("a")` gives `{'a': 2, 'b': 1}`.
+
+The fix is `counts=None` with `if counts is None: counts = {}` inside the function.
+
+=== q2-081 2.8 mcq 1
+Q: What is the book's standard fix for the mutable-default-argument pitfall in `def f(x, acc=[])`?
+- [x] Use `acc=None` as the default and create a fresh list inside the function when `acc is None`.
+- [ ] Use `acc=list` as the default.
+- [ ] Call `acc.clear()` at the end of every call.
+- [ ] Make `acc` a global variable.
+- [ ] Use `acc=()` and convert it to a list.
+H: The default should be an immutable placeholder.
+S: The fix:
+
+```python
+def append_to(x, acc=None):
+    if acc is None:
+        acc = []        # a fresh list on every call
+    acc.append(x)
+    return acc
+```
+
+`None` is immutable, so sharing it between calls is harmless, and a new list is made on each call that needs one.
+
+- `acc=list` passes the *type*, not a list.
+- Clearing at the end would also wipe a list the caller passed in.
+- A global variable reintroduces shared state.
+
+=== q2-082 2.8 mcq 2
+Q: What does this print?
+```python
+x = 10
+def f():
+    x = 5
+    return x
+
+print(f(), x)
+```
+- [x] `5 10`
+- [ ] `5 5`
+- [ ] `10 10`
+- [ ] `10 5`
+- [ ] An `UnboundLocalError`
+H: Where does an assignment inside a function create its variable?
+S: Variables assigned inside a function are **local**: `x = 5` inside `f` creates a new local `x` that exists only during the call and does not touch the outer `x`. So `f()` returns `5` while the global `x` is still `10`, and it prints `5 10`.
+
+=== q2-083 2.8 mcq 2
+Q: What does this print?
+```python
+def predict(x):
+    return w * x
+
+w = 2
+print(predict(5))
+w = 3
+print(predict(5))
+```
+- [x] `10` and then `15`
+- [ ] `10` and then `10`
+- [ ] A `NameError`, because `w` is defined after `predict`
+- [ ] `15` and then `15`
+- [ ] `10` and then a `NameError`
+H: When does the function look up `w`: when it is defined, or when it is called?
+S: A function can **read** variables defined outside it, and it looks them up **when it is called**, not when it is defined. At the first call $w = 2$, giving $10$. At the second call $w = 3$, giving $15$.
+
+This works, but the book warns that relying on outside variables is a common source of notebook bugs (hidden state). Pass `w` as an argument instead: `def predict(x, w)`.
+
+=== q2-084 2.8 mcq 2
+Q: What does this print?
+```python
+pts = [(3, 4), (1, 1), (0, 2)]
+print(sorted(pts, key=lambda p: p[0] ** 2 + p[1] ** 2))
+```
+- [x] `[(1, 1), (0, 2), (3, 4)]`
+- [ ] `[(0, 2), (1, 1), (3, 4)]`
+- [ ] `[(3, 4), (0, 2), (1, 1)]`
+- [ ] `[(3, 4), (1, 1), (0, 2)]`
+- [ ] `[2, 4, 25]`
+H: Compute the key, the squared distance from the origin, for each point.
+S: The `key` function maps each point to its squared distance from the origin:
+
+| point | key $x^2 + y^2$ |
+|---|---|
+| $(3, 4)$ | 25 |
+| $(1, 1)$ | 2 |
+| $(0, 2)$ | 4 |
+
+`sorted` orders the **points** (not the keys) by increasing key: `[(1, 1), (0, 2), (3, 4)]`. A plain `sorted(pts)` would compare tuples by first component, giving `(0, 2)` first. That is why the key matters.
+
+=== q2-085 2.8 mcq 2
+Q: What does this print?
+```python
+print(max(["ml", "deep", "ai"], key=len), min([3, -5, 2], key=abs))
+```
+- [x] `deep 2`
+- [ ] `ml -5`
+- [ ] `deep -5`
+- [ ] `4 2`
+- [ ] `ml 2`
+H: `key` decides what is compared, but the function still returns an original element.
+S: - `max(..., key=len)` compares the lengths 2, 4 and 2, so the longest word wins: `deep`.
+- `min(..., key=abs)` compares the absolute values 3, 5 and 2, so the element with the smallest absolute value is returned: `2`. The result is the element itself, not its absolute value.
+
+=== q2-086 2.8 mcq 1
+Q: In this function, what is the string on the first line of the body called, and how can you display it?
+```python
+def dot(u, v):
+    """Return the dot product of two equal-length sequences."""
+    return sum(a * b for a, b in zip(u, v))
+```
+- [x] A docstring; `help(dot)` (or `dot?` in a notebook) displays it.
+- [ ] A comment; it is discarded when the function is defined.
+- [ ] A return annotation; `print(dot)` displays it.
+- [ ] A string constant; it is returned if the function has no `return`.
+- [ ] A type hint; Python checks the argument types against it.
+H: Chapter 1's contest tip about reading documentation applies to your own functions too.
+S: A string literal as the first statement of a function body is its **docstring**. `help(dot)` displays it, as does `dot?` in Colab. It is documentation only: it does not affect what the function returns, and Python does not enforce anything with it.
+
+=== q2-087 2.8 fill 2
+Q: Functions are objects, so they can be passed around and returned. What number does this print?
+```python
+def compose(f, g):
+    return lambda x: f(g(x))
+
+h = compose(lambda t: 3 * t + 1, lambda t: t * t)
+print(h(4))
+```
+A: 49
+H: `compose(f, g)` returns the function $x \mapsto f(g(x))$. Apply $g$ first.
+S: `compose` returns a new function that applies `g` and then `f`:
+
+- $g(4) = 4^2 = 16$;
+- $f(16) = 3 \cdot 16 + 1 = 49$.
+
+So `h(4)` is `49`. This "apply one map after another" pattern is exactly how layers of a neural network are chained (§3.3.2).
+
+=== q2-088 2.9 mcq 1
+Q: Which exception does `[1, 2, 3][3]` raise?
+- [x] `IndexError`
+- [ ] `KeyError`
+- [ ] `ValueError`
+- [ ] `TypeError`
+- [ ] `NameError`
+H: Positions run $0, \ldots, n-1$.
+S: A list of length 3 has positions 0, 1 and 2, so position 3 is out of range and Python raises `IndexError: list index out of range`. A `KeyError` is the dictionary analogue, for a missing key.
+
+=== q2-089 2.9 mcq 1
+Q: In a notebook, a cell fails with `NameError: name 'X_train' is not defined`, even though `X_train` is defined in a cell further up the page. What is the most likely cause?
+- [x] The cell that defines `X_train` was never run (or was run before a restart).
+- [ ] `X_train` contains the wrong data type.
+- [ ] The list `X_train` is empty.
+- [ ] `X_train` was indexed past its end.
+- [ ] A key is missing from a dictionary.
+H: A `NameError` means the runtime has never seen the name. Recall hidden state from Chapter 1.
+S: A `NameError` means that **no object is bound to that name in the runtime**. The book notes this is "often a cell that was never run". The page shows the definition, but the runtime only knows what was executed. Run the defining cell, or better, *Restart session and run all*.
+
+A wrong type would raise `TypeError`, an out-of-range index would raise `IndexError`, and a missing dictionary key would raise `KeyError`.
+
+=== q2-090 2.9 mcq 1
+Q: Which exception does `"3" + 4` raise?
+- [x] `TypeError`
+- [ ] `ValueError`
+- [ ] `SyntaxError`
+- [ ] `NameError`
+- [ ] No exception; it gives `"34"`
+H: The two operands have different types.
+S: `+` is defined for two strings (concatenation) or two numbers (addition), but not for a string and an int. Python raises
+`TypeError: can only concatenate str (not "int") to str`.
+
+Convert explicitly with `"3" + str(4)` to get `"34"`, or `int("3") + 4` to get `7`.
+
+=== q2-091 2.9 mcq 2
+Q: How should you read a Python traceback?
+- [x] From the bottom up: the last line names the error and gives a message; the lines above show the chain of calls that led there.
+- [ ] From the top down: the first line names the error.
+- [ ] Only the middle lines matter; the first and last are boilerplate.
+- [ ] The line numbers refer to the notebook's execution counts.
+- [ ] The traceback lists the variables that caused the error.
+H: Where is the actual error message printed?
+S: Read a traceback **from the bottom up**. The **last line** names the exception type and gives its message (for example, `ValueError: length mismatch: 3 vs 2`). The lines above show the **chain of calls**, from the outermost call down to where the error was raised. Start with the message, then walk upward to find which line of *your* code triggered it.
+
+=== q2-092 2.9 mcq 2
+Q: What happens when this runs?
+```python
+X_shape = (100, 5)
+w_len = 4
+assert X_shape[1] == w_len, "feature dimensions disagree"
+print("ok")
+```
+- [x] It stops with `AssertionError: feature dimensions disagree` and does not print `ok`.
+- [ ] It prints `ok`, because assertions only warn.
+- [ ] It prints `feature dimensions disagree` and then `ok`.
+- [ ] It raises a `ValueError`.
+- [ ] It silently changes `w_len` to 5.
+H: Compare `X_shape[1]` with `w_len`. What does a failing `assert` do?
+S: `X_shape[1]` is $5$, which is not $4$, so the condition is false. A failing `assert` **raises `AssertionError`** with your message and stops the program immediately, so `print("ok")` never runs.
+
+This is the book's contest tip: assert shapes as you go, so a bug stops close to its cause with a clear message.
+
+=== q2-093 2.9 multi 2
+Q: Why does the book recommend sprinkling `assert` statements about shapes through your contest code? Select all that apply.
+- [x] A failing assertion stops the program close to the bug instead of far downstream.
+- [x] It reports your own message, so you know immediately which assumption broke.
+- [ ] It makes the code run faster.
+- [ ] It automatically reshapes arrays that have the wrong shape.
+- [ ] It suppresses later errors so the notebook keeps running.
+H: The tip contrasts an early, clear failure with a wrong shape that "travels silently".
+S: The contest tip says an assertion that fails **stops the program immediately, close to the bug, with your own message**. Without it, a wrong shape can travel silently through many lines before something breaks far from the cause.
+
+Assertions do not speed anything up, they never fix data, and they *raise* errors rather than suppressing them.
+
+=== q2-094 2.9 mcq 1
+Q: What does this print?
+```python
+try:
+    v = {"a": 1}["b"]
+except KeyError:
+    v = 0
+print(v)
+```
+- [x] `0`
+- [ ] `1`
+- [ ] `None`
+- [ ] It crashes with a `KeyError`
+- [ ] `b`
+H: The lookup fails. Which block runs next?
+S: `{"a": 1}["b"]` raises a `KeyError`. Because it is inside `try`, Python jumps to the matching `except KeyError:` block, which sets `v = 0`, and execution continues. It prints `0`.
+
+(`d.get("b", 0)` does the same thing in one expression.)
+
+=== q2-095 2.9 mcq 2
+Q: Which exception does `int("3.5")` raise?
+- [x] `ValueError`
+- [ ] `TypeError`
+- [ ] `SyntaxError`
+- [ ] No exception; it returns `3`
+- [ ] No exception; it returns `4`
+H: The argument has the right *type* (a string). Is its *value* acceptable?
+S: `int` accepts strings, so the type is fine, but `"3.5"` is not a valid integer literal. A right type with an unacceptable value raises `ValueError: invalid literal for int() with base 10: '3.5'`.
+
+(`int(3.5)`, with a float argument, truncates to `3`. `int(float("3.5"))` also works.)
+
+=== q2-096 2.10 mcq 1
+Q: Which import follows the universal convention for pandas?
+- [x] `import pandas as pd`
+- [ ] `import pandas as pa`
+- [ ] `import pandas as pds`
+- [ ] `import pandas as np`
+- [ ] `from pandas import *`
+H: The book lists five standard aliases.
+S: The universal aliases are `np` (NumPy), `pd` (pandas), `plt` (`matplotlib.pyplot`), `sns` (seaborn) and `torch`. Use them, because everyone reading your code expects them. `np` is reserved by convention for NumPy, and `import *` floods the namespace.
+
+=== q2-097 2.10 mcq 2
+Q: A notebook's only import is `from math import sqrt`. What does `math.sqrt(4)` do?
+- [x] Raises a `NameError`, because the name `math` was never bound
+- [ ] Returns `2.0`
+- [ ] Returns `2`
+- [ ] Raises an `AttributeError`
+- [ ] Raises an `ImportError`
+H: `from math import sqrt` binds which name(s)?
+S: `from math import sqrt` imports **one name**, `sqrt`, directly. The module name `math` itself is not bound. So `sqrt(4)` works and gives `2.0`, but `math.sqrt(4)` raises `NameError: name 'math' is not defined`. To use the dotted form, write `import math`.
+
+=== q2-098 2.10 multi 1
+Q: Which of these imports use the standard conventions the book asks you to follow? Select all that apply.
+- [x] `import numpy as np`
+- [x] `import matplotlib.pyplot as plt`
+- [x] `import seaborn as sns`
+- [ ] `import torch as pt`
+- [ ] `import numpy as numpy_lib`
+H: Five aliases are universal; PyTorch is simply `torch`.
+S: The conventions are `np` (NumPy), `pd` (pandas), `plt` (`matplotlib.pyplot`), `sns` (seaborn) and `torch` for PyTorch. Torch is imported under its own name, so `pt` is non-standard, as is `numpy_lib`.
+
+=== q2-099 2.11.1 mcq 1
+Q: When you write `Vector(1, 2)`, which method does Python run automatically to set up the new object?
+- [x] `__init__`
+- [ ] `__repr__`
+- [ ] `__call__`
+- [ ] `__new_object__`
+- [ ] `__len__`
+H: It is called the constructor.
+S: `__init__` is the **constructor**. It runs automatically when you create an object by calling the class, receives the new object as `self`, and sets up its attributes (here `self.components`).
+
+`__repr__` controls how the object prints, `__call__` runs when an *instance* is called like a function, and `__len__` backs `len(obj)`.
+
+=== q2-100 2.11.1 mcq 2
+Q: `u` is an instance of the book's `Vector` class. When you write `2 * u`, the integer `2` doesn't know how to multiply a `Vector`. Which method does Python try next?
+- [x] `u.__rmul__(2)`
+- [ ] `u.__mul__(2)`
+- [ ] `int.__mul__(u, 2)`
+- [ ] `u.__call__(2)`
+- [ ] `u.__iter__()`
+H: The "r" stands for "reflected": the object is on the right of the operator.
+S: For `a * b`, Python first tries `a.__mul__(b)`. Here that is `int.__mul__(2, u)`, which returns `NotImplemented` because ints don't know about `Vector`. Python then tries the **reflected** method on the right operand: `u.__rmul__(2)`.
+
+The book sets `__rmul__ = __mul__`, so `2 * u` and `u * 2` give the same result. `u.__mul__(2)` is what runs for `u * 2`.
+
+=== q2-101 2.11.1 fill 2
+Q: What number does this print?
+```python
+class Counter:
+    def __init__(self):
+        self.n = 0
+
+    def tick(self, k=1):
+        self.n += k
+        return self
+
+c = Counter()
+c.tick().tick(5).tick()
+print(c.n)
+```
+A: 7
+H: Each `tick` returns the same object, so the calls chain on `c`.
+S: `tick` updates `self.n` and **returns `self`**, so each call in the chain acts on the same object `c`:
+$$0 \xrightarrow{+1} 1 \xrightarrow{+5} 6 \xrightarrow{+1} 7.$$
+It prints `7`, giving the answer `007`. This is the same "return self to allow chaining" idea as `fit` in §2.11.2.
+
+=== q2-102 2.11.1 mcq 3
+Q: What happens when this runs?
+```python
+class Acc:
+    def __init__(self):
+        self.total = 0
+
+    def add(x):
+        self.total += x
+
+a = Acc()
+a.add(3)
+```
+- [x] A `TypeError`: `add()` takes 1 positional argument but 2 were given
+- [ ] A `NameError`: name `self` is not defined
+- [ ] `a.total` becomes `3`
+- [ ] An `AttributeError`
+- [ ] A `SyntaxError` when the class is defined
+H: `a.add(3)` is turned into `Acc.add(a, 3)`. How many parameters does `add` accept?
+S: When you call a method on an object, Python passes the object itself as the first argument: `a.add(3)` becomes `Acc.add(a, 3)`, which is **two** arguments. `add` was defined with only one parameter (`x`, with `self` forgotten). Python fails *at the call*, before the body runs, with
+`TypeError: Acc.add() takes 1 positional argument but 2 were given`.
+
+The fix is `def add(self, x):`. Every method lists `self` first.
+
+=== q2-103 2.11.1 mcq 2
+Q: What does this print?
+```python
+class P:
+    def __init__(self, x):
+        self.x = x
+
+    def __repr__(self):
+        return f"P({self.x})"
+
+print([P(1), P(2)])
+```
+- [x] `[P(1), P(2)]`
+- [ ] `[<__main__.P object at 0x...>, <__main__.P object at 0x...>]`
+- [ ] `[1, 2]`
+- [ ] `P(1) P(2)`
+- [ ] `[P(x), P(x)]`
+H: Printing a list shows the `repr` of each element.
+S: When a list is printed, Python shows each element using its `__repr__`. The class defines `__repr__` to return `f"P({self.x})"`, so the elements show as `P(1)` and `P(2)`, and the output is `[P(1), P(2)]`.
+
+Without `__repr__`, you would get the unhelpful default `<__main__.P object at 0x...>`.
+
+=== q2-104 2.11.1 fill 1
+Q: What number does this print?
+```python
+class Layer:
+    def __init__(self, w):
+        self.w = w
+
+a = Layer(2)
+b = Layer(3)
+a.w = 10
+print(a.w + b.w)
+```
+A: 13
+H: Each object has its own attributes.
+S: `a` and `b` are two separate **instances**, and each has its own attribute `w`. Changing `a.w` to $10$ leaves `b.w` at $3$, so the sum is $13$, giving the answer `013`.
+
+=== q2-105 2.11.1 mcq 1
+Q: For an object `u` of class `Vector`, the call `u.norm()` is carried out by Python as:
+- [x] `Vector.norm(u)`, with `u` passed as `self`
+- [ ] `norm(Vector, u)`
+- [ ] `Vector.norm()`, with no arguments
+- [ ] `u.__call__(norm)`
+- [ ] `Vector(u).norm`
+H: This is why every method's first parameter is `self`.
+S: Calling a method on an instance passes the instance as the first argument. `u.norm()` is carried out as **`Vector.norm(u)`**, so inside the method `self` is `u`, and `self.components` means "u's components". That is why every method lists `self` first.
+
+=== q2-106 2.11.1 mcq 2
+Q: What does this print?
+```python
+import math
+
+class Vector:
+    def __init__(self, *components):
+        self.components = [float(c) for c in components]
+    def __repr__(self):
+        return "Vector(" + ", ".join(f"{c:g}" for c in self.components) + ")"
+    def __iter__(self):
+        return iter(self.components)
+    def __mul__(self, scalar):
+        return Vector(*[scalar * a for a in self])
+    __rmul__ = __mul__
+    def dot(self, other):
+        return sum(a * b for a, b in zip(self, other))
+    def norm(self):
+        return math.sqrt(self.dot(self))
+
+u = Vector(3, 4)
+print(u * 2, u.dot(u), u.norm())
+```
+- [x] `Vector(6, 8) 25.0 5.0`
+- [ ] `Vector(6.0, 8.0) 25.0 5.0`
+- [ ] `Vector(6, 8) 25 5`
+- [ ] `Vector(3, 4, 3, 4) 25.0 5.0`
+- [ ] `[6.0, 8.0] 25.0 5.0`
+H: The components are stored as floats, but `__repr__` formats them with `:g`.
+S: - `u * 2` calls `__mul__`, which builds `Vector(6.0, 8.0)`. Its `__repr__` formats each component with `:g`, which drops a trailing `.0`, so it prints `Vector(6, 8)`.
+- `u.dot(u)` is $3 \cdot 3 + 4 \cdot 4 = 25$. The components are floats, so it shows `25.0`.
+- `u.norm()` is $\sqrt{25} = 5.0$, since `math.sqrt` returns a float.
+
+Notice that `dot` and `norm` work through `__iter__`: `zip(self, other)` and the comprehension both iterate over the vector.
+
+=== q2-107 2.11.1 mcq 3
+Q: Using this trimmed-down `Vector` class, what does the last line do?
+```python
+class Vector:
+    def __init__(self, *components):
+        self.components = [float(c) for c in components]
+    def __repr__(self):
+        return "Vector(" + ", ".join(f"{c:g}" for c in self.components) + ")"
+    def __len__(self):
+        return len(self.components)
+    def __iter__(self):
+        return iter(self.components)
+    def __add__(self, other):
+        if len(self) != len(other):
+            raise ValueError("dimension mismatch")
+        return Vector(*[a + b for a, b in zip(self, other)])
+
+print(Vector(1, 2) + [10, 20])
+```
+- [x] It prints `Vector(11, 22)`
+- [ ] It raises a `TypeError`, because a list is not a `Vector`
+- [ ] It prints `[1, 2, 10, 20]`
+- [ ] It raises a `ValueError`
+- [ ] It prints `[11, 22]`
+H: `__add__` never checks the type of `other`. What does it actually need from `other`?
+S: `Vector(1, 2) + [10, 20]` calls `Vector.__add__(self, [10, 20])`. That method only needs `len(other)`, which is 2 and matches, and the ability to iterate over `other` in `zip`. A list provides both, so it returns `Vector(1 + 10, 2 + 20)`, which prints as `Vector(11, 22)`.
+
+This is Python's "duck typing": anything that behaves like a sequence works. The reverse order, `[10, 20] + Vector(1, 2)`, would fail. `list.__add__` only concatenates lists, and this class defines no `__radd__`, so that raises a `TypeError`.
+
+=== q2-108 2.11.2 mcq 1
+Q: In scikit-learn's convention (used in the book's `MeanRegressor`), what does a **trailing underscore** in an attribute name such as `mean_` or `coef_` indicate?
+- [x] The attribute is learned from data during `fit`.
+- [ ] The attribute is private and must not be read.
+- [ ] The attribute is a hyperparameter set in the constructor.
+- [ ] The attribute is a method, not a value.
+- [ ] The attribute is deleted after `predict`.
+H: `mean_` starts as `None` and is set inside `fit`.
+S: Attributes ending in an underscore (`mean_`, later `coef_`, `components_`) are **values computed during `fit`**, that is, learned from data. Hyperparameters chosen before training are set in the constructor and have no trailing underscore.
+
+The `MeanRegressor` sets `self.mean_ = None` in `__init__`, then fills it in `fit`, and `predict` refuses to run while it is still `None`.
+
+=== q2-109 2.11.2 fill 2
+Q: Using the book's `MeanRegressor` (it always predicts the training mean of `y`) and its `score` method (mean squared error), what is `MeanRegressor().fit(X, y).score(X, y)` for `y = [2.0, 4.0, 6.0, 12.0]`?
+A: 14
+H: First find the mean, then average the squared deviations from it.
+S: `fit` stores $\bar y = (2 + 4 + 6 + 12)/4 = 6$. `predict` returns $6$ for every row, so `score` is the mean of the squared errors:
+$$\frac{(2-6)^2 + (4-6)^2 + (6-6)^2 + (12-6)^2}{4} = \frac{16 + 4 + 0 + 36}{4} = \frac{56}{4} = 14.$$
+The answer is `014`. (This is the variance of $y$: the mean predictor's MSE always equals the variance of the targets.)
+
+=== q2-110 2.11.2 mcq 2
+Q: Using the book's `MeanRegressor`, what happens when you call `predict` on a model that has never been fitted?
+```python
+model = MeanRegressor()
+model.predict([[1.0], [2.0]])
+```
+- [x] It raises `RuntimeError("call fit() before predict()")`
+- [ ] It returns `[None, None]`
+- [ ] It returns `[0.0, 0.0]`
+- [ ] It raises `NotImplementedError`
+- [ ] It fits automatically, then predicts
+H: Look at what `__init__` sets `mean_` to, and what `predict` checks.
+S: `__init__` sets `self.mean_ = None`. The book's `predict` begins with
+
+```python
+if self.mean_ is None:
+    raise RuntimeError("call fit() before predict()")
+```
+
+so an unfitted model raises this `RuntimeError` with a helpful message, rather than silently returning `None`s. `NotImplementedError` comes from the *base* class `Model.predict`, which `MeanRegressor` overrides.
+
+=== q2-111 2.11.2 mcq 2
+Q: What happens when this runs?
+```python
+class Model:
+    def predict(self, X):
+        raise NotImplementedError
+
+    def score(self, X, y):
+        preds = self.predict(X)
+        return sum((p - t) ** 2 for p, t in zip(preds, y)) / len(y)
+
+class Zero(Model):
+    def fit(self, X, y):
+        return self
+
+print(Zero().fit([[1.0]], [1.0]).score([[1.0]], [1.0]))
+```
+- [x] It raises `NotImplementedError`
+- [ ] It prints `1.0`
+- [ ] It prints `0.0`
+- [ ] It raises an `AttributeError`, because `Zero` has no `score`
+- [ ] It raises a `TypeError`, because `fit` returns `self`
+H: `Zero` inherits `score`. Which `predict` does `score` end up calling?
+S: `Zero` inherits `score` from `Model`, so calling it is fine, and `fit` returns `self`, so the chain works. But `score` calls `self.predict(X)`, and `Zero` never overrides `predict`. The inherited `Model.predict` runs and raises `NotImplementedError`.
+
+The base class defines *what* a model can do. Each subclass must supply *how* by implementing `fit` **and** `predict`.
+
+=== q2-112 2.11.2 mcq 2
+Q: With the book's `Model` base class and its subclass `MeanRegressor`, what does this print?
+```python
+class Model:
+    pass
+
+class MeanRegressor(Model):
+    pass
+
+m = MeanRegressor()
+print(isinstance(m, Model), isinstance(Model(), MeanRegressor))
+```
+- [x] `True False`
+- [ ] `True True`
+- [ ] `False True`
+- [ ] `False False`
+- [ ] A `TypeError`
+H: A subclass instance is also an instance of its parent. Is the reverse true?
+S: Inheritance means "a `MeanRegressor` **is a** `Model`", so `isinstance(m, Model)` is `True`. A plain `Model()` is not a `MeanRegressor`, because the parent knows nothing about its children. So the second test is `False`, and it prints `True False`.
+
+=== q2-113 2.11.2 mcq 2
+Q: What happens when this runs?
+```python
+class Base:
+    def __init__(self):
+        self.ready = True
+
+class Child(Base):
+    def __init__(self):
+        self.size = 3
+
+c = Child()
+print(c.size, c.ready)
+```
+- [x] An `AttributeError`: `'Child' object has no attribute 'ready'`
+- [ ] It prints `3 True`
+- [ ] It prints `3 None`
+- [ ] It prints `3` and then raises an error
+- [ ] A `TypeError` when `Child()` is created
+H: `Child` defines its own `__init__`. Does the parent's constructor still run?
+S: Defining `__init__` in `Child` **overrides** `Base.__init__`, so the parent's constructor never runs and `self.ready` is never set. `print` evaluates all its arguments *before* printing anything, so `c.ready` raises `AttributeError` and nothing is printed.
+
+The fix is to call `super().__init__()` at the start of `Child.__init__`. The book warns that forgetting this in a PyTorch `nn.Module` subclass is a classic error.
+
+=== q2-114 2.11.2 mcq 3
+Q: What does this print?
+```python
+class Model:
+    def predict(self, x):
+        return 0
+
+    def report(self, x):
+        return f"pred={self.predict(x)}"
+
+class Double(Model):
+    def predict(self, x):
+        return 2 * x
+
+print(Model().report(5), Double().report(5))
+```
+- [x] `pred=0 pred=10`
+- [ ] `pred=0 pred=0`
+- [ ] `pred=10 pred=10`
+- [ ] An `AttributeError`, because `Double` has no `report`
+- [ ] `pred=5 pred=10`
+H: Inside the inherited `report`, which object is `self`, and whose `predict` does it find?
+S: `report` is defined once, in `Model`, and inherited by `Double`. Inside it, `self.predict(x)` looks up `predict` on **the actual object**.
+
+- For `Model()`, the method found is `Model.predict`, which returns 0, giving `pred=0`.
+- For `Double()`, it is the overriding `Double.predict`, which returns 10, giving `pred=10`.
+
+This is the "shared interface" idea: the parent's `score` (or `report`) relies only on `predict`, and each child supplies its own.
+
+=== q2-115 2.11.2 multi 2
+Q: Which statements about the book's `Model` / `MeanRegressor` design are true? Select all that apply.
+- [x] `score` works for any subclass that implements `predict`.
+- [x] `MeanRegressor` inherits `score` without redefining it.
+- [x] `fit` returning `self` allows `MeanRegressor().fit(X, y).predict(X_test)`.
+- [ ] A plain `Model()` can be fitted and used directly.
+- [ ] `super().__init__()` creates a copy of the parent object.
+H: Which methods does the base class actually implement?
+S: - `score` relies only on `self.predict`, so any subclass that provides `predict` can be scored.
+- `MeanRegressor` overrides `fit` and `predict` but inherits `score` unchanged.
+- `fit` returns `self`, so calls can be chained in one line.
+- `Model.fit` and `Model.predict` just raise `NotImplementedError`, so a plain `Model()` is unusable on its own. It only defines the interface.
+- `super().__init__()` runs the parent's constructor **on the same object**. It does not copy anything.
+
+=== q2-116 2.11.3 mcq 1
+Q: The book's `Affine1D` class stores `w` and `b`, defines `forward(x)` as `w * x + b`, and defines `__call__` to return `self.forward(x)`. What does this print?
+```python
+class Affine1D:
+    def __init__(self, w, b):
+        self.w = w
+        self.b = b
+    def forward(self, x):
+        return self.w * x + self.b
+    def __call__(self, x):
+        return self.forward(x)
+
+layer = Affine1D(w=2.0, b=0.5)
+print(layer(3.0))
+```
+- [x] `6.5`
+- [ ] `6.0`
+- [ ] `3.5`
+- [ ] `5.5`
+- [ ] A `TypeError`, because objects cannot be called
+H: `layer(3.0)` runs `__call__`, which runs `forward`.
+S: Because the class defines `__call__`, its instances can be called like functions. `layer(3.0)` runs `layer.__call__(3.0)`, which returns `layer.forward(3.0)` $= 2.0 \cdot 3.0 + 0.5 = 6.5$.
+
+=== q2-117 2.11.3 mcq 2
+Q: What happens when this runs?
+```python
+class Affine1D:
+    def __init__(self, w, b):
+        self.w, self.b = w, b
+    def forward(self, x):
+        return self.w * x + self.b
+
+layer = Affine1D(3.0, -1.0)
+print(layer(2.0))
+```
+- [x] A `TypeError`: `'Affine1D' object is not callable`
+- [ ] It prints `5.0`
+- [ ] It prints `None`
+- [ ] An `AttributeError`, because `forward` is missing
+- [ ] It prints `-1.0`
+H: What makes `layer(x)` work for an object?
+S: Calling an object, `layer(2.0)`, requires a `__call__` method. This class has `forward` but no `__call__`, so Python raises
+`TypeError: 'Affine1D' object is not callable`.
+
+`layer.forward(2.0)` would work and give `5.0`. In PyTorch, `nn.Module` supplies `__call__` for you, and it runs your `forward`.
+
+=== q2-118 2.11.3 fill 2
+Q: What number does this print?
+```python
+class Scale:
+    def __init__(self, a):
+        self.a = a
+    def __call__(self, x):
+        return self.a * x
+
+class Shift:
+    def __init__(self, b):
+        self.b = b
+    def __call__(self, x):
+        return x + self.b
+
+layers = [Scale(3), Shift(-1), Scale(2)]
+x = 4
+for f in layers:
+    x = f(x)
+print(x)
+```
+A: 22
+H: Apply the three callables in order, feeding each output into the next.
+S: Each object is callable, so the loop treats them like functions in a pipeline:
+$$4 \xrightarrow{\times 3} 12 \xrightarrow{-1} 11 \xrightarrow{\times 2} 22.$$
+This is how a stack of layers runs forward (like `nn.Sequential` in PyTorch). The answer is `022`.
+
+=== q2-119 2.11.3 mcq 1
+Q: In the PyTorch design that the book's `Affine1D` imitates, where is a layer's computation defined, and how is the layer applied to an input `x`?
+- [x] In a method called `forward`; the layer is applied by calling the object, `layer(x)`, which runs `forward` through `__call__`.
+- [ ] In `__init__`; the layer is applied with `layer.__init__(x)`.
+- [ ] In `__repr__`; the layer is applied with `print(layer, x)`.
+- [ ] In `predict`; the layer is applied with `layer.fit(x)`.
+- [ ] In `__getitem__`; the layer is applied with `layer[x]`.
+H: Re-read the Big Idea box at the end of §2.11.3.
+S: A PyTorch module stores its parameters as attributes (set up in `__init__`), defines its computation in **`forward`**, and is applied by **calling the object**: `layer(x)` invokes `__call__`, which runs `forward`.
+
+The `fit`/`predict` pattern is scikit-learn's design, not PyTorch's.
+
+=== q2-120 2.11.3 mcq 3
+Q: With `Affine1D` defined as in the book (it has a `__call__` method), what does this print?
+```python
+class Affine1D:
+    def __init__(self, w, b):
+        self.w, self.b = w, b
+    def __call__(self, x):
+        return self.w * x + self.b
+
+print(callable(len), callable(3.0), callable(Affine1D), callable(Affine1D(1, 0)))
+```
+- [x] `True False True True`
+- [ ] `True False False True`
+- [ ] `False False True True`
+- [ ] `True True True True`
+- [ ] `True False True False`
+H: Classes themselves are called to create objects. Instances are callable only if the class defines `__call__`.
+S: `callable(obj)` asks whether `obj(...)` would work.
+
+- `len` is a built-in function, so it is callable: `True`.
+- `3.0` is a float, which cannot be called: `False`.
+- `Affine1D` is a **class**. You call a class to create an instance, as in `Affine1D(1, 0)`, so it is callable: `True`.
+- `Affine1D(1, 0)` is an instance whose class defines `__call__`, so it is callable: `True`.
