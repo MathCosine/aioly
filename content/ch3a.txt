@@ -1,0 +1,660 @@
+# Chapter 3 — Vectors, Matrices, and Linear Maps (3.1)
+
+=== q3-001 3.1.1 mcq 1
+Q: In machine learning, a data point described by $d$ features is represented as:
+- [x] A vector in $\mathbb{R}^d$, called a feature vector
+- [ ] A $d \times d$ matrix
+- [ ] A single real number equal to the sum of its features
+- [ ] A vector in $\mathbb{R}^{d+1}$, because the label is included
+- [ ] A row of $d$ separate scalars that cannot be added
+H: One component per feature.
+S: Each feature is one real number, so a data point with $d$ features is an ordered list of $d$ reals: a vector in $\mathbb{R}^d$, called a **feature vector**. For example, a house with 1500 square feet, 3 bedrooms and age 20 is $(1500, 3, 20) \in \mathbb{R}^3$.
+
+The label (target) is stored separately, and stacking many feature vectors as rows gives the data matrix $X \in \mathbb{R}^{n \times d}$.
+
+=== q3-002 3.1.1 mcq 1
+Q: In the book's convention, when you see $\mathbf{v} = (v_1, \ldots, v_n)$ written in running text, it means:
+- [x] The column vector with components $v_1, \ldots, v_n$
+- [ ] A row vector
+- [ ] An $n \times n$ diagonal matrix
+- [ ] A tuple that cannot be used in matrix products
+- [ ] The set $\{v_1, \ldots, v_n\}$
+H: The parenthesised form is only a space-saving way to write something.
+S: Vectors are **always column vectors**. Writing $\mathbf{v} = (v_1, \ldots, v_n)$ is just a way to save space in running text, and it still means the column
+$$\mathbf{v} = \begin{bmatrix} v_1 \\ \vdots \\ v_n \end{bmatrix}.$$
+A row vector is written $\mathbf{v}^\top$.
+
+=== q3-003 3.1.1 multi 1
+Q: The book describes three complementary ways to think about a vector. Which are they? Select all that apply.
+- [x] A list of measurements, such as the features of a data point
+- [x] An arrow from the origin, or a point, in space
+- [x] An element of a vector space: something that can be added and scaled by the usual rules
+- [ ] A square table of numbers
+- [ ] A function that always returns a matrix
+H: One view is numerical, one geometric, one abstract.
+S: The three views are:
+
+1. **A list of measurements**, the feature-vector view;
+2. **An arrow, or a point, in space**, the geometric view, giving intuition for length, angle and perpendicularity in any dimension;
+3. **An element of a vector space**, the abstract view: anything that can be added and multiplied by numbers following the rules of Theorem 3.3.
+
+Fluency means moving between them freely. A square table of numbers is a matrix.
+
+=== q3-004 3.1.2 mcq 1
+Q: Let $\mathbf{u} = (3, 1)$ and $\mathbf{v} = (1, 2)$. What is $2\mathbf{u} - 3\mathbf{v}$?
+- [x] $(3, -4)$
+- [ ] $(3, 4)$
+- [ ] $(9, -4)$
+- [ ] $(5, -1)$
+- [ ] $(-3, 4)$
+H: Scale each vector componentwise, then subtract componentwise.
+S: Operations are componentwise:
+$$2\mathbf{u} = (6, 2), \qquad 3\mathbf{v} = (3, 6), \qquad 2\mathbf{u} - 3\mathbf{v} = (6 - 3,\; 2 - 6) = (3, -4).$$
+
+=== q3-005 3.1.2 mcq 1
+Q: Which of these expressions is **undefined**?
+- [x] $(1, 2) + (1, 2, 3)$
+- [ ] $3 \cdot (1, 2, 3)$
+- [ ] $(1, 2) - (2, 1)$
+- [ ] $0 \cdot (5, -1)$
+- [ ] $(1, 2, 3) + (0, 0, 0)$
+H: Look at the lengths.
+S: Addition is componentwise, so **vectors of different lengths cannot be added**. $(1,2) \in \mathbb{R}^2$ and $(1,2,3) \in \mathbb{R}^3$ have no matching third component.
+
+All the others are fine. Scaling works for any vector (and $0 \cdot \mathbf{v} = \mathbf{0}$), and adding the zero vector of the same length leaves a vector unchanged.
+
+=== q3-006 3.1.2 mcq 1
+Q: Compared with a nonzero vector $\mathbf{v}$, the vector $-2\mathbf{v}$ is:
+- [x] Twice as long and pointing in the opposite direction
+- [ ] Twice as long and pointing in the same direction
+- [ ] Half as long and pointing in the opposite direction
+- [ ] Perpendicular to $\mathbf{v}$
+- [ ] The same length, rotated by $180^\circ$ only if $\mathbf{v}$ is in $\mathbb{R}^2$
+H: $c\mathbf{v}$ stretches by $|c|$ and reverses the direction if $c < 0$.
+S: Scalar multiplication $c\mathbf{v}$ stretches $\mathbf{v}$ by the factor $|c|$, and **reverses its direction if $c < 0$**. With $c = -2$, the vector becomes twice as long and points the opposite way. This holds in every dimension.
+
+=== q3-007 3.1.2 fill 2
+Q: Find scalars $c_1, c_2$ with $c_1(1, 2) + c_2(3, 1) = (7, 9)$. Enter $10c_1 + c_2$.
+A: 41
+H: Write one equation per component and solve the $2 \times 2$ system.
+S: Componentwise, the equation gives two equations:
+$$\begin{aligned} c_1 + 3c_2 &= 7, \\ 2c_1 + c_2 &= 9. \end{aligned}$$
+From the second, $c_2 = 9 - 2c_1$. Substituting into the first gives $c_1 + 27 - 6c_1 = 7$, so $c_1 = 4$ and $c_2 = 1$.
+
+Check: $4(1,2) + 1(3,1) = (7, 9)$. So $10c_1 + c_2 = 41$, entered as `041`.
+
+=== q3-008 3.1.2 multi 2
+Q: With the usual addition and scalar multiplication, which of these sets are vector spaces? Select all that apply.
+- [x] $\mathbb{R}^{2 \times 3}$, all $2 \times 3$ matrices
+- [x] All polynomials in $x$
+- [x] All real-valued functions on a set $S$, added and scaled pointwise
+- [ ] The line $\{(t, 2t + 1) : t \in \mathbb{R}\}$
+- [ ] The vectors in $\mathbb{R}^2$ with both components $\ge 0$
+H: A vector space must contain $\mathbf{0}$ and stay closed under addition and every scalar multiple, including negative ones.
+S: Remark 3.4 lists matrices of a fixed shape, polynomials, and real-valued functions on a set as vector spaces. Each is closed under addition and scaling, and the vector space rules hold entry by entry, coefficient by coefficient, or point by point.
+
+- The line $\{(t, 2t+1)\}$ does **not** contain $\mathbf{0}$, because $t = 0$ gives $(0, 1)$. It is an affine subspace, a shifted copy of a subspace, not a vector space.
+- The non-negative quadrant is not closed under scaling by $-1$: $(1, 1)$ is in it but $(-1, -1)$ is not.
+
+=== q3-009 3.1.2 mcq 1
+Q: Which coefficients express $(5, 5, 5)$ as $c_1(1, 2, 3) + c_2(1, 1, 1)$?
+- [x] $c_1 = 0,\; c_2 = 5$
+- [ ] $c_1 = 5,\; c_2 = 0$
+- [ ] $c_1 = 1,\; c_2 = 4$
+- [ ] $c_1 = 2,\; c_2 = 3$
+- [ ] It is impossible.
+H: Solve from the first two components, then check the third.
+S: The components give $c_1 + c_2 = 5$, $2c_1 + c_2 = 5$ and $3c_1 + c_2 = 5$. Subtracting the first from the second gives $c_1 = 0$, so $c_2 = 5$. The third equation, $0 + 5 = 5$, also holds. So $(5,5,5) = 0 \cdot (1,2,3) + 5\,(1,1,1)$.
+
+=== q3-010 3.1.3 mcq 2
+Q: Which vector is **not** in $\operatorname{span}\{(1, 2, 3),\, (1, 1, 1)\}$?
+- [x] $(2, 3, 5)$
+- [ ] $(2, 3, 4)$
+- [ ] $(0, 1, 2)$
+- [ ] $(3, 5, 7)$
+- [ ] $(1, 1, 1)$
+H: For each candidate, the first two components determine $c_1, c_2$. Then check the third.
+S: A vector $(a, b, c)$ is in the span if $c_1(1,2,3) + c_2(1,1,1) = (a, b, c)$. The first two components force $c_1 = b - a$ and $c_2 = 2a - b$, and the third must then equal $3c_1 + c_2 = b + (b - a) = 2b - a$.
+
+| vector | $2b - a$ | third component | in span? |
+|---|---|---|---|
+| $(2,3,4)$ | 4 | 4 | yes |
+| $(0,1,2)$ | 2 | 2 | yes |
+| $(3,5,7)$ | 7 | 7 | yes |
+| $(1,1,1)$ | 1 | 1 | yes |
+| $(2,3,5)$ | 4 | 5 | **no** |
+
+Geometrically, the span is a plane through the origin, and $(2, 3, 5)$ lies off it.
+
+=== q3-011 3.1.3 mcq 1
+Q: What is $\operatorname{span}\{(1, 2), (2, 4)\}$ in $\mathbb{R}^2$?
+- [x] The line through the origin in the direction $(1, 2)$
+- [ ] All of $\mathbb{R}^2$
+- [ ] Just the two points $(1, 2)$ and $(2, 4)$
+- [ ] The line segment from $(1, 2)$ to $(2, 4)$
+- [ ] Only the zero vector
+H: Is $(2, 4)$ a new direction?
+S: $(2, 4) = 2(1, 2)$ adds no new direction. Every combination is
+$$c_1(1, 2) + c_2(2, 4) = (c_1 + 2c_2)(1, 2),$$
+a multiple of $(1, 2)$. So the span is the whole **line through the origin** in direction $(1,2)$. That is infinitely many points, not just the two given vectors (Example 3.7).
+
+=== q3-012 3.1.3 multi 2
+Q: Which of these subsets of $\mathbb{R}^2$ are **subspaces**? Select all that apply.
+- [x] $\{(t, 3t) : t \in \mathbb{R}\}$
+- [x] $\{(0, 0)\}$
+- [x] $\mathbb{R}^2$ itself
+- [ ] $\{(t, t + 1) : t \in \mathbb{R}\}$
+- [ ] $\{(x, y) : x \ge 0\}$
+- [ ] $\{(x, y) : xy = 0\}$, the union of the two axes
+H: Check three things: contains $\mathbf{0}$, closed under addition, closed under all scalar multiples.
+S: A subspace must contain $\mathbf{0}$ and be closed under addition and scalar multiplication.
+
+- $\{(t, 3t)\}$ is a line through the origin, the span of $(1, 3)$, so it is a subspace.
+- $\{\mathbf{0}\}$ and $\mathbb{R}^2$ are always subspaces.
+- $\{(t, t+1)\}$ misses $\mathbf{0}$, so it is an affine line, not a subspace.
+- The half-plane $x \ge 0$ contains $\mathbf{0}$, but $(1, 0)$ is in it while $-1 \cdot (1, 0) = (-1, 0)$ is not.
+- The union of the axes contains $(1, 0)$ and $(0, 1)$, but not their sum $(1, 1)$, so it is not closed under addition.
+
+=== q3-013 3.1.3 mcq 1
+Q: Which list gives **all** the subspaces of $\mathbb{R}^3$?
+- [x] $\{\mathbf{0}\}$, lines through the origin, planes through the origin, and $\mathbb{R}^3$ itself
+- [ ] All lines and all planes, through the origin or not
+- [ ] Only $\{\mathbf{0}\}$ and $\mathbb{R}^3$
+- [ ] Lines through the origin and $\mathbb{R}^3$, but not planes
+- [ ] Any set that contains $\mathbf{0}$
+H: Classify by dimension: 0, 1, 2 or 3.
+S: A subspace of $\mathbb{R}^3$ has dimension 0, 1, 2 or 3:
+
+- dimension 0 is $\{\mathbf{0}\}$;
+- dimension 1 is a line **through the origin**;
+- dimension 2 is a plane **through the origin**;
+- dimension 3 is $\mathbb{R}^3$.
+
+Lines and planes that miss the origin are affine subspaces, not subspaces. And containing $\mathbf{0}$ is necessary but not sufficient: the union of two axes contains $\mathbf{0}$ but is not closed under addition.
+
+=== q3-014 3.1.3 mcq 2
+Q: The vectors $\mathbf{v}_1 = (1, 1, 0)$, $\mathbf{v}_2 = (0, 1, 1)$, $\mathbf{v}_3 = (1, 2, 1)$ are linearly dependent. Which dependency holds?
+- [x] $\mathbf{v}_1 + \mathbf{v}_2 - \mathbf{v}_3 = \mathbf{0}$
+- [ ] $\mathbf{v}_1 - \mathbf{v}_2 + \mathbf{v}_3 = \mathbf{0}$
+- [ ] $2\mathbf{v}_1 + \mathbf{v}_2 - \mathbf{v}_3 = \mathbf{0}$
+- [ ] $\mathbf{v}_1 + \mathbf{v}_2 + \mathbf{v}_3 = \mathbf{0}$
+- [ ] $\mathbf{v}_1 - 2\mathbf{v}_2 + \mathbf{v}_3 = \mathbf{0}$
+H: Try adding the first two.
+S: $\mathbf{v}_1 + \mathbf{v}_2 = (1, 2, 1) = \mathbf{v}_3$, so
+$$1 \cdot \mathbf{v}_1 + 1 \cdot \mathbf{v}_2 - 1 \cdot \mathbf{v}_3 = \mathbf{0},$$
+a combination with nonzero coefficients that equals $\mathbf{0}$. This is the definition of dependence. By Proposition 3.11, equivalently, $\mathbf{v}_3$ is a combination of the others. You can rule out the other options by computing them, e.g. $\mathbf{v}_1 - \mathbf{v}_2 + \mathbf{v}_3 = (2, 2, 0) \ne \mathbf{0}$.
+
+=== q3-015 3.1.3 fill 2
+Q: For which value of $k$ are $(1, 2, 3)$, $(2, 3, 4)$, $(3, 4, k)$ linearly dependent?
+A: 5
+H: As in Example 3.12, look at the differences between consecutive vectors.
+S: Let $\mathbf{a} = (1,2,3)$, $\mathbf{b} = (2,3,4)$, $\mathbf{c} = (3,4,k)$. The first two are clearly independent, since neither is a multiple of the other. The differences are $\mathbf{b} - \mathbf{a} = (1, 1, 1)$ and $\mathbf{c} - \mathbf{b} = (1, 1, k - 4)$.
+
+If $k = 5$, the differences are equal, so $\mathbf{c} - \mathbf{b} = \mathbf{b} - \mathbf{a}$, giving $\mathbf{a} - 2\mathbf{b} + \mathbf{c} = \mathbf{0}$: dependent.
+
+If $k \ne 5$, suppose $\mathbf{c} = \alpha\mathbf{a} + \beta\mathbf{b}$. The first two components give $\alpha + 2\beta = 3$ and $2\alpha + 3\beta = 4$, so $\alpha = -1$, $\beta = 2$. The third component would then have to be $-3 + 8 = 5 \ne k$. So the vectors are independent.
+
+The answer is $k = 5$, entered as `005`. (In Chapter 4 you can check this with the determinant, which equals $5 - k$.)
+
+=== q3-016 3.1.3 mcq 1
+Q: Five vectors in $\mathbb{R}^4$ are:
+- [x] Always linearly dependent
+- [ ] Always linearly independent
+- [ ] Independent exactly when none of them is zero
+- [ ] Always a basis of $\mathbb{R}^4$
+- [ ] Independent exactly when no two of them are parallel
+H: Theorem 3.15(b).
+S: By Theorem 3.15(b), **any set of more than $n$ vectors in $\mathbb{R}^n$ is linearly dependent**. Here $5 > 4$. Intuitively, $\mathbb{R}^4$ only has room for 4 independent directions, so at least one of the five is redundant.
+
+Nonzero, pairwise non-parallel vectors can still be dependent. For example, $(1,0)$, $(0,1)$ and $(1,1)$ in $\mathbb{R}^2$ are pairwise non-parallel, yet the third is the sum of the first two.
+
+=== q3-017 3.1.3 mcq 2
+Q: What is $\dim \operatorname{span}\{(1, 0, 1),\, (0, 1, 1),\, (1, 1, 2)\}$?
+- [x] 2
+- [ ] 3
+- [ ] 1
+- [ ] 0
+- [ ] 6
+H: Is one vector a combination of the others?
+S: $(1,0,1) + (0,1,1) = (1,1,2)$, so the third vector is redundant and the span equals $\operatorname{span}\{(1,0,1), (0,1,1)\}$. Those two are independent, since neither is a multiple of the other, so they form a basis of the span. The dimension is **2**: a plane through the origin.
+
+=== q3-018 3.1.3 mcq 1
+Q: Which set of vectors is linearly **dependent**?
+- [x] $\{(3, -6),\, (-1, 2)\}$
+- [ ] $\{(1, 0),\, (0, 1)\}$
+- [ ] $\{(1, 2),\, (2, 1)\}$
+- [ ] $\{(1, 1, 0),\, (1, 0, 1),\, (0, 1, 1)\}$
+- [ ] $\{(1, 0, 0)\}$
+H: Two vectors are dependent exactly when one is a multiple of the other.
+S: $(3, -6) = -3\,(-1, 2)$, so $1 \cdot (3,-6) + 3 \cdot (-1, 2) = \mathbf{0}$ is a nontrivial combination equal to zero, and the set is **dependent**.
+
+- $(1,0),(0,1)$ is the standard basis.
+- $(1,2)$ and $(2,1)$ are not multiples of each other.
+- For $(1,1,0),(1,0,1),(0,1,1)$: setting $c_1(1,1,0) + c_2(1,0,1) + c_3(0,1,1) = \mathbf{0}$ gives $c_1 + c_2 = 0$, $c_1 + c_3 = 0$, $c_2 + c_3 = 0$. These force $c_1 = c_2 = c_3 = 0$, so the set is independent.
+- A single nonzero vector is independent.
+
+=== q3-019 3.1.3 multi 3
+Q: Which statements are true for **all** vectors in $\mathbb{R}^n$? Select all that apply.
+- [x] Any set containing the zero vector is linearly dependent.
+- [x] Every nonempty subset of a linearly independent set is linearly independent.
+- [x] If $\mathbf{v}_1, \mathbf{v}_2$ are independent and $\mathbf{v}_3 \notin \operatorname{span}\{\mathbf{v}_1, \mathbf{v}_2\}$, then $\mathbf{v}_1, \mathbf{v}_2, \mathbf{v}_3$ are independent.
+- [ ] If every pair among $\mathbf{v}_1, \mathbf{v}_2, \mathbf{v}_3$ is independent, then the three together are independent.
+- [ ] Adding more vectors to a dependent set can make it independent.
+H: For the third statement, suppose $c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + c_3\mathbf{v}_3 = \mathbf{0}$ and ask whether $c_3$ can be nonzero.
+S: - **True.** $1 \cdot \mathbf{0} = \mathbf{0}$ is a combination with a nonzero coefficient.
+- **True.** A dependency among a subset would also be a dependency of the whole set (give the other vectors coefficient 0).
+- **True.** Suppose $c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + c_3\mathbf{v}_3 = \mathbf{0}$. If $c_3 \ne 0$, then $\mathbf{v}_3 = -(c_1/c_3)\mathbf{v}_1 - (c_2/c_3)\mathbf{v}_2$ lies in the span, a contradiction. So $c_3 = 0$, and then independence of $\mathbf{v}_1, \mathbf{v}_2$ forces $c_1 = c_2 = 0$.
+- **False.** $(1,0), (0,1), (1,1)$ are pairwise independent, but $(1,1) = (1,0) + (0,1)$.
+- **False.** The original dependency is still there with the new vectors given coefficient 0.
+
+=== q3-020 3.1.3 mcq 2
+Q: $\mathbf{b}_1 = (1, 1)$ and $\mathbf{b}_2 = (1, -1)$ form a basis of $\mathbb{R}^2$. What are the coordinates of $\mathbf{v} = (5, 1)$ in this basis?
+- [x] $c_1 = 3,\; c_2 = 2$
+- [ ] $c_1 = 5,\; c_2 = 1$
+- [ ] $c_1 = 2,\; c_2 = 3$
+- [ ] $c_1 = 3,\; c_2 = -2$
+- [ ] $c_1 = 6,\; c_2 = 4$
+H: Solve $c_1 + c_2 = 5$ and $c_1 - c_2 = 1$.
+S: We need $c_1(1,1) + c_2(1,-1) = (5,1)$, that is,
+$$c_1 + c_2 = 5, \qquad c_1 - c_2 = 1.$$
+Adding gives $2c_1 = 6$, so $c_1 = 3$ and then $c_2 = 2$. Check: $3(1,1) + 2(1,-1) = (5, 1)$. By Theorem 3.14 these coordinates are the **only** ones, because $\mathbf{b}_1, \mathbf{b}_2$ are independent.
+
+=== q3-021 3.1.3 mcq 1
+Q: Why is the line $\{(t, 2t + 1) : t \in \mathbb{R}\}$ **not** a subspace of $\mathbb{R}^2$?
+- [x] It does not contain the zero vector.
+- [ ] It is not closed under addition only because it is a line.
+- [ ] Lines are never subspaces.
+- [ ] Its slope is not an integer.
+- [ ] It is not a subset of $\mathbb{R}^2$.
+H: Plug in $t = 0$. Can any $t$ give $(0, 0)$?
+S: For $(t, 2t+1) = (0, 0)$ we would need $t = 0$ and $2t + 1 = 0$ at once, which is impossible. Every subspace contains $\mathbf{0}$, so this line is not one. It is a shifted copy of the subspace $\{(t, 2t)\}$, called an **affine subspace**.
+
+Lines *through the origin* are subspaces, so the problem is the shift, not "being a line".
+
+=== q3-022 3.1.3 mcq 2
+Q: In the proof that coordinates in a basis are unique (Theorem 3.14), you assume $\mathbf{v} = \sum_i c_i \mathbf{b}_i = \sum_i d_i \mathbf{b}_i$ and subtract to get $\sum_i (c_i - d_i)\mathbf{b}_i = \mathbf{0}$. Which property of a basis finishes the proof?
+- [x] Linear independence of the $\mathbf{b}_i$
+- [ ] The $\mathbf{b}_i$ span $V$
+- [ ] The $\mathbf{b}_i$ are unit vectors
+- [ ] The $\mathbf{b}_i$ are mutually orthogonal
+- [ ] $V$ contains the zero vector
+H: Which definition says "a combination equal to $\mathbf{0}$ must have all coefficients zero"?
+S: A basis has two properties, and they play different roles.
+
+- **Spanning** gives *existence*: $\mathbf{v}$ can be written as some combination at all.
+- **Independence** gives *uniqueness*: since $\sum_i (c_i - d_i)\mathbf{b}_i = \mathbf{0}$, independence forces every $c_i - d_i = 0$, so the two expressions coincide.
+
+A basis need not be orthogonal or consist of unit vectors.
+
+=== q3-023 3.1.3 mcq 2
+Q: $V$ is a subspace with $\dim V = 3$. You find three vectors in $V$ whose span is $V$. What can you conclude?
+- [x] They form a basis of $V$; in particular they are linearly independent.
+- [ ] Nothing: spanning vectors may still be dependent.
+- [ ] They must be orthogonal.
+- [ ] $V$ must be $\mathbb{R}^3$.
+- [ ] A fourth vector is needed to make a basis.
+H: Theorem 3.15(c).
+S: By Theorem 3.15(c), if $\dim V = k$, then **any $k$ vectors that span $V$ form a basis**, and so do any $k$ independent vectors in $V$. With exactly $k = 3$ spanning vectors, none can be redundant: if one were, the remaining two would span a 3-dimensional space, which is impossible.
+
+$V$ could be any 3-dimensional subspace, for instance one inside $\mathbb{R}^5$, so it need not be $\mathbb{R}^3$, and nothing forces orthogonality.
+
+=== q3-024 3.1.3 fill 2
+Q: What is the dimension of the subspace $V = \{\mathbf{x} \in \mathbb{R}^4 : x_1 + x_2 + x_3 + x_4 = 0\}$?
+A: 3
+H: How many of the four coordinates can you choose freely?
+S: You may choose $x_2, x_3, x_4$ freely, and then $x_1 = -x_2 - x_3 - x_4$ is determined. So every $\mathbf{x} \in V$ can be written as
+$$\mathbf{x} = x_2(-1, 1, 0, 0) + x_3(-1, 0, 1, 0) + x_4(-1, 0, 0, 1).$$
+These three vectors span $V$, and they are independent: looking at coordinates 2, 3, 4, a combination equal to $\mathbf{0}$ forces $x_2 = x_3 = x_4 = 0$. They form a basis, so $\dim V = 3$, entered as `003`. One linear constraint on $\mathbb{R}^4$ removes one dimension.
+
+=== q3-025 3.1.3 mcq 2
+Q: In Example 3.12, $\mathbf{a} = (1,2,3)$, $\mathbf{b} = (4,5,6)$, $\mathbf{c} = (7,8,9)$ satisfy $\mathbf{a} - 2\mathbf{b} + \mathbf{c} = \mathbf{0}$. What is $\operatorname{span}\{\mathbf{a}, \mathbf{b}, \mathbf{c}\}$?
+- [x] A plane through the origin
+- [ ] All of $\mathbb{R}^3$
+- [ ] A line through the origin
+- [ ] The single point $\mathbf{0}$
+- [ ] A plane that does not pass through the origin
+H: How many of the three vectors are genuinely needed?
+S: The dependency gives $\mathbf{c} = 2\mathbf{b} - \mathbf{a}$, so $\mathbf{c}$ adds nothing and the span equals $\operatorname{span}\{\mathbf{a}, \mathbf{b}\}$. Since $\mathbf{a}$ and $\mathbf{b}$ are not multiples of each other, they are independent and span a **2-dimensional subspace**: a plane through the origin. Every span contains $\mathbf{0}$, so it cannot miss the origin.
+
+=== q3-026 3.1.3 multi 2
+Q: $V$ is a subspace, and $\mathbf{u}, \mathbf{v} \in V$. Which of these **must** also lie in $V$? Select all that apply.
+- [x] $\mathbf{0}$
+- [x] $\mathbf{u} - \mathbf{v}$
+- [x] $5\mathbf{u}$
+- [x] $\|\mathbf{u}\|\,\mathbf{v}$
+- [ ] $\mathbf{u} + \mathbf{e}_1$
+H: Closure under addition and scalar multiplication. Is $\|\mathbf{u}\|$ a scalar?
+S: - $\mathbf{0}$: every subspace contains it.
+- $\mathbf{u} - \mathbf{v} = \mathbf{u} + (-1)\mathbf{v}$: closed under scaling, then addition.
+- $5\mathbf{u}$: closed under scaling.
+- $\|\mathbf{u}\|\,\mathbf{v}$: $\|\mathbf{u}\|$ is just a real number, so this is a scalar multiple of $\mathbf{v}$.
+- $\mathbf{u} + \mathbf{e}_1$ need not lie in $V$, because $\mathbf{e}_1$ may not be in $V$. For example, take $V$ to be the $x_2$-axis.
+
+=== q3-027 3.1.4 mcq 1
+Q: Compute $\mathbf{u} \cdot \mathbf{v}$ for $\mathbf{u} = (1, -2, 3)$ and $\mathbf{v} = (4, 0, -1)$.
+- [x] $1$
+- [ ] $7$
+- [ ] $-1$
+- [ ] $(4, 0, -3)$
+- [ ] $5$
+H: Multiply matching components and add.
+S: $$\mathbf{u} \cdot \mathbf{v} = 1 \cdot 4 + (-2) \cdot 0 + 3 \cdot (-1) = 4 + 0 - 3 = 1.$$
+The dot product is a **scalar**, not a vector. $(4, 0, -3)$ is the elementwise product, before summing.
+
+=== q3-028 3.1.4 fill 1
+Q: What is $\|(2, 3, 6)\|$, the Euclidean length?
+A: 7
+H: Square, add, take the square root.
+S: $$\|(2,3,6)\| = \sqrt{2^2 + 3^2 + 6^2} = \sqrt{4 + 9 + 36} = \sqrt{49} = 7.$$
+Entered as `007`.
+
+=== q3-029 3.1.4 mcq 2
+Q: What is the angle between $(1, 1, 0)$ and $(1, 0, 1)$?
+- [x] $60^\circ$
+- [ ] $45^\circ$
+- [ ] $90^\circ$
+- [ ] $30^\circ$
+- [ ] $120^\circ$
+H: $\cos\theta = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$.
+S: $\mathbf{u} \cdot \mathbf{v} = 1 + 0 + 0 = 1$, and $\|\mathbf{u}\| = \|\mathbf{v}\| = \sqrt{2}$. So
+$$\cos\theta = \frac{1}{\sqrt 2 \cdot \sqrt 2} = \frac12 \quad\Longrightarrow\quad \theta = 60^\circ.$$
+
+=== q3-030 3.1.4 mcq 1
+Q: Which vector is orthogonal to $(2, -1, 3)$?
+- [x] $(1, 2, 0)$
+- [ ] $(1, 1, 1)$
+- [ ] $(0, 1, 1)$
+- [ ] $(3, 0, 1)$
+- [ ] $(1, -1, 1)$
+H: Orthogonal means the dot product is zero.
+S: Compute each dot product with $(2, -1, 3)$:
+
+| vector | dot product |
+|---|---|
+| $(1,2,0)$ | $2 - 2 + 0 = 0$ |
+| $(1,1,1)$ | $2 - 1 + 3 = 4$ |
+| $(0,1,1)$ | $0 - 1 + 3 = 2$ |
+| $(3,0,1)$ | $6 + 0 + 3 = 9$ |
+| $(1,-1,1)$ | $2 + 1 + 3 = 6$ |
+
+Only $(1, 2, 0)$ gives 0, so it is the orthogonal one.
+
+=== q3-031 3.1.4 fill 2
+Q: $\|\mathbf{u}\| = 3$, $\|\mathbf{v}\| = 4$ and $\mathbf{u} \cdot \mathbf{v} = 2$. What is $\|\mathbf{u} + \mathbf{v}\|^2$?
+A: 29
+H: Use identity (3.1): $\|\mathbf{u} \pm \mathbf{v}\|^2 = \|\mathbf{u}\|^2 \pm 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2$.
+S: By (3.1),
+$$\|\mathbf{u} + \mathbf{v}\|^2 = \|\mathbf{u}\|^2 + 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2 = 9 + 4 + 16 = 29.$$
+Note that this is **not** $(3 + 4)^2 = 49$: lengths do not add.
+
+=== q3-032 3.1.4 fill 2
+Q: $\|\mathbf{u}\| = 5$, $\|\mathbf{v}\| = 3$, and the angle between them is $60^\circ$. What is $\|\mathbf{u} - \mathbf{v}\|^2$?
+A: 19
+H: First get $\mathbf{u}\cdot\mathbf{v} = \|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta$.
+S: $\mathbf{u}\cdot\mathbf{v} = 5 \cdot 3 \cdot \cos 60^\circ = 7.5$. By (3.1),
+$$\|\mathbf{u} - \mathbf{v}\|^2 = 25 - 2(7.5) + 9 = 19.$$
+This is the law of cosines, which is exactly how the book justifies the definition of angle.
+
+=== q3-033 3.1.4 mcq 2
+Q: $\|\mathbf{u}\| = 2$ and $\|\mathbf{v}\| = 5$. Which value of $\mathbf{u} \cdot \mathbf{v}$ is **impossible**?
+- [x] $11$
+- [ ] $-10$
+- [ ] $0$
+- [ ] $7$
+- [ ] $10$
+H: Cauchy–Schwarz bounds $|\mathbf{u}\cdot\mathbf{v}|$.
+S: By Cauchy–Schwarz, $|\mathbf{u}\cdot\mathbf{v}| \le \|\mathbf{u}\|\,\|\mathbf{v}\| = 10$, so $\mathbf{u}\cdot\mathbf{v} \in [-10, 10]$, and $11$ is impossible.
+
+The endpoints are attainable. $10$ occurs when $\mathbf{v} = 2.5\,\mathbf{u}$ (same direction), and $-10$ when they point in opposite directions. Equality in Cauchy–Schwarz holds exactly when one vector is a multiple of the other.
+
+=== q3-034 3.1.4 mcq 2
+Q: For which $t$ does equality hold in Cauchy–Schwarz, $|\mathbf{u}\cdot\mathbf{v}| = \|\mathbf{u}\|\,\|\mathbf{v}\|$, for $\mathbf{u} = (1, t, 2)$ and $\mathbf{v} = (2, 4, 4)$?
+- [x] $t = 2$
+- [ ] $t = 4$
+- [ ] $t = -2$
+- [ ] $t = 1$
+- [ ] No value of $t$
+H: Equality holds exactly when one vector is a scalar multiple of the other.
+S: Equality holds iff $\mathbf{u} = c\,\mathbf{v}$ for some $c$ (neither vector is zero here). The first components force $1 = 2c$, so $c = \tfrac12$, and then $\mathbf{u} = (1, 2, 2)$, i.e. $t = 2$. The third component is consistent: $2 = \tfrac12 \cdot 4$.
+
+Check: $\mathbf{u}\cdot\mathbf{v} = 2 + 8 + 8 = 18$ and $\|\mathbf{u}\|\,\|\mathbf{v}\| = 3 \cdot 6 = 18$.
+
+=== q3-035 3.1.4 fill 2
+Q: The book's proof of Cauchy–Schwarz minimises $f(t) = \|\mathbf{u} - t\mathbf{v}\|^2$ over $t$. For $\mathbf{u} = (3, 4)$ and $\mathbf{v} = (1, 0)$, what is the minimum value of $f(t)$?
+A: 16
+H: The minimiser is $t^* = (\mathbf{u}\cdot\mathbf{v})/\|\mathbf{v}\|^2$, and the minimum is $\|\mathbf{u}\|^2 - (\mathbf{u}\cdot\mathbf{v})^2/\|\mathbf{v}\|^2$.
+S: $\mathbf{u}\cdot\mathbf{v} = 3$ and $\|\mathbf{v}\|^2 = 1$, so $t^* = 3$, and
+$$f(t^*) = \|\mathbf{u}\|^2 - \frac{(\mathbf{u}\cdot\mathbf{v})^2}{\|\mathbf{v}\|^2} = 25 - 9 = 16.$$
+Directly: $\mathbf{u} - 3\mathbf{v} = (0, 4)$, whose squared length is $16$. Geometrically, $t^*\mathbf{v} = (3, 0)$ is the projection of $\mathbf{u}$ onto the $x_1$-axis, and $16$ is the squared distance from $\mathbf{u}$ to that axis. This idea returns in §4.3.2.
+
+=== q3-036 3.1.4 mcq 1
+Q: According to the book's "Big Idea", a large **negative** dot product $\mathbf{u}\cdot\mathbf{v}$ indicates that:
+- [x] The vectors point in roughly opposite directions.
+- [ ] The vectors are orthogonal.
+- [ ] At least one vector is very short.
+- [ ] The vectors point in nearly the same direction.
+- [ ] The vectors have different lengths.
+H: Think of the sign of $\cos\theta$.
+S: The dot product measures **alignment**: $\mathbf{u}\cdot\mathbf{v} = \|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta$.
+
+- Large and positive means pointing the same way ($\theta$ near $0^\circ$).
+- Near zero means unrelated, i.e. orthogonal ($\theta = 90^\circ$).
+- Negative means pointing in opposite directions ($\theta > 90^\circ$).
+
+This is why dot products (and cosine similarity) compare embeddings, and why attention uses query–key dot products.
+
+=== q3-037 3.1.4 mcq 1
+Q: What is $\cos\theta$ for $\mathbf{u} = (1, 2, 2)$ and $\mathbf{v} = (2, 2, 1)$?
+- [x] $8/9$
+- [ ] $8/3$
+- [ ] $1/9$
+- [ ] $8$
+- [ ] $9/8$
+H: Both vectors have length 3.
+S: $\mathbf{u}\cdot\mathbf{v} = 2 + 4 + 2 = 8$, and $\|\mathbf{u}\| = \|\mathbf{v}\| = \sqrt{1 + 4 + 4} = 3$. So
+$$\cos\theta = \frac{8}{3 \cdot 3} = \frac{8}{9} \approx 0.889, \qquad \theta \approx 27^\circ.$$
+By Cauchy–Schwarz a cosine always lies in $[-1, 1]$, which rules out $8/3$, $8$ and $9/8$ immediately.
+
+=== q3-038 3.1.4 fill 2
+Q: $\|\mathbf{u}\| = 5$, $\|\mathbf{v}\| = 12$ and $\|\mathbf{u} + \mathbf{v}\| = 13$. What is $\mathbf{u}\cdot\mathbf{v}$?
+A: 0
+H: Expand $\|\mathbf{u} + \mathbf{v}\|^2$ with (3.1).
+S: By (3.1),
+$$169 = \|\mathbf{u} + \mathbf{v}\|^2 = 25 + 2\,\mathbf{u}\cdot\mathbf{v} + 144 = 169 + 2\,\mathbf{u}\cdot\mathbf{v},$$
+so $\mathbf{u}\cdot\mathbf{v} = 0$, entered as `000`. The Pythagorean theorem holds *exactly* when the vectors are orthogonal; this is the converse of Corollary 3.22.
+
+=== q3-039 3.1.4 mcq 2
+Q: In the proof of Cauchy–Schwarz, why is $f(t) = \|\mathbf{u}\|^2 - 2t\,(\mathbf{u}\cdot\mathbf{v}) + t^2\|\mathbf{v}\|^2$ guaranteed to be $\ge 0$ for every $t$?
+- [x] Because $f(t) = \|\mathbf{u} - t\mathbf{v}\|^2$ is a squared length.
+- [ ] Because $\mathbf{u}\cdot\mathbf{v} \ge 0$ always.
+- [ ] Because $t^2 \ge 2t$ for all $t$.
+- [ ] Because the inequality being proved says so.
+- [ ] Because $\|\mathbf{u}\| \ge \|\mathbf{v}\|$.
+H: Where did the quadratic come from?
+S: The quadratic is defined as $f(t) := \|\mathbf{u} - t\mathbf{v}\|^2$ and then expanded with (3.1). A squared length is always nonnegative, so $f(t) \ge 0$ for **every** real $t$, and in particular at the minimiser $t^*$.
+
+Using the inequality being proved would be circular. Dot products can be negative, and $t^2 \ge 2t$ fails for $t = 1$.
+
+=== q3-040 3.1.4 multi 2
+Q: For vectors $\mathbf{u}, \mathbf{v}, \mathbf{w} \in \mathbb{R}^n$, which statements are always true? Select all that apply.
+- [x] $\mathbf{u}\cdot\mathbf{v} = \mathbf{v}\cdot\mathbf{u}$
+- [x] $(2\mathbf{u})\cdot(3\mathbf{v}) = 6\,(\mathbf{u}\cdot\mathbf{v})$
+- [x] $\mathbf{v}\cdot\mathbf{v} \ge 0$
+- [ ] $(\mathbf{u}\cdot\mathbf{v})\,\mathbf{w} = \mathbf{u}\,(\mathbf{v}\cdot\mathbf{w})$
+- [ ] $\mathbf{u}\cdot\mathbf{v} = 0$ implies $\mathbf{u} = \mathbf{0}$ or $\mathbf{v} = \mathbf{0}$
+H: Proposition 3.17 gives symmetry, linearity and positivity. Test the others with small examples.
+S: - Symmetry: $\sum u_i v_i = \sum v_i u_i$.
+- Linearity in each slot gives $(2\mathbf{u})\cdot(3\mathbf{v}) = 2 \cdot 3\,(\mathbf{u}\cdot\mathbf{v})$.
+- Positivity: $\mathbf{v}\cdot\mathbf{v} = \sum v_i^2 \ge 0$.
+- The left side of $(\mathbf{u}\cdot\mathbf{v})\,\mathbf{w} = \mathbf{u}\,(\mathbf{v}\cdot\mathbf{w})$ is a multiple of $\mathbf{w}$, the right side a multiple of $\mathbf{u}$. With $\mathbf{u} = \mathbf{v} = \mathbf{e}_1$ and $\mathbf{w} = \mathbf{e}_2$, the left is $\mathbf{e}_2$ and the right is $\mathbf{0}$.
+- Orthogonal nonzero vectors exist, such as $\mathbf{e}_1$ and $\mathbf{e}_2$, so a zero dot product does not force a zero vector.
+
+=== q3-041 3.1.4 mcq 2
+Q: Nonzero vectors $\mathbf{u}, \mathbf{v}$ satisfy $\|\mathbf{u} + \mathbf{v}\| = \|\mathbf{u} - \mathbf{v}\|$. What can you conclude?
+- [x] $\mathbf{u} \perp \mathbf{v}$
+- [ ] $\mathbf{u} = \mathbf{v}$
+- [ ] $\|\mathbf{u}\| = \|\mathbf{v}\|$
+- [ ] $\mathbf{u} = -\mathbf{v}$
+- [ ] $\mathbf{u}$ and $\mathbf{v}$ are parallel
+H: Square both sides and expand both with (3.1).
+S: Squaring and expanding with (3.1):
+$$\|\mathbf{u}\|^2 + 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2 = \|\mathbf{u}\|^2 - 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2 \quad\Longrightarrow\quad 4\,\mathbf{u}\cdot\mathbf{v} = 0.$$
+So $\mathbf{u} \perp \mathbf{v}$. Geometrically, the two diagonals of the parallelogram spanned by $\mathbf{u}, \mathbf{v}$ have equal length exactly when it is a rectangle.
+
+=== q3-042 3.1.4 fill 2
+Q: $\mathbf{u}$ and $\mathbf{v}$ are unit vectors with $\|\mathbf{u} - \mathbf{v}\| = 1$. What is the angle between them, in degrees?
+A: 60
+H: Expand $\|\mathbf{u} - \mathbf{v}\|^2$ using $\|\mathbf{u}\| = \|\mathbf{v}\| = 1$.
+S: $$1 = \|\mathbf{u} - \mathbf{v}\|^2 = 1 - 2\,\mathbf{u}\cdot\mathbf{v} + 1 \quad\Longrightarrow\quad \mathbf{u}\cdot\mathbf{v} = \tfrac12.$$
+For unit vectors $\cos\theta = \mathbf{u}\cdot\mathbf{v} = \tfrac12$, so $\theta = 60^\circ$, entered as `060`. Geometrically, $\mathbf{0}$, $\mathbf{u}$, $\mathbf{v}$ form an equilateral triangle.
+
+=== q3-043 3.1.4 fill 3
+Q: Over all **unit** vectors $\mathbf{u} \in \mathbb{R}^3$, what is the largest possible value of $\mathbf{u}\cdot(1, 4, 8)$?
+A: 9
+H: Cauchy–Schwarz gives an upper bound. When is it attained?
+S: By Cauchy–Schwarz, $\mathbf{u}\cdot\mathbf{v} \le \|\mathbf{u}\|\,\|\mathbf{v}\| = \|\mathbf{v}\|$ for a unit vector $\mathbf{u}$, where
+$$\|\mathbf{v}\| = \sqrt{1 + 16 + 64} = \sqrt{81} = 9.$$
+Equality holds when $\mathbf{u}$ is a positive multiple of $\mathbf{v}$, namely $\mathbf{u} = \mathbf{v}/9 = (1/9, 4/9, 8/9)$, which gives $\mathbf{u}\cdot\mathbf{v} = 81/9 = 9$. So the maximum is $9$, entered as `009`.
+
+The direction that maximises a dot product is the normalised vector itself. This is the germ of the idea behind gradient ascent.
+
+=== q3-044 3.1.5 mcq 1
+Q: For $\mathbf{v} = (-2, 1, -2)$, what are $\|\mathbf{v}\|_1$, $\|\mathbf{v}\|_2$ and $\|\mathbf{v}\|_\infty$?
+- [x] $5,\; 3,\; 2$
+- [ ] $-3,\; 3,\; 1$
+- [ ] $5,\; 9,\; 2$
+- [ ] $5,\; 3,\; -2$
+- [ ] $3,\; 5,\; 2$
+H: $\ell_1$: sum of absolute values; $\ell_2$: root of the sum of squares; $\ell_\infty$: largest absolute value.
+S: - $\|\mathbf{v}\|_1 = 2 + 1 + 2 = 5$.
+- $\|\mathbf{v}\|_2 = \sqrt{4 + 1 + 4} = 3$.
+- $\|\mathbf{v}\|_\infty = \max(2, 1, 2) = 2$.
+
+Norms are never negative, and the order $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1$ (Proposition 3.27) is a quick sanity check: $2 \le 3 \le 5$.
+
+=== q3-045 3.1.5 fill 1
+Q: What is $\|(1, -5, 2, -3)\|_1$?
+A: 11
+H: Add absolute values.
+S: $\|\mathbf{v}\|_1 = |1| + |-5| + |2| + |-3| = 1 + 5 + 2 + 3 = 11$, entered as `011`.
+
+=== q3-046 3.1.5 mcq 2
+Q: The formula $\left(\sum_i |v_i|^p\right)^{1/p}$ defines a norm for some values of $p$ but not others. For which choice below is it **not** a norm?
+- [x] $p = \tfrac12$
+- [ ] $p = 1$
+- [ ] $p = 2$
+- [ ] $p = 3$
+- [ ] $p = 10$
+H: The definition requires $p \ge 1$. Which axiom fails below that?
+S: The $\ell_p$ "norm" is a genuine norm only for $p \ge 1$. For $p < 1$ the formula **fails the triangle inequality**.
+
+For example, with $p = \tfrac12$, $\mathbf{u} = (1, 0)$ and $\mathbf{v} = (0, 1)$:
+$$\|\mathbf{u} + \mathbf{v}\|_{1/2} = \left(1 + 1\right)^2 = 4 > 2 = \|\mathbf{u}\|_{1/2} + \|\mathbf{v}\|_{1/2}.$$
+
+=== q3-047 3.1.5 mcq 2
+Q: Which chain of inequalities holds for **every** $\mathbf{v} \in \mathbb{R}^n$?
+- [x] $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1$
+- [ ] $\|\mathbf{v}\|_1 \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_\infty$
+- [ ] $\|\mathbf{v}\|_2 \le \|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_1$
+- [ ] $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_1 \le \|\mathbf{v}\|_2$
+- [ ] All three norms are always equal.
+H: Test with $\mathbf{v} = (1, 1)$ and $\mathbf{v} = (1, 0)$.
+S: Proposition 3.27 gives $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1 \le \sqrt n\,\|\mathbf{v}\|_2 \le n\,\|\mathbf{v}\|_\infty$.
+
+Check with $\mathbf{v} = (1, 1)$: $1 \le \sqrt2 \le 2$. The unit balls are nested the other way round, $\ell_1 \subseteq \ell_2 \subseteq \ell_\infty$, because a *larger* norm makes it *harder* to have norm at most 1. The norms are equal for vectors like $(1, 0)$, but not in general.
+
+=== q3-048 3.1.5 mcq 1
+Q: In $\mathbb{R}^2$, what shapes are the unit balls $\{\mathbf{v} : \|\mathbf{v}\| \le 1\}$ of the $\ell_1$, $\ell_2$ and $\ell_\infty$ norms?
+- [x] $\ell_1$: a diamond; $\ell_2$: a disc; $\ell_\infty$: a square
+- [ ] $\ell_1$: a square; $\ell_2$: a disc; $\ell_\infty$: a diamond
+- [ ] All three are discs of different radii
+- [ ] $\ell_1$: a disc; $\ell_2$: a diamond; $\ell_\infty$: a square
+- [ ] $\ell_1$: a diamond; $\ell_2$: a square; $\ell_\infty$: a disc
+H: $|x| + |y| \le 1$; $x^2 + y^2 \le 1$; $\max(|x|, |y|) \le 1$.
+S: - $|x| + |y| \le 1$ is a **diamond**, a square rotated $45^\circ$ with corners on the axes.
+- $x^2 + y^2 \le 1$ is the **disc**.
+- $\max(|x|, |y|) \le 1$ is the **square** $[-1,1]^2$.
+
+The diamond's corners on the axes are why $\ell_1$ penalties (lasso) produce exactly-zero weights (Remark 3.29).
+
+=== q3-049 3.1.5 mcq 1
+Q: What is the unit vector in the direction of $(3, 0, -4)$?
+- [x] $(3/5,\; 0,\; -4/5)$
+- [ ] $(3/7,\; 0,\; -4/7)$
+- [ ] $(1,\; 0,\; -1)$
+- [ ] $(3/25,\; 0,\; -4/25)$
+- [ ] $(3/5,\; 0,\; 4/5)$
+H: Divide by the Euclidean length.
+S: $\|(3, 0, -4)\| = \sqrt{9 + 16} = 5$, so the normalised vector is
+$$\hat{\mathbf{v}} = \frac{\mathbf{v}}{\|\mathbf{v}\|} = \left(\tfrac35,\; 0,\; -\tfrac45\right),$$
+which has length 1 and points the same way. Dividing by the $\ell_1$ norm (7) or by the squared length (25) gives the wrong length, and flipping a sign changes the direction.
+
+=== q3-050 3.1.5 fill 2
+Q: What is the Euclidean distance between $\mathbf{u} = (4, -2, 7)$ and $\mathbf{v} = (1, 2, -5)$?
+A: 13
+H: Distance is $\|\mathbf{u} - \mathbf{v}\|$.
+S: $\mathbf{u} - \mathbf{v} = (3, -4, 12)$, so
+$$\|\mathbf{u} - \mathbf{v}\| = \sqrt{9 + 16 + 144} = \sqrt{169} = 13,$$
+entered as `013`.
+
+=== q3-051 3.1.5 mcq 2
+Q: You add a penalty on a model's weight vector to the loss. Which penalty tends to make **many weights exactly zero**, and why?
+- [x] The $\ell_1$ norm, because the corners of its diamond-shaped unit ball lie on the coordinate axes
+- [ ] The squared $\ell_2$ norm, because the disc is round
+- [ ] The $\ell_\infty$ norm, because it only looks at the largest weight
+- [ ] The squared $\ell_2$ norm, because squaring makes small weights vanish
+- [ ] Any norm, because all norms are equivalent
+H: Remark 3.29 links each norm to a regularisation method.
+S: Remark 3.29: penalising $\|\mathbf{w}\|_1$ tends to make many weights **exactly zero** (lasso regression), because the diamond's corners sit on the axes, where some coordinates are 0. Penalising $\|\mathbf{w}\|_2^2$ shrinks all weights smoothly toward zero but rarely makes them exactly zero (ridge regression, or "weight decay"). The $\ell_\infty$ norm bounds the largest single change, which is how adversarial perturbations are measured.
+
+=== q3-052 3.1.5 mcq 2
+Q: $\|\mathbf{u}\| = 3$ and $\|\mathbf{v}\| = 4$ (Euclidean norms). Which value is **impossible** for $\|\mathbf{u} + \mathbf{v}\|$?
+- [x] $8$
+- [ ] $7$
+- [ ] $5$
+- [ ] $1$
+- [ ] $2.5$
+H: Triangle inequality.
+S: The triangle inequality gives $\|\mathbf{u} + \mathbf{v}\| \le \|\mathbf{u}\| + \|\mathbf{v}\| = 7$, so $8$ is impossible.
+
+All other values in $[1, 7]$ occur. $7$ comes from the same direction, $1$ from opposite directions, and $5$ from perpendicular vectors ($\sqrt{9 + 16}$). The pitfall box reminds you that lengths do **not** simply add: $\|\mathbf{u} + \mathbf{v}\| = 7$ only in the aligned case.
+
+=== q3-053 3.1.5 mcq 2
+Q: In $\mathbb{R}^2$, for which of the three norms $\ell_1, \ell_2, \ell_\infty$ does $\|\mathbf{e}_1 + \mathbf{e}_2\| = \|\mathbf{e}_1\| + \|\mathbf{e}_2\|$ hold?
+- [x] $\ell_1$ only
+- [ ] $\ell_2$ only
+- [ ] $\ell_\infty$ only
+- [ ] All three
+- [ ] None of them
+H: $\mathbf{e}_1 + \mathbf{e}_2 = (1, 1)$, and each $\mathbf{e}_i$ has norm 1 in all three norms.
+S: Each standard basis vector has norm 1 in every $\ell_p$ norm, so the right side is $2$. For $(1, 1)$:
+
+- $\|(1,1)\|_1 = 2$, which equals the right side;
+- $\|(1,1)\|_2 = \sqrt2 \ne 2$;
+- $\|(1,1)\|_\infty = 1 \ne 2$.
+
+So equality holds for $\ell_1$ only, the "taxicab" norm, where walking along $\mathbf{e}_1$ and then $\mathbf{e}_2$ is as short as any route.
+
+=== q3-054 3.1.5 mcq 2
+Q: $\|\mathbf{v}\|_\infty$ is the limit of $\|\mathbf{v}\|_p$ as $p \to \infty$. What is $\lim_{p\to\infty} \|(1, -7, 5)\|_p$?
+- [x] $7$
+- [ ] $13$
+- [ ] $\sqrt{75}$
+- [ ] $1$
+- [ ] $\infty$
+H: For large $p$, the largest $|v_i|^p$ dominates the sum.
+S: $\|(1,-7,5)\|_p = (1 + 7^p + 5^p)^{1/p} = 7\left(1 + (5/7)^p + (1/7)^p\right)^{1/p} \to 7 \cdot 1 = 7$, since the bracket tends to 1 and its $1/p$-th power does too. So the limit is the **largest absolute component**, $\|\mathbf{v}\|_\infty = 7$.
+
+$13$ is the $\ell_1$ norm and $\sqrt{75}$ is the $\ell_2$ norm.
+
+=== q3-055 3.1.5 multi 2
+Q: Which inequalities hold for **every** $\mathbf{v} \in \mathbb{R}^n$? Select all that apply.
+- [x] $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2$
+- [x] $\|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1$
+- [x] $\|\mathbf{v}\|_1 \le n\,\|\mathbf{v}\|_\infty$
+- [ ] $\|\mathbf{v}\|_1 \le \|\mathbf{v}\|_2$
+- [ ] $\|\mathbf{v}\|_2 \le \|\mathbf{v}\|_\infty$
+H: Test each with $\mathbf{v} = (1, 1, \ldots, 1)$.
+S: Proposition 3.27 gives $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1 \le \sqrt n\,\|\mathbf{v}\|_2 \le n\,\|\mathbf{v}\|_\infty$. The third option is also immediate: each of the $n$ terms $|v_i|$ is at most $\|\mathbf{v}\|_\infty$.
+
+The reversed inequalities fail for $\mathbf{v} = (1, 1)$: $\|\mathbf{v}\|_1 = 2 > \sqrt2 = \|\mathbf{v}\|_2$, and $\|\mathbf{v}\|_2 = \sqrt2 > 1 = \|\mathbf{v}\|_\infty$.

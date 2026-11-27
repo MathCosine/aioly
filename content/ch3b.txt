@@ -1,0 +1,764 @@
+# Chapter 3 — Vectors, Matrices, and Linear Maps (3.2–3.3)
+
+=== q3-056 3.2.1 mcq 1
+Q: If $A \in \mathbb{R}^{3 \times 5}$, what is the shape of $A^\top$?
+- [x] $5 \times 3$
+- [ ] $3 \times 5$
+- [ ] $5 \times 5$
+- [ ] $3 \times 3$
+- [ ] $15 \times 1$
+H: The rows of $A$ become the columns of $A^\top$.
+S: By definition $(A^\top)_{ij} = a_{ji}$: the rows of $A$ become the columns of $A^\top$. A $3 \times 5$ matrix therefore transposes to $5 \times 3$.
+
+=== q3-057 3.2.1 mcq 1
+Q: A dataset has 200 houses, each described by 3 features. Using the book's data matrix convention, the data matrix $X$ is:
+- [x] $200 \times 3$, with row $i$ the feature vector of house $i$
+- [ ] $3 \times 200$, with column $i$ the feature vector of house $i$
+- [ ] $200 \times 200$
+- [ ] $3 \times 3$
+- [ ] $600 \times 1$
+H: Rows are examples, columns are features.
+S: Remark 3.32: a dataset of $n$ examples with $d$ features is stored as $X \in \mathbb{R}^{n \times d}$. **Row $i$ is example $i$** (written $\mathbf{x}_i^\top$), and column $j$ is feature $j$ across all examples. Here $n = 200$ and $d = 3$. pandas, scikit-learn and PyTorch use the same layout.
+
+=== q3-058 3.2.1 multi 2
+Q: Which of these matrices are **symmetric**? Select all that apply.
+- [x] $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$
+- [x] $I_3$
+- [x] $\operatorname{diag}(1, 2, 3)$
+- [ ] $\begin{bmatrix} 1 & 2 \\ -2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$
+H: Symmetric means $a_{ij} = a_{ji}$: the matrix mirrors across its diagonal.
+S: A matrix is symmetric when $A^\top = A$, that is, $a_{ij} = a_{ji}$.
+
+- $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ has $a_{12} = a_{21} = 2$, so it is symmetric.
+- The identity and every diagonal matrix are symmetric, since all off-diagonal entries are 0.
+- $\begin{bmatrix} 1 & 2 \\ -2 & 1 \end{bmatrix}$ has $a_{12} = 2 \ne -2 = a_{21}$.
+- $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ has $a_{12} = 1 \ne 0 = a_{21}$.
+
+=== q3-059 3.2.1 mcq 1
+Q: Which matrix is **upper triangular**?
+- [x] $\begin{bmatrix} 1 & 2 & 3 \\ 0 & 4 & 5 \\ 0 & 0 & 6 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 & 0 \\ 2 & 4 & 0 \\ 3 & 5 & 6 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 0 & 1 \\ 0 & 1 & 0 \\ 1 & 0 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \\ 0 & 0 & 9 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$
+H: Upper triangular: $a_{ij} = 0$ whenever $i > j$, i.e. everything **below** the diagonal is zero.
+S: Upper triangular means every entry below the diagonal is 0 ($a_{ij} = 0$ for $i > j$). Only the first matrix qualifies.
+
+- The second is **lower** triangular.
+- The third (the anti-diagonal) has nonzero entries below the diagonal.
+- The fourth has $a_{21} = 4 \ne 0$.
+- The fifth has $a_{21} = 3 \ne 0$.
+
+=== q3-060 3.2.1 mcq 2
+Q: For an arbitrary $A \in \mathbb{R}^{m \times n}$ with $m \ne n$, which of these is **always** defined and symmetric?
+- [x] $A^\top A$
+- [ ] $A + A^\top$
+- [ ] $A - A^\top$
+- [ ] $AA$
+- [ ] $A$ itself
+H: Check the shapes first, then use $(XY)^\top = Y^\top X^\top$.
+S: $A^\top A$ is $(n \times m)(m \times n) = n \times n$, so it is always defined, and
+$$(A^\top A)^\top = A^\top (A^\top)^\top = A^\top A,$$
+using the order-reversing transpose rule (Theorem 3.39(v)). So it is symmetric.
+
+$A + A^\top$ and $A - A^\top$ need $A$ and $A^\top$ to have the same shape, which requires $m = n$. $AA$ needs $n = m$ too. Matrices like $X^\top X$ (a Gram or covariance-type matrix) are symmetric for exactly this reason.
+
+=== q3-061 3.2.1 fill 1
+Q: For $A = \begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{bmatrix}$, what is the entry $(A^\top)_{31}$?
+A: 3
+H: $(A^\top)_{ij} = a_{ji}$.
+S: $(A^\top)_{31} = a_{13}$, the entry in row 1 and column 3 of $A$, which is $3$. Entered as `003`.
+
+=== q3-062 3.2.1 mcq 1
+Q: In a data matrix $X \in \mathbb{R}^{n \times d}$, what does column $j$ contain?
+- [x] The value of feature $j$ for every one of the $n$ examples
+- [ ] All $d$ features of example $j$
+- [ ] The label of example $j$
+- [ ] The average of feature $j$
+- [ ] The $j$-th weight of the model
+H: Rows are examples.
+S: With rows as examples and columns as features, **column $j$ is feature $j$ across all examples**: a vector in $\mathbb{R}^n$. Row $i$ holds all $d$ features of example $i$. Statistics such as the mean of a feature are computed down a column.
+
+=== q3-063 3.2.2 mcq 1
+Q: Compute $A\mathbf{x}$ for $A = \begin{bmatrix} 2 & 1 \\ 0 & 3 \\ 1 & -1 \end{bmatrix}$ and $\mathbf{x} = (1, 2)$.
+- [x] $(4,\; 6,\; -1)$
+- [ ] $(4,\; 6,\; 1)$
+- [ ] $(2,\; 6,\; -2)$
+- [ ] $(3,\; 4)$
+- [ ] Undefined: the shapes do not match
+H: Row view: each output component is a row of $A$ dotted with $\mathbf{x}$.
+S: $A$ is $3 \times 2$ and $\mathbf{x} \in \mathbb{R}^2$, so $A\mathbf{x} \in \mathbb{R}^3$. Using the row view:
+
+- $(2, 1)\cdot(1, 2) = 4$;
+- $(0, 3)\cdot(1, 2) = 6$;
+- $(1, -1)\cdot(1, 2) = -1$.
+
+Column view check: $1 \cdot (2, 0, 1) + 2 \cdot (1, 3, -1) = (4, 6, -1)$.
+
+=== q3-064 3.2.2 mcq 1
+Q: For any $A \in \mathbb{R}^{m \times 3}$, what is $A\mathbf{e}_2$, where $\mathbf{e}_2 = (0, 1, 0)$?
+- [x] The second column of $A$
+- [ ] The second row of $A$
+- [ ] The sum of the columns of $A$
+- [ ] The diagonal entry $a_{22}$
+- [ ] The zero vector
+H: Column view: $A\mathbf{x} = x_1\mathbf{a}_1 + x_2\mathbf{a}_2 + x_3\mathbf{a}_3$.
+S: By the column view, $A\mathbf{e}_2 = 0\cdot\mathbf{a}_1 + 1\cdot\mathbf{a}_2 + 0\cdot\mathbf{a}_3 = \mathbf{a}_2$, the **second column**. This simple fact is the key to Theorem 3.46: the columns of a matrix are where the standard basis vectors go.
+
+=== q3-065 3.2.2 mcq 2
+Q: $A$ has columns $\mathbf{a}_1, \mathbf{a}_2, \mathbf{a}_3$. For which $\mathbf{x}$ is $A\mathbf{x} = 2\mathbf{a}_1 - \mathbf{a}_2 + 3\mathbf{a}_3$?
+- [x] $\mathbf{x} = (2, -1, 3)$
+- [ ] $\mathbf{x} = (3, -1, 2)$
+- [ ] $\mathbf{x} = (1, 1, 1)$
+- [ ] $\mathbf{x} = (2, 1, 3)$
+- [ ] It depends on the entries of $A$.
+H: In the column view, the entries of $\mathbf{x}$ are the weights on the columns.
+S: The column view says $A\mathbf{x} = x_1\mathbf{a}_1 + x_2\mathbf{a}_2 + x_3\mathbf{a}_3$. Matching weights gives $\mathbf{x} = (2, -1, 3)$, whatever the entries of $A$ are.
+
+=== q3-066 3.2.2 mcq 1
+Q: If $A \in \mathbb{R}^{4 \times 3}$, then for $A\mathbf{x}$ to be defined, $\mathbf{x}$ must be in ___, and $A\mathbf{x}$ lies in ___.
+- [x] $\mathbb{R}^3$; $\mathbb{R}^4$
+- [ ] $\mathbb{R}^4$; $\mathbb{R}^3$
+- [ ] $\mathbb{R}^3$; $\mathbb{R}^3$
+- [ ] $\mathbb{R}^4$; $\mathbb{R}^4$
+- [ ] $\mathbb{R}^{12}$; $\mathbb{R}$
+H: The number of columns must equal the length of $\mathbf{x}$.
+S: $(A\mathbf{x})_i = \sum_{j=1}^{n} a_{ij}x_j$ needs one $x_j$ per **column**, so $\mathbf{x} \in \mathbb{R}^3$. There is one output per **row**, so $A\mathbf{x} \in \mathbb{R}^4$. In shapes: $(4 \times 3)(3 \times 1) = 4 \times 1$.
+
+=== q3-067 3.2.2 fill 2
+Q: A linear model has weights $\mathbf{w} = (3, 2)$ and data matrix $X = \begin{bmatrix} 1 & 2 \\ 3 & 1 \\ 2 & 4 \end{bmatrix}$. What is the **sum** of the three predictions in $X\mathbf{w}$?
+A: 32
+H: Row view: prediction $i$ is $\mathbf{x}_i\cdot\mathbf{w}$.
+S: Each prediction is a row of $X$ dotted with $\mathbf{w}$:
+$$X\mathbf{w} = \begin{bmatrix} 1\cdot3 + 2\cdot2 \\ 3\cdot3 + 1\cdot2 \\ 2\cdot3 + 4\cdot2 \end{bmatrix} = \begin{bmatrix} 7 \\ 11 \\ 14 \end{bmatrix}.$$
+The sum is $7 + 11 + 14 = 32$, entered as `032`. This is the book's point: $X\mathbf{w}$ computes all $n$ predictions at once.
+
+=== q3-068 3.2.2 mcq 1
+Q: As $\mathbf{x}$ ranges over all of $\mathbb{R}^n$, the set of all possible outputs $A\mathbf{x}$ is exactly:
+- [x] The span of the columns of $A$
+- [ ] The span of the rows of $A$
+- [ ] All of $\mathbb{R}^m$, always
+- [ ] The set of columns of $A$
+- [ ] The diagonal of $A$
+H: Column view.
+S: By the column view, $A\mathbf{x} = x_1\mathbf{a}_1 + \cdots + x_n\mathbf{a}_n$ is a linear combination of the columns, and every combination arises from some $\mathbf{x}$. So the set of outputs is $\operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_n\}$, which the book later calls the **column space**. It is all of $\mathbb{R}^m$ only when the columns span $\mathbb{R}^m$.
+
+=== q3-069 3.2.2 mcq 2
+Q: For $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, which vector $\mathbf{b}$ can be written as $A\mathbf{x}$ for some $\mathbf{x}$?
+- [x] $(3, 6)$
+- [ ] $(1, 1)$
+- [ ] $(2, 1)$
+- [ ] $(0, 1)$
+- [ ] $(1, 3)$
+H: Both columns point in the same direction.
+S: The columns are $(1, 2)$ and $(2, 4) = 2(1, 2)$, so every output $A\mathbf{x} = (x_1 + 2x_2)(1, 2)$ is a multiple of $(1, 2)$. Among the options only $(3, 6) = 3(1, 2)$ is such a multiple. For example, $\mathbf{x} = (3, 0)$ or $(1, 1)$ gives it. The others are off the line, so $A\mathbf{x} = \mathbf{b}$ has no solution for them.
+
+=== q3-070 3.2.2 mcq 2
+Q: Every row of $A \in \mathbb{R}^{5 \times 5}$ sums to $2$. What is $A\mathbf{1}$, where $\mathbf{1}$ is the all-ones vector?
+- [x] The vector $(2, 2, 2, 2, 2)$
+- [ ] The vector $(1, 1, 1, 1, 1)$
+- [ ] The number $10$
+- [ ] The first column of $A$
+- [ ] It depends on the individual entries.
+H: Row view: $(A\mathbf{1})_i = \mathbf{r}_i \cdot \mathbf{1}$.
+S: In the row view, component $i$ of $A\mathbf{1}$ is $\mathbf{r}_i\cdot\mathbf{1} = \sum_j a_{ij}$, the sum of row $i$. Every row sums to 2, so $A\mathbf{1} = 2\cdot\mathbf{1} = (2, 2, 2, 2, 2)$. (In Chapter 6 language, $\mathbf{1}$ is an eigenvector with eigenvalue 2.)
+
+=== q3-071 3.2.3 mcq 1
+Q: If $\mathbf{u} \in \mathbb{R}^{4}$ and $\mathbf{v} \in \mathbb{R}^{3}$ (column vectors), what is the shape of the outer product $\mathbf{u}\mathbf{v}^\top$?
+- [x] $4 \times 3$
+- [ ] $3 \times 4$
+- [ ] $1 \times 1$
+- [ ] Undefined
+- [ ] $7 \times 1$
+H: $\mathbf{u}$ is $4 \times 1$ and $\mathbf{v}^\top$ is $1 \times 3$.
+S: Shape rule: $(4 \times 1)(1 \times 3) = 4 \times 3$, since the inner dimension 1 disappears. Its entries are $u_iv_j$, and every column is a multiple of $\mathbf{u}$. The inner product $\mathbf{u}^\top\mathbf{v}$ would need equal lengths and gives a $1 \times 1$ matrix.
+
+=== q3-072 3.2.3 mcq 1
+Q: Compute $AB$ for $A = \begin{bmatrix} 1 & 0 \\ 2 & 1 \end{bmatrix}$ and $B = \begin{bmatrix} 3 & 1 \\ 0 & 2 \end{bmatrix}$.
+- [x] $\begin{bmatrix} 3 & 1 \\ 6 & 4 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 5 & 1 \\ 4 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 0 \\ 0 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 1 \\ 6 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$
+H: Entry $(i, j)$ is row $i$ of $A$ dotted with column $j$ of $B$.
+S: Entry view, $(AB)_{ij} = \mathbf{r}_i\cdot\mathbf{b}_j$:
+
+- $(1,0)\cdot(3,0) = 3$ and $(1,0)\cdot(1,2) = 1$;
+- $(2,1)\cdot(3,0) = 6$ and $(2,1)\cdot(1,2) = 4$.
+
+So $AB = \begin{bmatrix} 3 & 1 \\ 6 & 4 \end{bmatrix}$. The option $\begin{bmatrix} 5 & 1 \\ 4 & 2 \end{bmatrix}$ is $BA$, a reminder that $AB \ne BA$. The option $\begin{bmatrix} 3 & 0 \\ 0 & 2 \end{bmatrix}$ is the elementwise product $A \odot B$.
+
+=== q3-073 3.2.3 fill 2
+Q: For $A = \begin{bmatrix} 1 & 2 & 0 \\ -1 & 3 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 2 & 1 \\ 0 & 5 \\ 3 & -2 \end{bmatrix}$, what is the entry $(AB)_{12}$?
+A: 11
+H: Row 1 of $A$ dotted with column 2 of $B$.
+S: $(AB)_{12} = \mathbf{r}_1\cdot\mathbf{b}_2 = (1, 2, 0)\cdot(1, 5, -2) = 1 + 10 + 0 = 11$, entered as `011`. The full product is $AB = \begin{bmatrix} 2 & 11 \\ 10 & 6 \end{bmatrix}$, a $2 \times 2$ matrix since $(2 \times 3)(3 \times 2) = 2 \times 2$.
+
+=== q3-074 3.2.3 mcq 2
+Q: For square matrices $A, B$ of the same size, $(A + B)^2$ equals:
+- [x] $A^2 + AB + BA + B^2$
+- [ ] $A^2 + 2AB + B^2$
+- [ ] $A^2 + B^2$
+- [ ] $A^2 + 2BA + B^2$
+- [ ] $(A^2 + B^2)^\top$
+H: Expand $(A + B)(A + B)$ with distributivity, but keep the order of every product.
+S: By distributivity,
+$$(A+B)^2 = (A+B)(A+B) = A^2 + AB + BA + B^2.$$
+Since usually $AB \ne BA$, the two middle terms cannot be combined into $2AB$. That only works when $A$ and $B$ commute. This is the first bullet of the book's "matrix algebra is not number algebra" pitfall.
+
+=== q3-075 3.2.3 mcq 2
+Q: Let $N = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$. Which statement is true?
+- [x] $N^2 = 0$ even though $N \ne 0$
+- [ ] $N^2 = N$
+- [ ] $N^2 = I$
+- [ ] $N^2 = N^\top$
+- [ ] $N^2$ is undefined because $N$ has a zero row
+H: Multiply it out, or think of where $N$ sends $\mathbf{e}_1$ and $\mathbf{e}_2$.
+S: $$N^2 = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} = \begin{bmatrix} 0 & 0 \\ 0 & 0 \end{bmatrix}.$$
+As a map, $N$ sends $\mathbf{e}_2 \mapsto \mathbf{e}_1$ and $\mathbf{e}_1 \mapsto \mathbf{0}$, so applying it twice sends everything to $\mathbf{0}$. This shows that **$AB = 0$ does not imply $A = 0$ or $B = 0$**: there is no cancellation for matrices.
+
+=== q3-076 3.2.3 mcq 2
+Q: For matrices whose shapes allow the products, $(ABC)^\top$ equals:
+- [x] $C^\top B^\top A^\top$
+- [ ] $A^\top B^\top C^\top$
+- [ ] $CBA$
+- [ ] $B^\top A^\top C^\top$
+- [ ] $(ABC)$
+H: Apply $(XY)^\top = Y^\top X^\top$ twice.
+S: Group as $(AB)C$:
+$$(ABC)^\top = C^\top (AB)^\top = C^\top B^\top A^\top.$$
+The transpose **reverses the order**. Without transposes, $CBA$ would not even have compatible shapes in general.
+
+=== q3-077 3.2.3 fill 2
+Q: Let $\mathbf{u} = (1, 2, 3)$ and $\mathbf{v} = (4, 5)$. What is the **sum of all entries** of the outer product $\mathbf{u}\mathbf{v}^\top$?
+A: 54
+H: The entries are $u_iv_j$. Factor the double sum.
+S: The $(i, j)$ entry of $\mathbf{u}\mathbf{v}^\top$ is $u_iv_j$, so the sum of all entries is
+$$\sum_{i}\sum_{j} u_iv_j = \Big(\sum_i u_i\Big)\Big(\sum_j v_j\Big) = 6 \cdot 9 = 54,$$
+entered as `054`. Explicitly, $\mathbf{u}\mathbf{v}^\top = \begin{bmatrix} 4 & 5 \\ 8 & 10 \\ 12 & 15 \end{bmatrix}$. Every column is a multiple of $\mathbf{u}$.
+
+=== q3-078 3.2.3 mcq 2
+Q: $B = [\mathbf{b}_1 \;\; \mathbf{b}_2 \;\; \mathbf{b}_3]$ has third column $\mathbf{b}_3 = \mathbf{b}_1 + \mathbf{b}_2$. What can you say about $AB$?
+- [x] Its third column equals the sum of its first two columns.
+- [ ] Its third row equals the sum of its first two rows.
+- [ ] $AB = 0$.
+- [ ] $AB$ is undefined.
+- [ ] Nothing, without knowing $A$.
+H: Column view of $AB$: column $j$ of $AB$ is $A\mathbf{b}_j$.
+S: By the column view (Theorem 3.37(2)), $AB = [A\mathbf{b}_1 \;\; A\mathbf{b}_2 \;\; A\mathbf{b}_3]$: $A$ acts on each column separately. Then
+$$A\mathbf{b}_3 = A(\mathbf{b}_1 + \mathbf{b}_2) = A\mathbf{b}_1 + A\mathbf{b}_2,$$
+so the third column of $AB$ is the sum of its first two, for **any** $A$. Linear relations among the columns of $B$ carry over to $AB$.
+
+=== q3-079 3.2.3 mcq 2
+Q: In the outer-product view, $AB = \sum_{k} \mathbf{a}_k \mathbf{s}_k^\top$ for $A \in \mathbb{R}^{m \times n}$ and $B \in \mathbb{R}^{n \times p}$. How many terms are in the sum, and what is the shape of each?
+- [x] $n$ terms, each $m \times p$
+- [ ] $m$ terms, each $n \times p$
+- [ ] $p$ terms, each $m \times n$
+- [ ] $mp$ terms, each $1 \times 1$
+- [ ] $n$ terms, each $1 \times 1$
+H: $\mathbf{a}_k$ is a column of $A$; $\mathbf{s}_k^\top$ is the matching row of $B$.
+S: The index $k$ runs over the shared inner dimension, $k = 1, \ldots, n$, so there are $n$ terms. Each $\mathbf{a}_k \in \mathbb{R}^m$ (a column of $A$) times $\mathbf{s}_k^\top \in \mathbb{R}^{1 \times p}$ (a row of $B$) is an $m \times p$ outer product, matching the shape of $AB$. Example 3.38 shows this with $n = 2$.
+
+=== q3-080 3.2.3 multi 2
+Q: Let $A \in \mathbb{R}^{2 \times 3}$, $B \in \mathbb{R}^{3 \times 3}$ and $C \in \mathbb{R}^{2 \times 2}$. Which products are defined? Select all that apply.
+- [x] $AB$
+- [x] $CA$
+- [x] $A^\top C$
+- [ ] $BA$
+- [ ] $AC$
+- [ ] $BC$
+H: $(m \times n)(n' \times p)$ needs $n = n'$.
+S: Check the inner dimensions:
+
+| product | shapes | defined? |
+|---|---|---|
+| $AB$ | $(2\times3)(3\times3)$ | yes, $2\times3$ |
+| $CA$ | $(2\times2)(2\times3)$ | yes, $2\times3$ |
+| $A^\top C$ | $(3\times2)(2\times2)$ | yes, $3\times2$ |
+| $BA$ | $(3\times3)(2\times3)$ | no: $3 \ne 2$ |
+| $AC$ | $(2\times3)(2\times2)$ | no: $3 \ne 2$ |
+| $BC$ | $(3\times3)(2\times2)$ | no |
+
+=== q3-081 3.2.3 fill 2
+Q: Let $A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. What is the top-right entry of $A^{100}$?
+A: 100
+H: Compute $A^2$ and $A^3$ and spot the pattern; then prove it by induction.
+S: $A^2 = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$ and $A^3 = \begin{bmatrix} 1 & 3 \\ 0 & 1 \end{bmatrix}$. The claim is $A^k = \begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}$. The induction step:
+$$A^{k+1} = A^kA = \begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 1 & k + 1 \\ 0 & 1 \end{bmatrix}.$$
+So the top-right entry of $A^{100}$ is $100$. Geometrically, $A$ is a horizontal shear by 1, and shearing 100 times is a shear by 100.
+
+=== q3-082 3.2.3 multi 2
+Q: Which statements hold for **all** $n \times n$ matrices $A, B, C$? Select all that apply.
+- [x] $(AB)C = A(BC)$
+- [x] $A(B + C) = AB + AC$
+- [x] $I_nA = A$
+- [ ] $AB = BA$
+- [ ] If $AB = 0$ then $A = 0$ or $B = 0$
+- [ ] $(AB)^\top = A^\top B^\top$
+H: Associativity and distributivity survive; commutativity, cancellation and the "naive" transpose rule do not.
+S: Theorem 3.39 gives associativity, distributivity and $I_nA = A$. The pitfall box gives counterexamples to the rest.
+
+- No commutativity: $\begin{bmatrix}1&0\\2&1\end{bmatrix}\begin{bmatrix}3&1\\0&2\end{bmatrix} \ne \begin{bmatrix}3&1\\0&2\end{bmatrix}\begin{bmatrix}1&0\\2&1\end{bmatrix}$.
+- No cancellation: $N^2 = 0$ for $N = \begin{bmatrix}0&1\\0&0\end{bmatrix} \ne 0$.
+- The transpose reverses order: $(AB)^\top = B^\top A^\top$, which generally differs from $A^\top B^\top$.
+
+=== q3-083 3.2.3 mcq 2
+Q: In the row view of a matrix product, row $i$ of $AB$ is:
+- [x] A linear combination of the rows of $B$, with weights taken from row $i$ of $A$
+- [ ] A linear combination of the columns of $A$, with weights from column $i$ of $B$
+- [ ] Row $i$ of $A$ times row $i$ of $B$, entry by entry
+- [ ] The dot product of row $i$ of $A$ with row $i$ of $B$
+- [ ] Column $i$ of $B$
+H: $\mathbf{r}_i^\top B = \sum_k a_{ik}\,\mathbf{s}_k^\top$.
+S: Theorem 3.37(3): row $i$ of $AB$ is $\mathbf{r}_i^\top B$. Writing $B$ by its rows $\mathbf{s}_k^\top$,
+$$\mathbf{r}_i^\top B = a_{i1}\mathbf{s}_1^\top + a_{i2}\mathbf{s}_2^\top + \cdots + a_{in}\mathbf{s}_n^\top,$$
+a combination of the **rows of $B$** weighted by the entries of row $i$ of $A$. This mirrors the column view, where column $j$ of $AB$ is a combination of the columns of $A$.
+
+=== q3-084 3.2.4 fill 1
+Q: What is $\operatorname{tr}\begin{bmatrix} 3 & 1 & 4 \\ 1 & 5 & 9 \\ 2 & 6 & 5 \end{bmatrix}$?
+A: 13
+H: Add the diagonal entries.
+S: The trace is the sum of the diagonal: $3 + 5 + 5 = 13$, entered as `013`.
+
+=== q3-085 3.2.4 mcq 2
+Q: $A \in \mathbb{R}^{2 \times 5}$ and $B \in \mathbb{R}^{5 \times 2}$, and $\operatorname{tr}(AB) = 7$. What is $\operatorname{tr}(BA)$?
+- [x] $7$
+- [ ] It is undefined, because $BA$ is $5 \times 5$ and $AB$ is $2 \times 2$
+- [ ] $7 \cdot 5/2$
+- [ ] $0$
+- [ ] It cannot be determined from the information given
+H: Theorem 3.41 does not require the two products to have the same shape.
+S: $AB$ is $2 \times 2$ and $BA$ is $5 \times 5$. Both are square, so both traces are defined, and the cyclic property (Theorem 3.41) gives $\operatorname{tr}(BA) = \operatorname{tr}(AB) = 7$. Both equal $\sum_{i,k} a_{ik}b_{ki}$.
+
+=== q3-086 3.2.4 mcq 2
+Q: Which of these always equals $\operatorname{tr}(ABC)$ for square $n \times n$ matrices?
+- [x] $\operatorname{tr}(CAB)$
+- [ ] $\operatorname{tr}(ACB)$
+- [ ] $\operatorname{tr}(BAC)$
+- [ ] $\operatorname{tr}(CBA)$
+- [ ] $\operatorname{tr}(A)\operatorname{tr}(B)\operatorname{tr}(C)$
+H: Only *cyclic* shifts are allowed: move the last factor to the front, or the first to the end.
+S: The cyclic property gives $\operatorname{tr}(ABC) = \operatorname{tr}(BCA) = \operatorname{tr}(CAB)$, rotating the factors as if on a circle. $ACB$, $BAC$ and $CBA$ are **not** cyclic rotations of $ABC$; they swap two neighbours. Their traces generally differ, as the book warns: "in general $\operatorname{tr}(ABC) \ne \operatorname{tr}(ACB)$". The trace is not multiplicative either.
+
+=== q3-087 3.2.4 fill 2
+Q: What is the Frobenius norm $\|A\|_F$ of $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$?
+A: 5
+H: Treat the matrix as a long vector of entries.
+S: $$\|A\|_F = \sqrt{\textstyle\sum_{i,j} a_{ij}^2} = \sqrt{1 + 4 + 4 + 16} = \sqrt{25} = 5,$$
+entered as `005`. Equivalently, $\|A\|_F^2 = \operatorname{tr}(A^\top A)$.
+
+=== q3-088 3.2.4 mcq 2
+Q: The trace trick (Corollary 3.42) rewrites the scalar $\mathbf{x}^\top A\mathbf{x}$ as $\operatorname{tr}(A\,M)$. What is $M$?
+- [x] $\mathbf{x}\mathbf{x}^\top$
+- [ ] $\mathbf{x}^\top\mathbf{x}$
+- [ ] $A^\top$
+- [ ] $I$
+- [ ] $\mathbf{x}$
+H: A $1 \times 1$ matrix equals its own trace; then cycle.
+S: $$\mathbf{x}^\top A\mathbf{x} = \operatorname{tr}\big(\mathbf{x}^\top (A\mathbf{x})\big) = \operatorname{tr}\big((A\mathbf{x})\mathbf{x}^\top\big) = \operatorname{tr}\big(A\,\mathbf{x}\mathbf{x}^\top\big).$$
+So $M = \mathbf{x}\mathbf{x}^\top$, the $n \times n$ outer product. Summing over data points turns $\sum_i \mathbf{x}_i^\top A\mathbf{x}_i$ into $\operatorname{tr}\big(A\sum_i\mathbf{x}_i\mathbf{x}_i^\top\big)$, which is how covariance matrices enter PCA and Gaussian MLE derivations.
+
+=== q3-089 3.2.4 fill 2
+Q: For $\mathbf{x} = (1, 2)$ and $A = \begin{bmatrix} 2 & 0 \\ 1 & 3 \end{bmatrix}$, compute $\mathbf{x}^\top A\mathbf{x}$.
+A: 16
+H: First $A\mathbf{x}$, then dot with $\mathbf{x}$.
+S: $A\mathbf{x} = (2\cdot1 + 0\cdot2,\; 1\cdot1 + 3\cdot2) = (2, 7)$, so $\mathbf{x}^\top A\mathbf{x} = (1, 2)\cdot(2, 7) = 2 + 14 = 16$, entered as `016`.
+
+Check with the trace trick: $\mathbf{x}\mathbf{x}^\top = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ and $A\mathbf{x}\mathbf{x}^\top = \begin{bmatrix} 2 & 4 \\ 7 & 14 \end{bmatrix}$, whose trace is $2 + 14 = 16$.
+
+=== q3-090 3.2.4 mcq 1
+Q: For any square matrix $A$, what is $\operatorname{tr}(A - A^\top)$?
+- [x] $0$
+- [ ] $2\operatorname{tr}(A)$
+- [ ] $\operatorname{tr}(A)^2$
+- [ ] It depends on whether $A$ is symmetric
+- [ ] $-\operatorname{tr}(A)$
+H: The trace is linear, and transposing does not change the diagonal.
+S: By linearity, $\operatorname{tr}(A - A^\top) = \operatorname{tr}(A) - \operatorname{tr}(A^\top)$. Transposing leaves the diagonal in place, so $\operatorname{tr}(A^\top) = \operatorname{tr}(A)$ and the difference is $0$ for **every** square $A$. Indeed $A - A^\top$ has zero diagonal.
+
+=== q3-091 3.2.4 fill 2
+Q: Compute the Frobenius inner product $\langle A, B\rangle_F$ for $A = \begin{bmatrix} 1 & 0 \\ 2 & 1 \end{bmatrix}$ and $B = \begin{bmatrix} 3 & 1 \\ 1 & 1 \end{bmatrix}$.
+A: 6
+H: Multiply matching entries and add: it is the dot product of the matrices as long vectors.
+S: $$\langle A, B\rangle_F = \sum_{i,j} a_{ij}b_{ij} = 1\cdot3 + 0\cdot1 + 2\cdot1 + 1\cdot1 = 6,$$
+entered as `006`. This equals $\operatorname{tr}(A^\top B)$ by Proposition 3.44.
+
+=== q3-092 3.2.4 mcq 3
+Q: A real matrix $A \in \mathbb{R}^{m \times n}$ satisfies $A^\top A = 0$. What can you conclude?
+- [x] $A = 0$
+- [ ] $A$ is orthogonal
+- [ ] $A$ is symmetric but possibly nonzero
+- [ ] $A$ has a zero row, but not necessarily all zeros
+- [ ] Nothing: $N = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ is a counterexample
+H: Take the trace of both sides and use Proposition 3.44.
+S: Taking traces, $0 = \operatorname{tr}(A^\top A) = \|A\|_F^2 = \sum_{i,j} a_{ij}^2$. A sum of squares of real numbers is zero only if every term is zero, so $A = 0$.
+
+The matrix $N$ has $N^2 = 0$, but $N^\top N = \begin{bmatrix} 0 & 0 \\ 0 & 1 \end{bmatrix} \ne 0$, so it is not a counterexample. With the transpose in place, the "no cancellation" pitfall disappears.
+
+=== q3-093 3.2.4 mcq 1
+Q: For $\mathbf{x} = (1, -2, 2)$, what is $\operatorname{tr}(\mathbf{x}\mathbf{x}^\top)$?
+- [x] $9$
+- [ ] $1$
+- [ ] $3$
+- [ ] $-1$
+- [ ] It is undefined because $\mathbf{x}\mathbf{x}^\top$ is not square
+H: The diagonal entries of $\mathbf{x}\mathbf{x}^\top$ are $x_i^2$.
+S: The $(i,i)$ entry of $\mathbf{x}\mathbf{x}^\top$ is $x_i^2$, so
+$$\operatorname{tr}(\mathbf{x}\mathbf{x}^\top) = \sum_i x_i^2 = 1 + 4 + 4 = 9 = \|\mathbf{x}\|^2.$$
+This is also the cyclic property: $\operatorname{tr}(\mathbf{x}\mathbf{x}^\top) = \operatorname{tr}(\mathbf{x}^\top\mathbf{x})$. $\mathbf{x}\mathbf{x}^\top$ is $3 \times 3$, which is square.
+
+=== q3-094 3.2.5 mcq 1
+Q: For $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$, what is the Hadamard product $A \odot B$?
+- [x] $\begin{bmatrix} 0 & 2 \\ 3 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ 4 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 4 \\ 1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 3 \\ 2 & 4 \end{bmatrix}$
+- [ ] $5$
+H: $(A \odot B)_{ij} = a_{ij}b_{ij}$, entry by entry.
+S: Multiply matching entries: $(1\cdot0,\; 2\cdot1;\; 3\cdot1,\; 4\cdot0)$, giving $\begin{bmatrix} 0 & 2 \\ 3 & 0 \end{bmatrix}$.
+
+Compare the matrix product $AB = \begin{bmatrix} 2 & 1 \\ 4 & 3 \end{bmatrix}$ (swapping the columns of $A$) and $BA = \begin{bmatrix} 3 & 4 \\ 1 & 2 \end{bmatrix}$ (swapping the rows). The Hadamard product is a completely different operation.
+
+=== q3-095 3.2.5 mcq 1
+Q: In NumPy, `A` and `B` are $3 \times 3$ arrays. Which expression computes the **matrix product** $AB$?
+- [x] `A @ B`
+- [ ] `A * B`
+- [ ] `A ** B`
+- [ ] `A . B`
+- [ ] `A x B`
+H: One of the two common operators is elementwise.
+S: In NumPy, **`A @ B` is the matrix product** and **`A * B` is the Hadamard (elementwise) product**. Confusing them is one of the most common bugs (§5.1.4). For square arrays both run without error, which is exactly why the bug is easy to miss.
+
+=== q3-096 3.2.5 mcq 2
+Q: For matrices of the same shape, which statement about the Hadamard product is true?
+- [x] $A \odot B = B \odot A$ always.
+- [ ] $A \odot B = AB$ whenever both are defined.
+- [ ] $A \odot I = A$ for every square $A$.
+- [ ] $A \odot B$ requires the number of columns of $A$ to equal the number of rows of $B$.
+- [ ] $\operatorname{tr}(A \odot B) = \operatorname{tr}(A)\operatorname{tr}(B)$.
+H: Each entry is a product of two real numbers.
+S: $(A \odot B)_{ij} = a_{ij}b_{ij} = b_{ij}a_{ij}$, so the Hadamard product **commutes**, unlike the matrix product.
+
+- $A \odot I$ keeps only the diagonal of $A$, so it is $A$ only if $A$ is diagonal.
+- The shape requirement is "same shape", not inner dimensions matching.
+- With $A = B = I_2$, $\operatorname{tr}(A \odot B) = 2$ but $\operatorname{tr}(A)\operatorname{tr}(B) = 4$.
+
+=== q3-097 3.2.5 fill 2
+Q: For $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 5 & 6 \\ 7 & 8 \end{bmatrix}$, what is the sum of all entries of $A \odot B$?
+A: 70
+H: This sum has another name from §3.2.4.
+S: $A \odot B = \begin{bmatrix} 5 & 12 \\ 21 & 32 \end{bmatrix}$, and $5 + 12 + 21 + 32 = 70$, entered as `070`. The sum of the entries of $A \odot B$ is exactly the Frobenius inner product $\langle A, B\rangle_F = \operatorname{tr}(A^\top B)$.
+
+=== q3-098 3.3.1 mcq 1
+Q: A linear map $T : \mathbb{R}^2 \to \mathbb{R}^2$ sends $\mathbf{e}_1 \mapsto (2, 1)$ and $\mathbf{e}_2 \mapsto (-1, 3)$. What is its matrix?
+- [x] $\begin{bmatrix} 2 & -1 \\ 1 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 1 \\ -1 & 3 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 3 & -1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 0 \\ 0 & 3 \end{bmatrix}$
+- [ ] It cannot be determined from two images.
+H: The images of the basis vectors are the **columns**.
+S: By Theorem 3.46, column $j$ of the matrix is $T(\mathbf{e}_j)$:
+$$A = \big[\,T(\mathbf{e}_1)\;\; T(\mathbf{e}_2)\,\big] = \begin{bmatrix} 2 & -1 \\ 1 & 3 \end{bmatrix}.$$
+Writing the images as rows instead gives the transpose, which is the classic mistake. Two images are enough, because linearity determines $T$ on every $\mathbf{x} = x_1\mathbf{e}_1 + x_2\mathbf{e}_2$.
+
+=== q3-099 3.3.1 mcq 1
+Q: Which matrix reflects the plane across the line $x_2 = x_1$?
+- [x] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} -1 & 0 \\ 0 & -1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$
+H: Where do $\mathbf{e}_1$ and $\mathbf{e}_2$ go under this reflection?
+S: Reflecting across $x_2 = x_1$ swaps the coordinates: $\mathbf{e}_1 = (1, 0) \mapsto (0, 1)$ and $\mathbf{e}_2 \mapsto (1, 0)$. Those images are the columns, giving $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$.
+
+The others are the reflection across the $x_1$-axis, rotation by $90^\circ$, rotation by $180^\circ$, and a rank-one map.
+
+=== q3-100 3.3.1 mcq 2
+Q: Rotate the point $(3, 1)$ counterclockwise by $90^\circ$ about the origin. Where does it go?
+- [x] $(-1, 3)$
+- [ ] $(1, -3)$
+- [ ] $(1, 3)$
+- [ ] $(-3, -1)$
+- [ ] $(3, -1)$
+H: $R_{90^\circ} = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$.
+S: With $\theta = 90^\circ$, $R_\theta = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$, so
+$$R\begin{bmatrix} 3 \\ 1 \end{bmatrix} = \begin{bmatrix} -1 \\ 3 \end{bmatrix}.$$
+Sanity checks: the length is preserved ($\sqrt{10}$), and $(3,1)\cdot(-1,3) = 0$, so the angle is $90^\circ$. The option $(1, -3)$ is the clockwise rotation.
+
+=== q3-101 3.3.1 mcq 1
+Q: Which map $T : \mathbb{R}^2 \to \mathbb{R}^2$ is **linear**?
+- [x] $T(x, y) = (2x + y,\; x - y)$
+- [ ] $T(x, y) = (x + 1,\; y)$
+- [ ] $T(x, y) = (xy,\; y)$
+- [ ] $T(x, y) = (|x|,\; y)$
+- [ ] $T(x, y) = (x^2,\; y)$
+H: Quick test: a linear map must send $\mathbf{0}$ to $\mathbf{0}$ and scale correctly, e.g. $T(-\mathbf{v}) = -T(\mathbf{v})$.
+S: $T(x,y) = (2x + y, x - y)$ is $\begin{bmatrix} 2 & 1 \\ 1 & -1 \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix}$, a matrix map, so it is linear.
+
+The rest fail:
+
+- $(x + 1, y)$ sends $\mathbf{0}$ to $(1, 0)$; it is affine, not linear.
+- $(xy, y)$: $T(2\mathbf{v})$ has first entry $4xy \ne 2xy$.
+- $(|x|, y)$: $T(-1, 0) = (1, 0) \ne -T(1, 0)$.
+- $(x^2, y)$: same failure as $|x|$.
+
+=== q3-102 3.3.1 mcq 1
+Q: A linear map $T : \mathbb{R}^3 \to \mathbb{R}^2$ is represented by a matrix of which shape?
+- [x] $2 \times 3$
+- [ ] $3 \times 2$
+- [ ] $3 \times 3$
+- [ ] $2 \times 2$
+- [ ] $6 \times 1$
+H: The matrix has one column per input basis vector, and each column lives in the output space.
+S: The matrix has $n = 3$ columns, $T(\mathbf{e}_1), T(\mathbf{e}_2), T(\mathbf{e}_3)$, each a vector in $\mathbb{R}^m = \mathbb{R}^2$. So it is $m \times n = 2 \times 3$. Shape check: $(2 \times 3)$ times a 3-vector gives a 2-vector.
+
+=== q3-103 3.3.1 fill 2
+Q: A linear map $T : \mathbb{R}^2 \to \mathbb{R}^2$ satisfies $T(1, 0) = (3, 1)$ and $T(1, 1) = (5, 4)$. Compute $T(2, 3)$ and enter the **sum of its two components**.
+A: 23
+H: Use linearity to find $T(\mathbf{e}_2) = T(1,1) - T(1,0)$.
+S: By linearity, $T(\mathbf{e}_2) = T\big((1,1) - (1,0)\big) = (5,4) - (3,1) = (2, 3)$. Then
+$$T(2, 3) = 2\,T(\mathbf{e}_1) + 3\,T(\mathbf{e}_2) = 2(3, 1) + 3(2, 3) = (12, 11).$$
+The sum of the components is $12 + 11 = 23$, entered as `023`. The matrix is $\begin{bmatrix} 3 & 2 \\ 1 & 3 \end{bmatrix}$.
+
+=== q3-104 3.3.1 mcq 1
+Q: The horizontal shear by $k = 2$ has matrix $\begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$. Where does it send $(1, 1)$?
+- [x] $(3, 1)$
+- [ ] $(1, 3)$
+- [ ] $(2, 1)$
+- [ ] $(3, 3)$
+- [ ] $(1, 1)$
+H: A horizontal shear moves points sideways in proportion to their height.
+S: $$\begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}\begin{bmatrix} 1 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 + 2 \\ 1 \end{bmatrix} = \begin{bmatrix} 3 \\ 1 \end{bmatrix}.$$
+The height $x_2 = 1$ is unchanged, and $x_1$ shifts by $k\,x_2 = 2$.
+
+=== q3-105 3.3.1 mcq 1
+Q: Which transformation of the plane has matrix $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$?
+- [x] Projection onto the $x_1$-axis
+- [ ] Reflection across the $x_1$-axis
+- [ ] Projection onto the $x_2$-axis
+- [ ] Scaling by $\frac12$
+- [ ] The identity
+H: Where do $\mathbf{e}_1$ and $\mathbf{e}_2$ go?
+S: The columns say $\mathbf{e}_1 \mapsto (1, 0)$ and $\mathbf{e}_2 \mapsto (0, 0)$, so $(x_1, x_2) \mapsto (x_1, 0)$. That is **projection onto the $x_1$-axis**: it keeps the horizontal component and flattens the vertical one. Reflection across the $x_1$-axis would send $\mathbf{e}_2 \mapsto (0, -1)$ instead.
+
+=== q3-106 3.3.1 multi 2
+Q: Which properties hold for **every** linear map $T$? Select all that apply.
+- [x] $T(\mathbf{0}) = \mathbf{0}$
+- [x] $T(-\mathbf{v}) = -T(\mathbf{v})$
+- [x] $T(\mathbf{u} - \mathbf{v}) = T(\mathbf{u}) - T(\mathbf{v})$
+- [ ] $T(\mathbf{v}) \ne \mathbf{0}$ whenever $\mathbf{v} \ne \mathbf{0}$
+- [ ] $\|T(\mathbf{v})\| = \|\mathbf{v}\|$
+H: The first three follow from linearity with suitable scalars. Find counterexamples for the others.
+S: - Taking $c = 0$ in $T(c\mathbf{u}) = cT(\mathbf{u})$ gives $T(\mathbf{0}) = \mathbf{0}$.
+- Taking $c = -1$ gives $T(-\mathbf{v}) = -T(\mathbf{v})$.
+- Combining additivity with $c = -1$ gives $T(\mathbf{u} - \mathbf{v}) = T(\mathbf{u}) - T(\mathbf{v})$.
+- Projection onto the $x_1$-axis sends $\mathbf{e}_2 \ne \mathbf{0}$ to $\mathbf{0}$, so nonzero vectors can map to zero.
+- Scaling by 2 doubles lengths. Only special maps, such as rotations and reflections, preserve length.
+
+=== q3-107 3.3.1 mcq 1
+Q: The linear map with matrix $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ sends the unit square to a parallelogram. Which vertex of that parallelogram is opposite the origin?
+- [x] $(3, 3)$
+- [ ] $(2, 2)$
+- [ ] $(1, 1)$
+- [ ] $(2, 1)$
+- [ ] $(3, 2)$
+H: The unit square's far corner is $\mathbf{e}_1 + \mathbf{e}_2$.
+S: The unit square has corners $\mathbf{0}$, $\mathbf{e}_1$, $\mathbf{e}_2$ and $\mathbf{e}_1 + \mathbf{e}_2$. By linearity, the far corner goes to $A\mathbf{e}_1 + A\mathbf{e}_2 = (2, 1) + (1, 2) = (3, 3)$. The parallelogram is spanned by the columns of $A$. As Figure 3.3 notes, its area is $3$, which is $\det A$ (§4.2.2).
+
+=== q3-108 3.3.2 mcq 1
+Q: $T(\mathbf{x}) = A\mathbf{x}$ and $S(\mathbf{y}) = B\mathbf{y}$. What is the matrix of the composition "first $T$, then $S$"?
+- [x] $BA$
+- [ ] $AB$
+- [ ] $A + B$
+- [ ] $A \odot B$
+- [ ] $B^\top A^\top$
+H: Write $S(T(\mathbf{x}))$ out. The matrix nearest to $\mathbf{x}$ acts first.
+S: $S(T(\mathbf{x})) = B(A\mathbf{x}) = (BA)\mathbf{x}$ by associativity, so the matrix is $BA$. The **rightmost** matrix, the one nearest $\mathbf{x}$, acts first. This is the real reason matrix multiplication is defined as it is: it composes linear maps.
+
+=== q3-109 3.3.2 mcq 2
+Q: Let $P = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ (reflect across $x_2 = x_1$) and $Q = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ (project onto the $x_1$-axis). What is the matrix of "**first** reflect, **then** project"?
+- [x] $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$
+H: "First $P$, then $Q$" is $QP$. Or follow $\mathbf{e}_1$ and $\mathbf{e}_2$ through both steps.
+S: The composite is $QP$:
+$$QP = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}.$$
+Following the basis vectors: $\mathbf{e}_1 \xrightarrow{P} \mathbf{e}_2 \xrightarrow{Q} \mathbf{0}$, and $\mathbf{e}_2 \xrightarrow{P} \mathbf{e}_1 \xrightarrow{Q} \mathbf{e}_1$. So the columns are $\mathbf{0}$ and $\mathbf{e}_1$, as computed. The opposite order, $PQ = \begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix}$, is a different map.
+
+=== q3-110 3.3.2 mcq 2
+Q: What is the matrix of "rotate by $30^\circ$, then rotate by $60^\circ$" (both counterclockwise about the origin)?
+- [x] $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} -1 & 0 \\ 0 & -1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} \tfrac12 & -\tfrac{\sqrt3}{2} \\ \tfrac{\sqrt3}{2} & \tfrac12 \end{bmatrix}$
+H: Rotating by $30^\circ$ and then $60^\circ$ is a single rotation by how much?
+S: Composing the rotations gives a rotation by $30^\circ + 60^\circ = 90^\circ$, so the matrix is
+$$R_{60^\circ}R_{30^\circ} = R_{90^\circ} = \begin{bmatrix} \cos 90^\circ & -\sin 90^\circ \\ \sin 90^\circ & \cos 90^\circ \end{bmatrix} = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}.$$
+You can verify it by multiplying the two rotation matrices with the angle-addition formulas. The last option is $R_{60^\circ}$ alone.
+
+=== q3-111 3.3.2 mcq 2
+Q: Let $S = \begin{bmatrix} 3 & 0 \\ 0 & 1 \end{bmatrix}$ (stretch $x_1$ by 3) and $T = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$ (horizontal shear by 2). What is the matrix of "**first** stretch, **then** shear"?
+- [x] $\begin{bmatrix} 3 & 2 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 6 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & 2 \\ 0 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 0 \\ 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$
+H: "First $S$, then $T$" is $TS$.
+S: $$TS = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}\begin{bmatrix} 3 & 0 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 3 & 2 \\ 0 & 1 \end{bmatrix}.$$
+Check with $\mathbf{e}_2$: the stretch leaves it at $(0,1)$, and the shear sends it to $(2, 1)$, which is the second column. In the other order, $ST = \begin{bmatrix} 3 & 6 \\ 0 & 1 \end{bmatrix}$: shearing first and then stretching also stretches the shear.
+
+=== q3-112 3.3.2 mcq 1
+Q: Which composition equals the identity map on $\mathbb{R}^2$?
+- [x] Rotate by $90^\circ$ four times
+- [ ] Rotate by $90^\circ$ twice
+- [ ] Shear by 1, then shear by 1 again
+- [ ] Project onto the $x_1$-axis twice
+- [ ] Reflect across the $x_1$-axis, then across the line $x_2 = x_1$
+H: Track the total angle, or follow $\mathbf{e}_1$.
+S: Four $90^\circ$ rotations make $360^\circ$, so $R_{90^\circ}^4 = I$.
+
+The others are not the identity:
+
+- Two $90^\circ$ rotations give a $180^\circ$ rotation, $-I$.
+- Two shears by 1 give a shear by 2.
+- Projecting twice is the same as projecting once.
+- Two reflections across lines at $45^\circ$ to each other give a rotation by $90^\circ$.
+
+=== q3-113 3.3.2 mcq 1
+Q: According to the book, why is it "no surprise" that matrix multiplication is not commutative?
+- [x] Matrix products compose linear maps, and doing transformations in a different order usually gives a different result.
+- [ ] Because matrices contain negative numbers.
+- [ ] Because only square matrices can be multiplied.
+- [ ] Because the transpose reverses the order of a product.
+- [ ] Because NumPy implements `@` differently from `*`.
+H: Section 3.3.2's punchline.
+S: Matrix multiplication **is** composition of linear maps: $BA$ means "first $A$, then $B$". Composing transformations in different orders generally gives different results. Rotating then reflecting differs from reflecting then rotating (Example 3.49), so $AB \ne BA$ in general.
+
+=== q3-114 3.3.3 mcq 1
+Q: Is $f : \mathbb{R} \to \mathbb{R}$, $f(x) = 2x + 1$ a linear map?
+- [x] No; it is affine but not linear, because $f(0) = 1 \ne 0$.
+- [ ] Yes, because its graph is a straight line.
+- [ ] Yes, because it can be written as $Ax + b$.
+- [ ] No, because it is not differentiable.
+- [ ] Only when restricted to $x \ge 0$.
+H: Every linear map sends 0 to 0.
+S: Every linear map fixes the origin, but $f(0) = 1$, so $f$ is **not linear**. It has the form $Ax + b$ with $b = 1 \ne 0$, which makes it **affine**. Its graph is a straight line, which is why people loosely call it "linear", but on the contest be precise: affine maps are linear only when $b = 0$.
+
+=== q3-115 3.3.3 mcq 2
+Q: If $f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$ and $g(\mathbf{y}) = C\mathbf{y} + \mathbf{d}$, then $g(f(\mathbf{x}))$ equals:
+- [x] $(CA)\mathbf{x} + (C\mathbf{b} + \mathbf{d})$
+- [ ] $(CA)\mathbf{x} + (\mathbf{b} + \mathbf{d})$
+- [ ] $(AC)\mathbf{x} + (A\mathbf{d} + \mathbf{b})$
+- [ ] $(CA)\mathbf{x} + \mathbf{b}\mathbf{d}$
+- [ ] $(C + A)\mathbf{x} + (\mathbf{b} + \mathbf{d})$
+H: Substitute and distribute: $C(A\mathbf{x} + \mathbf{b}) + \mathbf{d}$.
+S: $$g(f(\mathbf{x})) = C(A\mathbf{x} + \mathbf{b}) + \mathbf{d} = (CA)\mathbf{x} + (C\mathbf{b} + \mathbf{d}).$$
+This is again affine (Proposition 3.52). The first bias $\mathbf{b}$ is transformed by $C$ before $\mathbf{d}$ is added. Forgetting that $C$ acts on $\mathbf{b}$ gives the tempting but wrong $\mathbf{b} + \mathbf{d}$.
+
+=== q3-116 3.3.3 fill 2
+Q: Let $f(x) = 2x + 3$ and $g(y) = 5y - 4$. The composition $g \circ f$ is again affine, $g(f(x)) = wx + b$. What is $b$?
+A: 11
+H: Substitute $f(x)$ into $g$.
+S: $g(f(x)) = 5(2x + 3) - 4 = 10x + 11$. So $w = 10$ and $b = 11$, entered as `011`. Note $b = C\mathbf{b} + \mathbf{d} = 5 \cdot 3 - 4$, matching Proposition 3.52.
+
+=== q3-117 3.3.3 mcq 2
+Q: To rotate by $90^\circ$ about the point $\mathbf{p} = (2, 0)$ instead of the origin, write $f(\mathbf{x}) = R(\mathbf{x} - \mathbf{p}) + \mathbf{p} = R\mathbf{x} + \mathbf{t}$, where $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$. What is $\mathbf{t}$?
+- [x] $(2, -2)$
+- [ ] $(2, 0)$
+- [ ] $(0, 2)$
+- [ ] $(-2, 2)$
+- [ ] $(2, 2)$
+H: $\mathbf{t} = \mathbf{p} - R\mathbf{p}$.
+S: Translate $\mathbf{p}$ to the origin, rotate, and translate back. Expanding gives $\mathbf{t} = \mathbf{p} - R\mathbf{p}$. Here $R\mathbf{p} = R(2, 0) = (0, 2)$, so
+$$\mathbf{t} = (2, 0) - (0, 2) = (2, -2).$$
+Check: $f(\mathbf{p}) = R\mathbf{p} + \mathbf{t} = (0, 2) + (2, -2) = (2, 0) = \mathbf{p}$, so the centre stays put, as it should.
+
+=== q3-118 3.3.3 mcq 2
+Q: A network stacks affine layers $\mathbf{x} \mapsto W_\ell\mathbf{x} + \mathbf{b}_\ell$ for $\ell = 1, \ldots, L$, with no activations. By Corollary 3.53 it equals a single map $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$. What is $W$?
+- [x] $W_L W_{L-1} \cdots W_1$
+- [ ] $W_1 W_2 \cdots W_L$
+- [ ] $W_1 + W_2 + \cdots + W_L$
+- [ ] $W_L$
+- [ ] $W_1 \odot W_2 \odot \cdots \odot W_L$
+H: The first layer acts first, so its matrix sits nearest to $\mathbf{x}$.
+S: Each composition multiplies the new matrix on the **left**: after two layers, $W_2(W_1\mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2 = (W_2W_1)\mathbf{x} + (W_2\mathbf{b}_1 + \mathbf{b}_2)$. By induction, $W = W_L \cdots W_2W_1$, with the first layer rightmost. However many layers there are, the result is a single affine map, which is why networks need nonlinearities.
+
+=== q3-119 3.3.3 mcq 1
+Q: PyTorch's `nn.Linear` layer computes $W\mathbf{x} + \mathbf{b}$. In the book's precise terminology, this map is:
+- [x] Affine; it is linear only when $\mathbf{b} = \mathbf{0}$
+- [ ] Linear, for every $\mathbf{b}$
+- [ ] Nonlinear, because of the bias
+- [ ] Quadratic
+- [ ] Neither linear nor affine
+H: Does it send $\mathbf{0}$ to $\mathbf{0}$?
+S: $W\mathbf{x} + \mathbf{b}$ is **affine**: a linear map followed by a translation. It sends $\mathbf{0}$ to $\mathbf{b}$, so it is linear only when $\mathbf{b} = \mathbf{0}$. The book notes that "linear" is often used loosely (as in `nn.Linear` and "linear regression" with an intercept), and asks you to be precise on the contest.
+
+=== q3-120 3.3.3 fill 2
+Q: Three scalar affine "layers" are applied in order: $f_1(x) = 2x + 1$, then $f_2(x) = -x + 3$, then $f_3(x) = 4x - 2$. Compute $f_3(f_2(f_1(-5)))$.
+A: 46
+H: Either collapse the composition into a single affine map first, or just evaluate step by step.
+S: Step by step: $f_1(-5) = -9$, then $f_2(-9) = 12$, then $f_3(12) = 46$.
+
+Collapsing first, $f_3(f_2(f_1(x))) = 4\big(-(2x+1) + 3\big) - 2 = -8x + 6$. At $x = -5$ this gives $40 + 6 = 46$, entered as `046`. Three layers collapse to one affine map, as Corollary 3.53 predicts.
+
+=== q3-121 3.3.3 mcq 1
+Q: Which network can represent functions that a **single** affine layer cannot?
+- [x] Two affine layers with a ReLU between them
+- [ ] Ten affine layers with no activation functions
+- [ ] One affine layer with a very large weight matrix
+- [ ] Two affine layers whose biases are zero
+- [ ] Any stack of affine layers, provided it is wide enough
+H: What breaks the collapse of Corollary 3.53?
+S: Any composition of affine maps, of any depth or width, collapses to **one** affine map (Corollary 3.53). Only a **nonlinearity** between layers, such as $\operatorname{ReLU}(z) = \max(z, 0)$, breaks the collapse and lets the network represent genuinely nonlinear functions (Chapter 15).
+
+=== q3-122 3.3.4 mcq 1
+Q: The bias trick rewrites $\mathbf{w}\cdot\mathbf{x} + b$ as a single dot product $\tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}}$. Which choice works?
+- [x] $\tilde{\mathbf{x}} = (\mathbf{x}, 1)$ and $\tilde{\mathbf{w}} = (\mathbf{w}, b)$
+- [ ] $\tilde{\mathbf{x}} = (\mathbf{x}, 0)$ and $\tilde{\mathbf{w}} = (\mathbf{w}, b)$
+- [ ] $\tilde{\mathbf{x}} = (\mathbf{x}, b)$ and $\tilde{\mathbf{w}} = (\mathbf{w}, 1)$, with the same $b$ for every input
+- [ ] $\tilde{\mathbf{x}} = \mathbf{x} + b$ and $\tilde{\mathbf{w}} = \mathbf{w}$
+- [ ] $\tilde{\mathbf{x}} = (\mathbf{x}, 1)$ and $\tilde{\mathbf{w}} = (\mathbf{w}, 1)$
+H: Append a constant feature to the input and the bias to the weights.
+S: With $\tilde{\mathbf{x}} = (\mathbf{x}, 1)$ and $\tilde{\mathbf{w}} = (\mathbf{w}, b)$,
+$$\tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}} = \mathbf{w}\cdot\mathbf{x} + b\cdot 1 = \mathbf{w}\cdot\mathbf{x} + b.$$
+The data gets a constant feature 1, and the bias becomes one more learnable weight. The affine model in $d$ dimensions becomes a linear model in $d + 1$.
+
+The option $\tilde{\mathbf{x}} = (\mathbf{x}, b)$, $\tilde{\mathbf{w}} = (\mathbf{w}, 1)$ gives the same number, but it puts the parameter $b$ inside the data and leaves no weight to learn for it. That defeats the purpose.
+
+=== q3-123 3.3.4 mcq 1
+Q: Applying the bias trick to a data matrix $X \in \mathbb{R}^{n \times d}$ gives the augmented matrix $\tilde X$. What is it?
+- [x] $\tilde X = [\,X \;\; \mathbf{1}\,] \in \mathbb{R}^{n \times (d+1)}$
+- [ ] $\tilde X = X + \mathbf{1}\mathbf{1}^\top \in \mathbb{R}^{n \times d}$
+- [ ] $\tilde X = \begin{bmatrix} X \\ \mathbf{1}^\top \end{bmatrix} \in \mathbb{R}^{(n+1) \times d}$
+- [ ] $\tilde X = [\,\mathbf{1} \;\; \mathbf{0}\,]$
+- [ ] $\tilde X = X^\top$
+H: Each **example** (row) gets an extra constant feature.
+S: Every example needs its own constant feature 1, so we append a **column** of ones: $\tilde X = [\,X \;\; \mathbf{1}\,]$, which has $d + 1$ columns. Then $\tilde X\tilde{\mathbf{w}} = X\mathbf{w} + b\mathbf{1}$ gives all predictions with intercept. Appending a *row* would add a fake example instead.
+
+=== q3-124 3.3.4 mcq 2
+Q: In homogeneous coordinates for $\mathbb{R}^2$, which $3 \times 3$ matrix represents translation by $(3, -1)$, i.e. $\mathbf{x} \mapsto \mathbf{x} + (3, -1)$?
+- [x] $\begin{bmatrix} 1 & 0 & 3 \\ 0 & 1 & -1 \\ 0 & 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 3 & -1 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 0 & 3 \\ 0 & 1 & -1 \\ 0 & 0 & 0 \end{bmatrix}$
+- [ ] Translations cannot be written as matrices.
+H: The general form is $\begin{bmatrix} A & \mathbf{b} \\ \mathbf{0}^\top & 1 \end{bmatrix}$, with $A = I$.
+S: An affine map $\mathbf{x} \mapsto A\mathbf{x} + \mathbf{b}$ becomes $\begin{bmatrix} A & \mathbf{b} \\ \mathbf{0}^\top & 1 \end{bmatrix}$ acting on $(\mathbf{x}, 1)$. Here $A = I$ and $\mathbf{b} = (3, -1)$:
+$$\begin{bmatrix} 1 & 0 & 3 \\ 0 & 1 & -1 \\ 0 & 0 & 1 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \\ 1 \end{bmatrix} = \begin{bmatrix} x_1 + 3 \\ x_2 - 1 \\ 1 \end{bmatrix}.$$
+The translation sits in the last **column**. The bottom row must be $(0, 0, 1)$ so that the trailing 1 survives. A translation is not linear on $\mathbb{R}^2$, but it is linear in one more dimension.
+
+=== q3-125 3.3.4 mcq 2
+Q: In homogeneous coordinates, $M = \begin{bmatrix} 0 & -1 & 1 \\ 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$. Where does $M$ send the point $(2, 3)$?
+- [x] $(-2, 2)$
+- [ ] $(-3, 2)$
+- [ ] $(-2, 3)$
+- [ ] $(4, 2)$
+- [ ] $(1, 2)$
+H: Apply $M$ to $(2, 3, 1)$, or read off $A$ and $\mathbf{b}$.
+S: $M$ has $A = R_{90^\circ} = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ and $\mathbf{b} = (1, 0)$: rotate by $90^\circ$, then shift right by 1. Applying it,
+$$M\begin{bmatrix} 2 \\ 3 \\ 1 \end{bmatrix} = \begin{bmatrix} -3 + 1 \\ 2 \\ 1 \end{bmatrix} = \begin{bmatrix} -2 \\ 2 \\ 1 \end{bmatrix},$$
+so the point goes to $(-2, 2)$. Forgetting the translation gives $(-3, 2)$.
