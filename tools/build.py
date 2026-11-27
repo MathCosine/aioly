@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Compile content/*.txt question sources into docs/data/questions.js.
+
+Source format (one block per question):
+
+    === q3-014 3.1.3 mcq 2 [fixed]
+    Q: Question text in Markdown, $inline$ and $$display$$ math,
+    `code` and ```python fenced blocks```.
+    - [ ] wrong choice
+    - [x] right choice
+      (indented lines continue the previous choice)
+    A: 42                      (fill-in only: integer 0..999)
+    H: Hint text.
+    S: Full worked solution.
+
+Types: mcq (exactly 5 choices, one correct), multi (4-6 choices, at least one
+correct), fill (integer answer 0..999, no choices). Difficulty: 1 warm-up,
+2 standard, 3 challenging. The optional flag `fixed` keeps choice order.
+"""
+import html
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONTENT = ROOT / "content"
+OUT = ROOT / "docs" / "data" / "questions.js"
+
+HEADER = re.compile(r"^===\s+(q\d+-\d+)\s+(\d+\.\d+(?:\.\d+)?)\s+(mcq|fill|multi)\s+([123])((?:\s+\w+)*)\s*$")
+CHOICE = re.compile(r"^- \[( |x)\] ?(.*)$")
+MARK = re.compile(r"^([QHSA]):\s?(.*)$")
+
+
+# ---------------------------------------------------------------- highlighting
+PY_KW = set("""False None True and as assert break class continue def del elif else except
+finally for from global if import in is lambda nonlocal not or pass raise return try while
+with yield""".split())
+PY_BI = set("""print len range list dict set tuple int float str bool type isinstance sum min
+max abs sorted enumerate zip map filter round super object repr id any all reversed open
+hasattr getattr setattr callable iter next divmod pow format input slice frozenset""".split())
+PY_TOK = re.compile(
+    r"(?P<com>#[^\n]*)"
+    r"|(?P<str>[rRbBfF]{0,2}(?:'''[\s\S]*?'''|\"\"\"[\s\S]*?\"\"\"|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"))"
+    r"|(?P<num>\b(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?j?|\.\d+(?:[eE][+-]?\d+)?)\b)"
+    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<other>[\s\S])"
+)
+
+
+def highlight_py(code):
+    out = []
+    for m in PY_TOK.finditer(code):
+        kind = m.lastgroup
+        text = html.escape(m.group(), quote=False)
+        if kind == "com":
+            out.append(f'<span class="t-com">{text}</span>')
+        elif kind == "str":
+            out.append(f'<span class="t-str">{text}</span>')
+        elif kind == "num":
+            out.append(f'<span class="t-num">{text}</span>')
+        elif kind == "name":
+            w = m.group()
+            if w in PY_KW:
+                out.append(f'<span class="t-kw">{text}</span>')
+            elif w in PY_BI:
+                out.append(f'<span class="t-bi">{text}</span>')
+            elif w == "self":
+                out.append(f'<span class="t-self">{text}</span>')
+            else:
+                nxt = code[m.end():m.end() + 1]
+                out.append(f'<span class="t-fn">{text}</span>' if nxt == "(" else text)
+        else:
+            out.append(text)
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- markdown
+INLINE = re.compile(
+    r"(?P<code2>``\s?(?P<c2>.+?)\s?``)"
+    r"|(?P<code>`(?P<c1>[^`]+)`)"
+    r"|(?P<dmath>\$\$(?P<dm>.+?)\$\$)"
+    r"|(?P<math>\$(?P<m>[^$\n]+?)\$)",
+    re.S,
+)
+
+
+def fmt_text(t):
+    t = html.escape(t, quote=False)
+    t = re.sub(r"\*\*(\S(?:.*?\S)?)\*\*", r"<strong>\1</strong>", t)
+    t = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", t)
+    return t
+
+
+def md_inline(s):
+    out, pos = [], 0
+    for m in INLINE.finditer(s):
+        out.append(fmt_text(s[pos:m.start()]))
+        if m.group("code2") is not None:
+            out.append(f"<code>{html.escape(m.group('c2'), quote=False)}</code>")
+        elif m.group("code") is not None:
+            out.append(f"<code>{html.escape(m.group('c1'), quote=False)}</code>")
+        elif m.group("dmath") is not None:
+            out.append(f"$${html.escape(m.group('dm'), quote=False)}$$")
+        else:
+            out.append(f"${html.escape(m.group('m'), quote=False)}$")
+        pos = m.end()
+    out.append(fmt_text(s[pos:]))
+    return "".join(out)
+
+
+def md(text, inline=False):
+    """Small Markdown subset: paragraphs, lists, fenced code, display math."""
+    lines = text.strip("\n").split("\n")
+    blocks, i = [], 0
+    para = []
+
+    def flush():
+        if para:
+            blocks.append(("p", para[:]))
+            para.clear()
+
+    while i < len(lines):
+        line = lines[i]
+        fence = re.match(r"^```(\w*)\s*$", line.strip())
+        if fence:
+            flush()
+            lang = fence.group(1) or "text"
+            body = []
+            i += 1
+            while i < len(lines) and lines[i].strip() != "```":
+                body.append(lines[i])
+                i += 1
+            i += 1
+            # strip common indentation
+            ind = min((len(l) - len(l.lstrip()) for l in body if l.strip()), default=0)
+            blocks.append(("code", lang, "\n".join(l[ind:] for l in body)))
+            continue
+        if line.strip().startswith("$$") and not para:
+            # display math block, possibly multi-line, until a line ending in $$
+            body = [line.strip()]
+            if not (len(line.strip()) > 2 and line.strip().endswith("$$") and line.strip() != "$$"):
+                i += 1
+                while i < len(lines):
+                    body.append(lines[i].strip())
+                    if lines[i].strip().endswith("$$"):
+                        break
+                    i += 1
+            i += 1
+            blocks.append(("dmath", "\n".join(body)))
+            continue
+        if not line.strip():
+            flush()
+            i += 1
+            continue
+        if line.strip().startswith("|") and not para:
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append(lines[i].strip())
+                i += 1
+            blocks.append(("table", rows))
+            continue
+        if re.match(r"^\s*(?:[-*]|\d+\.) ", line) and not para:
+            ordered = bool(re.match(r"^\s*\d+\. ", line))
+            items = []
+            while i < len(lines) and lines[i].strip():
+                l = lines[i]
+                if re.match(r"^\s*(?:[-*]|\d+\.) ", l):
+                    items.append(re.sub(r"^\s*(?:[-*]|\d+\.) ", "", l))
+                else:
+                    items[-1] += " " + l.strip()
+                i += 1
+            blocks.append(("ol" if ordered else "ul", items))
+            continue
+        para.append(line.strip())
+        i += 1
+    flush()
+
+    html_parts = []
+    for b in blocks:
+        if b[0] == "p":
+            inner = md_inline(" ".join(b[1]))
+            html_parts.append(inner if (inline and len(blocks) == 1) else f"<p>{inner}</p>")
+        elif b[0] == "code":
+            lang, code = b[1], b[2]
+            body = highlight_py(code) if lang in ("python", "py") else html.escape(code, quote=False)
+            label = {"python": "Python", "py": "Python", "output": "Output", "text": "",
+                     "markdown": "Markdown", "md": "Markdown", "latex": "LaTeX"}.get(lang, lang)
+            cls = "out" if lang == "output" else lang
+            lab = f'<span class="code-lab">{label}</span>' if label else ""
+            html_parts.append(f'<pre class="code code-{cls}">{lab}<code>{body}</code></pre>')
+        elif b[0] == "dmath":
+            html_parts.append(f'<div class="dmath">{html.escape(b[1], quote=False)}</div>')
+        elif b[0] == "table":
+            rows = [r for r in b[1] if not re.fullmatch(r"\|?[\s:|-]+\|?", r)]
+            cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows]
+            head = "".join(f"<th>{md_inline(c)}</th>" for c in cells[0])
+            body = "".join("<tr>" + "".join(f"<td>{md_inline(c)}</td>" for c in r) + "</tr>"
+                           for r in cells[1:])
+            html_parts.append(f'<div class="tbl"><table><thead><tr>{head}</tr></thead>'
+                              f'<tbody>{body}</tbody></table></div>')
+        else:
+            tag = b[0]
+            items = "".join(f"<li>{md_inline(x)}</li>" for x in b[1])
+            html_parts.append(f"<{tag}>{items}</{tag}>")
+    return "".join(html_parts)
+
+
+# ---------------------------------------------------------------- parsing
+def parse_file(path, leaves):
+    qs, errors = [], []
+    cur = None
+    field = None
+    in_fence = False
+
+    def finish():
+        if cur is None:
+            return
+        qs.append(cur)
+
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        line = raw.rstrip()
+        if not in_fence:
+            h = HEADER.match(line)
+            if h:
+                finish()
+                flags = h.group(5).split()
+                cur = {"id": h.group(1), "sub": h.group(2), "type": h.group(3),
+                       "diff": int(h.group(4)), "fixed": "fixed" in flags,
+                       "q": [], "choices": [], "A": [], "H": [], "S": [],
+                       "_line": lineno, "_file": path.name}
+                field = None
+                continue
+            if line.startswith("==="):
+                errors.append(f"{path.name}:{lineno}: malformed header: {line}")
+                continue
+            if cur is None:
+                continue
+            c = CHOICE.match(line)
+            if c and field in ("Q", "C"):
+                cur["choices"].append({"ok": c.group(1) == "x", "t": [c.group(2)]})
+                field = "C"
+                continue
+            mk = MARK.match(line)
+            if mk:
+                field = mk.group(1)
+                target = cur["q"] if field == "Q" else cur[field]
+                if mk.group(2):
+                    target.append(mk.group(2))
+                continue
+        if cur is None:
+            continue
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+        if field == "Q":
+            cur["q"].append(line)
+        elif field == "C":
+            # continuation of the last choice: strip two-space indent
+            cur["choices"][-1]["t"].append(line[2:] if line.startswith("  ") else line)
+        elif field in ("A", "H", "S"):
+            cur[field].append(line)
+    finish()
+
+    out = []
+    for q in qs:
+        where = f"{q['_file']}:{q['_line']} ({q['id']})"
+        text = "\n".join(q["q"]).strip()
+        hint = "\n".join(q["H"]).strip()
+        sol = "\n".join(q["S"]).strip()
+        choices = [{"ok": c["ok"], "t": "\n".join(c["t"]).strip()} for c in q["choices"]]
+        if q["sub"] not in leaves:
+            errors.append(f"{where}: unknown section {q['sub']}")
+        if not text:
+            errors.append(f"{where}: empty question")
+        if not hint:
+            errors.append(f"{where}: missing hint")
+        if not sol:
+            errors.append(f"{where}: missing solution")
+        rec = {"id": q["id"], "sub": q["sub"], "ch": int(q["sub"].split(".")[0]),
+               "sec": ".".join(q["sub"].split(".")[:2]), "type": q["type"], "diff": q["diff"],
+               "q": md(text), "hint": md(hint), "sol": md(sol)}
+        if q["fixed"]:
+            rec["fixed"] = 1
+        if q["type"] == "fill":
+            ans = "\n".join(q["A"]).strip()
+            if choices:
+                errors.append(f"{where}: fill question has choices")
+            if not re.fullmatch(r"\d{1,3}", ans):
+                errors.append(f"{where}: fill answer must be an integer 0..999, got {ans!r}")
+            else:
+                rec["ans"] = int(ans)
+        else:
+            nok = sum(c["ok"] for c in choices)
+            if q["type"] == "mcq" and (len(choices) != 5 or nok != 1):
+                errors.append(f"{where}: mcq needs 5 choices with 1 correct (has {len(choices)}, {nok})")
+            if q["type"] == "multi" and not (4 <= len(choices) <= 6 and nok >= 1):
+                errors.append(f"{where}: multi needs 4-6 choices, >=1 correct (has {len(choices)}, {nok})")
+            texts = [c["t"] for c in choices]
+            if len(set(texts)) != len(texts):
+                errors.append(f"{where}: duplicate choices")
+            rec["choices"] = [md(c["t"], inline=True) for c in choices]
+            rec["correct"] = [i for i, c in enumerate(choices) if c["ok"]]
+        out.append(rec)
+    return out, errors
+
+
+def main():
+    outline = json.loads((CONTENT / "outline.json").read_text(encoding="utf-8"))
+    leaves = set()
+    for ch in outline:
+        for s in ch["sections"]:
+            if s["subs"]:
+                leaves.update(x[0] for x in s["subs"])
+            else:
+                leaves.add(s["id"])
+    questions, errors = [], []
+    for path in sorted(CONTENT.glob("ch*.txt")):
+        qs, errs = parse_file(path, leaves)
+        questions += qs
+        errors += errs
+    seen = {}
+    for q in questions:
+        if q["id"] in seen:
+            errors.append(f"duplicate id {q['id']}")
+        seen[q["id"]] = 1
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        sys.exit(1)
+
+    # counts for the summary
+    by = {}
+    for q in questions:
+        by.setdefault(q["sub"], [0, 0, 0, 0])
+        by[q["sub"]][0] += 1
+        by[q["sub"]][q["diff"]] += 1
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"outline": outline, "questions": questions}
+    OUT.write_text("window.AIO_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
+                   encoding="utf-8")
+    types = {}
+    for q in questions:
+        types[q["type"]] = types.get(q["type"], 0) + 1
+    print(f"{len(questions)} questions  {types}")
+    if "-v" in sys.argv:
+        for ch in outline:
+            for s in ch["sections"]:
+                ids = [x[0] for x in s["subs"]] or [s["id"]]
+                for leaf in ids:
+                    n = by.get(leaf, [0, 0, 0, 0])
+                    print(f"  {leaf:7} {n[0]:3}  (w{n[1]} s{n[2]} c{n[3]})")
+
+
+if __name__ == "__main__":
+    main()

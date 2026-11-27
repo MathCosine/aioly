@@ -1,0 +1,745 @@
+# Chapter 1 — The Contest Workspace: Colab, Markdown, and LaTeX
+
+=== q1-001 1.1.1 mcq 1
+Q: Which statement correctly describes the two kinds of cells in a Colab notebook?
+- [x] Code cells run Python and show the output directly below; text cells hold Markdown and LaTeX and are rendered as formatted text.
+- [ ] Text cells run Python quietly in the background; code cells only display formatted text.
+- [ ] Code cells automatically render any LaTeX they contain, so text cells are optional.
+- [ ] Both kinds of cell run on your own computer's processor.
+- [ ] Text cells are comments: they cannot contain mathematics.
+H: One kind of cell is for computation and one is for writing.
+S: A notebook is a vertical stack of cells of two kinds.
+
+- A **code cell** contains Python. Running it executes the code in the runtime and shows any output immediately below the cell.
+- A **text cell** contains Markdown (formatting) and LaTeX (mathematics). "Running" it renders the source into typeset text.
+
+The other options are wrong. Text cells are the place where LaTeX is rendered, and they can certainly contain mathematics. Code never runs on your own computer: it runs on Colab's remote runtime.
+
+=== q1-002 1.1.1 mcq 1
+Q: When you run a code cell in Google Colab, where is the Python code actually executed?
+- [x] On a virtual machine in a Google data centre, which Colab calls the runtime
+- [ ] In your web browser's JavaScript engine
+- [ ] On your own laptop, using whatever Python version you have installed
+- [ ] On Google Drive's file servers, next to the saved notebook
+- [ ] On the contest website's servers
+H: Colab is browser-based, but the browser is only the window you look through.
+S: Colab is a free, browser-based notebook service, but the browser only displays the notebook. Your code is sent to a **virtual machine in a Google data centre**, and the Python process there is called the **runtime** (also called the kernel or session).
+
+This is why your laptop's Python installation doesn't matter, and why files your code writes live on that remote machine (under `/content`), not on your computer. Drive only stores the notebook file itself; it does not execute anything.
+
+=== q1-003 1.1.1 multi 2
+Q: You have been working in a notebook for an hour without restarting. Which of the following are part of the runtime's **state** right now? Select all that apply.
+- [x] A variable created by a cell you ran
+- [x] A function defined in a cell you ran
+- [x] A module you imported in a cell you ran
+- [x] A variable created by a cell that you ran and then deleted from the page
+- [ ] A variable assigned in a cell you typed but never ran
+- [ ] The words written in a Markdown text cell
+H: The state is everything the Python process *remembers*. What has the process actually executed?
+S: By Definition 1.1, the runtime's state is everything created **by the cells you have run**: variables, functions, classes and imported modules.
+
+- A variable, a function and an imported module from cells you ran are all in the state.
+- **A deleted cell's variables stay in memory.** Deleting a cell removes it from the page, but the runtime already executed it and still remembers what it created, until the runtime restarts. This is exactly the hidden-state trap of §1.1.3.
+- A cell you typed but never ran has never reached the runtime, so its assignment does not exist yet.
+- Markdown text is rendered for display and is not Python state at all.
+
+=== q1-004 1.1.2 mcq 1
+Q: A code cell contains:
+```python
+a = 3
+b = a + 4
+a * b
+b
+```
+What appears below the cell after you run it?
+- [x] `7`
+- [ ] `21` and then `7`
+- [ ] `21`
+- [ ] Nothing, because there is no `print`
+- [ ] `3`, `7`, `21` and `7`
+H: A notebook automatically displays only one thing without `print`. Which one?
+S: A notebook automatically displays the value of the **last bare expression** in a cell, and nothing else.
+
+- `a = 3` and `b = a + 4` are assignments, so they display nothing. Now $b = 7$.
+- `a * b` is a bare expression (its value is $21$), but it is not the last line, so it is computed and then discarded.
+- `b` is the last bare expression, so its value `7` is displayed.
+
+To show both values, you would write `print(a * b)` and then `b`, or print both.
+
+=== q1-005 1.1.2 mcq 1
+Q: What does this cell display when it is run?
+```python
+x = 10
+print(x)
+x + 5
+```
+- [x] `10` and then `15`
+- [ ] Only `10`
+- [ ] Only `15`
+- [ ] `15` and then `10`
+- [ ] Nothing
+H: `print` always produces output when it runs. Then ask whether there is also a last bare expression.
+S: The lines run from top to bottom.
+
+1. `x = 10` is an assignment, which displays nothing.
+2. `print(x)` writes `10` as soon as it runs.
+3. `x + 5` is the last bare expression, so the notebook displays its value, `15`, after the cell finishes.
+
+So the output is `10` followed by `15`. The "last bare expression" rule only adds a display. It never suppresses output from `print`.
+
+=== q1-006 1.1.2 mcq 1
+Q: Which Colab shortcut runs the current cell and **keeps the cursor on that same cell**?
+- [x] Ctrl+Enter
+- [ ] Shift+Enter
+- [ ] Alt+Enter
+- [ ] Ctrl+F9
+- [ ] Ctrl+M, then I
+H: Shift moves on, Alt adds a cell, and one combination simply stays put.
+S: From the shortcut table in §1.1.2:
+
+- **Ctrl+Enter** runs the cell and stays on it. This is useful when you are re-running one cell while you tweak it.
+- Shift+Enter runs the cell and moves to the next one.
+- Alt+Enter runs the cell and inserts a new cell below.
+- Ctrl+F9 runs *all* cells.
+- Ctrl+M, then I interrupts a running cell.
+
+(On a Mac, use Cmd in place of Ctrl.)
+
+=== q1-007 1.1.2 mcq 1
+Q: A cell has been running for several minutes because of an accidental infinite loop. Which shortcut stops it?
+- [x] Ctrl+M, then I
+- [ ] Ctrl+M, then D
+- [ ] Ctrl+M, then M
+- [ ] Ctrl+F9
+- [ ] Alt+Enter
+H: Think of the letter as standing for the action: **I**nterrupt.
+S: **Ctrl+M, then I** interrupts a cell that is running too long.
+
+The others do different things:
+
+- Ctrl+M, then D **d**eletes the cell, which doesn't stop the runtime.
+- Ctrl+M, then M converts the cell to **M**arkdown (text).
+- Ctrl+F9 runs every cell.
+- Alt+Enter runs the cell and inserts a new one below.
+
+Interrupting stops the cell but does not erase the state: variables assigned before the interrupt keep their values.
+
+=== q1-008 1.1.2 mcq 2
+Q: Three code cells, from top to bottom of the page, show the execution counts `[5]`, `[2]` and `[7]`. Which statement **must** be true?
+- [x] The middle cell's most recent run happened before the top cell's most recent run.
+- [ ] The cells were most recently run in order from top to bottom.
+- [ ] The top cell has been run exactly five times.
+- [ ] There must be at least four other code cells on the page.
+- [ ] The middle cell produced an error.
+H: The number in brackets records *when* a cell last ran in the current session, not how many times.
+S: The execution count `[k]` means that this cell's latest run was the $k$-th cell execution in the current session.
+
+- The middle cell shows `[2]` and the top cell shows `[5]`. Since $2 < 5$, the middle cell last ran **before** the top cell, which is exactly the claim. So the actual order of the latest runs was middle, top, bottom, which differs from the page order. This is precisely why the counts are useful.
+- The latest runs were not top to bottom, since $5 > 2$.
+- `[5]` is a position in the run history, not a number of runs.
+- Executions 1, 3, 4 and 6 could have been earlier runs of these same three cells, or of cells since deleted. Nothing forces four *other* cells to exist.
+- Nothing about errors can be read from the counts.
+
+=== q1-009 1.1.2 fill 2
+Q: In a **fresh** session, a notebook has three code cells, numbered 1, 2, 3 from top to bottom. You run cell 1, cell 2, cell 3, then cell 2 again, then press **Ctrl+F9** (run all). What execution count is now shown next to cell 2?
+A: 6
+H: Every single cell execution increases the counter by one, including each cell run by "run all".
+S: Track the session's execution counter.
+
+| Action | Counter after | Cell labels |
+|---|---|---|
+| run cell 1 | 1 | cell 1: [1] |
+| run cell 2 | 2 | cell 2: [2] |
+| run cell 3 | 3 | cell 3: [3] |
+| run cell 2 again | 4 | cell 2: [4] |
+| Ctrl+F9 runs 1, 2, 3 | 5, 6, 7 | cell 1: [5], cell 2: [6], cell 3: [7] |
+
+So cell 2 now shows **[6]**, entered as `006`.
+
+=== q1-010 1.1.2 mcq 1
+Q: What does **Alt+Enter** do in Colab?
+- [x] Runs the current cell and inserts a new cell below it
+- [ ] Runs the current cell and stays on it
+- [ ] Runs every cell in the notebook
+- [ ] Converts the current cell to a text cell
+- [ ] Restarts the runtime
+H: One of the three "run" shortcuts also creates something.
+S: The three run shortcuts are:
+
+- Shift+Enter: run, then move to the next cell;
+- Ctrl+Enter: run, then stay on the cell;
+- **Alt+Enter: run, then insert a new cell below.**
+
+Run all is Ctrl+F9, converting to text is Ctrl+M then M, and restarting is done from the Runtime menu.
+
+=== q1-011 1.1.3 mcq 1
+Q: A notebook has three cells.
+
+- Cell 1: `n = 4`
+- Cell 2: `n = n + 1`
+- Cell 3: `print(n * 2)`
+
+You run the cells in the order 1, 2, 3, 2, 3. What does the **second** run of Cell 3 print?
+- [x] `12`
+- [ ] `10`
+- [ ] `8`
+- [ ] `14`
+- [ ] `6`
+H: Keep a running value of `n` in the runtime after each step.
+S: Track the runtime's value of `n`:
+
+1. Cell 1: $n = 4$.
+2. Cell 2: $n = 5$.
+3. Cell 3 prints $2 \cdot 5 = 10$, the first print.
+4. Cell 2 again: $n = 6$.
+5. Cell 3 prints $2 \cdot 6 = 12$, the second print.
+
+Only the cells you run, in the order you run them, determine the state. The second print is `12`.
+
+=== q1-012 1.1.3 mcq 2
+Q: A notebook has two cells.
+
+- Cell 1: `scale = 2`
+- Cell 2: `y = 10 * scale` followed by a last line `y`
+
+You run both and see `20`. You then edit Cell 1 to `scale = 3` but do not run it, and run Cell 2 again. Finally you **delete Cell 1** and choose *Runtime → Restart session and run all*. What happens on that final run?
+- [x] Cell 2 fails with `NameError: name 'scale' is not defined`
+- [ ] Cell 2 displays `20`
+- [ ] Cell 2 displays `30`
+- [ ] Cell 2 displays `0`
+- [ ] Cell 2 displays `10`
+H: What does a restart do to the runtime's memory, and which cells are left on the page to rebuild it?
+S: Follow the state carefully.
+
+- After the first run, the runtime holds `scale = 2`, so Cell 2 displays `20`.
+- Editing Cell 1 to `scale = 3` without running it changes the page but not the runtime. Re-running Cell 2 still displays `20`. This is the hidden-state bug.
+- **Restart** wipes the runtime's memory completely. Then "run all" executes only the cells that are on the page now. Cell 1 was deleted, so nothing ever assigns `scale`, and Cell 2 raises `NameError: name 'scale' is not defined`.
+
+This is exactly why the book insists on *Restart session and run all* before submitting: it reveals hidden dependencies before the graders do.
+
+=== q1-013 1.1.3 fill 2
+Q: A notebook has four cells.
+
+- Cell A: `total = 0`
+- Cell B: `total += 5`
+- Cell C: `total *= 2`
+- Cell D: `print(total)`
+
+You run them in the order A, B, C, B, C, D. What number is printed?
+A: 30
+H: Apply each operation to the current value of `total`, one run at a time.
+S: Track `total` in the runtime:
+
+| Run | Effect | `total` |
+|---|---|---|
+| A | set to 0 | 0 |
+| B | add 5 | 5 |
+| C | double | 10 |
+| B | add 5 | 15 |
+| C | double | 30 |
+| D | print | prints 30 |
+
+The answer is `030`.
+
+=== q1-014 1.1.3 mcq 2
+Q: From top to bottom, a notebook's cells are:
+
+- Cell A: `def f(x): return x + 1`
+- Cell B: `def f(x): return 2 * x`
+- Cell C: `f(5)`
+
+You run them in the order **B, A, C**. What does Cell C display?
+- [x] `6`
+- [ ] `10`
+- [ ] `11`
+- [ ] `12`
+- [ ] An error, because `f` is defined twice
+H: A `def` statement binds a name when it *runs*. Which `def` ran last?
+S: Defining a function is just an assignment of a function object to the name `f`, so the most recent `def` that **ran** wins, regardless of page order.
+
+- B runs: `f` doubles its input.
+- A runs: `f` is rebound to "add one".
+- C runs: `f(5)` $= 5 + 1 = 6$.
+
+Redefining a name is perfectly legal in Python, so there is no error. A fresh top-to-bottom run would instead give `10`, so this notebook's output depends on hidden state.
+
+=== q1-015 1.1.3 multi 2
+Q: Which of the following can make the outputs saved in a notebook **differ** from what a fresh top-to-bottom run would produce? Select all that apply.
+- [x] A cell you later deleted defined a variable that a lower cell still uses.
+- [x] You edited a cell that sets a constant but never re-ran it, and the outputs below were produced with the old value.
+- [x] You ran a cell near the bottom (which defines a helper function) before running a cell higher up that uses it.
+- [ ] You restarted the session and ran every cell exactly once, from top to bottom.
+- [ ] You added a Markdown text cell explaining your method.
+H: A fresh run executes exactly what is on the page, once each, in page order. Which histories differ from that?
+S: The saved outputs reflect the history you actually ran. A fresh run executes the page in order.
+
+- **Deleted cell**: its variable is still in your runtime but would not exist in a fresh run, so the fresh run fails or behaves differently.
+- **Edited but not re-run**: the page shows the new value, but your outputs were computed with the old one.
+- **Out-of-order execution**: the cell higher up worked only because the helper already existed. In a fresh run it hits a `NameError`.
+- Restarting and running everything top to bottom produces exactly the outputs of a fresh run, so the two agree.
+- Text cells contain no Python, so they cannot change any result.
+
+=== q1-016 1.1.3 mcq 1
+Q: You choose *Runtime → Restart session and run all*, and the notebook stops with an error in cell 7, a cell that worked fine earlier today. What is the right conclusion?
+- [x] The notebook has a bug, possibly a dependence on hidden state, that anyone running it from the top would also hit, so fix it now.
+- [ ] Colab is malfunctioning; run the cells one at a time instead, as before.
+- [ ] Restarting deleted the code in cell 7, so it must be retyped.
+- [ ] The error only matters if a GPU runtime is selected.
+- [ ] The error is harmless because cell 7 showed correct output before the restart.
+H: What is "Restart session and run all" designed to simulate?
+S: *Restart session and run all* simulates exactly what a grader (or anyone else) does: start with an empty runtime and execute the page from top to bottom.
+
+If it fails, the notebook only worked before because of **state that the page doesn't reproduce**: a deleted cell, an edited but un-run cell, or out-of-order execution. The earlier "correct" output is therefore not trustworthy. The book's advice is that a failure here means you have found a bug before the graders did. Restarting never deletes your code, and the hardware type is irrelevant.
+
+=== q1-017 1.1.3 mcq 2
+Q: A notebook has three cells.
+
+- Cell A: `xs = [1, 2]`
+- Cell B: `xs.append(len(xs))`
+- Cell C: `print(xs)`
+
+You run A, B, B, C. What is printed?
+- [x] `[1, 2, 2, 3]`
+- [ ] `[1, 2, 2]`
+- [ ] `[1, 2, 2, 2]`
+- [ ] `[1, 2, 3]`
+- [ ] `[1, 2, 3, 4]`
+H: `len(xs)` is evaluated freshly each time Cell B runs, using the list as it is at that moment.
+S: Track the list in the runtime:
+
+1. A: `xs = [1, 2]`.
+2. B: `len(xs)` is $2$, so append $2$, giving `[1, 2, 2]`.
+3. B again: `len(xs)` is now $3$, so append $3$, giving `[1, 2, 2, 3]`.
+4. C prints `[1, 2, 2, 3]`.
+
+Running a cell twice is not the same as running it once. Mutating cells like B are a common source of hidden-state surprises.
+
+=== q1-018 1.1.4 mcq 1
+Q: In **Round 1** of the contest, what hardware may your Colab code use?
+- [x] CPU only: GPUs are not allowed, and all code must run on the CPU
+- [ ] Any GPU that Colab offers
+- [ ] A GPU, but only for the coding part
+- [ ] A TPU, but not a GPU
+- [ ] Whatever your own laptop has
+H: The rule differs between Round 1 and Round 2.
+S: In Round 1 of the contest **GPUs are not allowed and all code must run on the CPU** (§18.1). Round 2 may require Colab's GPUs, which you select with *Runtime → Change runtime type*.
+
+Everything in the book up to the deep-learning chapters runs comfortably on a CPU, so this is not a handicap for the Round 1 material.
+
+=== q1-019 1.1.4 mcq 1
+Q: You want to time **an entire cell once** (for example, a training loop). What do you put on the first line of the cell?
+- [x] `%%time`
+- [ ] `%timeit`
+- [ ] `!time`
+- [ ] `time?`
+- [ ] `help(time)`
+H: One percent sign applies to a line; two apply to the whole cell.
+S: Lines beginning with `%` are notebook *magics*.
+
+- `%%time` (two percent signs) at the top of a cell times **the whole cell, run once**. This is what you want for a slow training loop.
+- `%timeit expression` times a *small* expression by running it **many times**, which would be disastrous for a long training loop.
+- `!time` sends a command to the Linux shell, not to the notebook.
+- `time?` and `help(time)` show documentation; they don't time anything.
+
+=== q1-020 1.1.4 mcq 1
+Q: Which of these shows the documentation of Python's `sorted` function inside the notebook?
+- [x] `sorted?`
+- [ ] `!sorted`
+- [ ] `%sorted`
+- [ ] `# sorted`
+- [ ] `$sorted$`
+H: The book recommends a punctuation mark placed *after* the name.
+S: Putting a **question mark after a name**, as in `sorted?`, opens its documentation. `help(sorted)` does the same.
+
+- `!sorted` sends `sorted` to the Linux shell, which has no such command.
+- `%sorted` is not a magic command.
+- `# sorted` is a Python comment and does nothing.
+- `$sorted$` is LaTeX inline math syntax, used in text cells, not code.
+
+The contest tip is to learn `?` and `help()` early: they are the fastest way to check a function's arguments under time pressure.
+
+=== q1-021 1.1.4 multi 2
+Q: In a Colab **code cell**, which of these lines are handled by the Linux shell or by the notebook's magic system, rather than run as ordinary Python statements? Select all that apply.
+- [x] `!ls`
+- [x] `!pip install tqdm`
+- [x] `%timeit sum(range(100))`
+- [ ] `x = 3  # !ls`
+- [ ] `print("!")`
+H: Only the *first character* of the line matters.
+S: The rule depends on how the line **starts**.
+
+- A line beginning with `!` is sent to the Linux shell. That covers `!ls` and `!pip install tqdm`.
+- A line beginning with `%` is a notebook magic. `%timeit ...` is handled by the notebook, which times the expression.
+- `x = 3  # !ls` starts with `x`, so it is ordinary Python. The `!ls` is inside a comment and ignored.
+- `print("!")` is ordinary Python that prints an exclamation mark.
+
+=== q1-022 1.1.4 mcq 2
+Q: You train a model and save it as `model.pt` in `/content`. You go to lunch, and while you are away the runtime is recycled. What is the situation when you return?
+- [x] The notebook is still saved in Drive, but `model.pt` is gone.
+- [ ] Both the notebook and `model.pt` are safe in Drive.
+- [ ] Both the notebook and `model.pt` have been deleted.
+- [ ] `model.pt` has been moved to the Colab Notebooks folder.
+- [ ] `model.pt` is kept until you close the browser tab.
+H: Two different storage places are involved: Google Drive, and the runtime's own disk.
+S: The notebook **file** is saved in Drive (in the *Colab Notebooks* folder), so it survives. Files your code writes go to the **runtime's own temporary disk**, whose working directory is `/content`. When the runtime is recycled after inactivity, or restarted from the menu, that disk is wiped.
+
+So `model.pt` is lost. In the contest, save anything you need to keep (or submit) before you step away, and design your notebook so that a fresh run can regenerate it.
+
+=== q1-023 1.2.1 mcq 1
+Q: Which Markdown line produces a **second-level** heading reading "Results"?
+- [x] `## Results`
+- [ ] `# Results`
+- [ ] `##Results`
+- [ ] `**Results**`
+- [ ] `> Results`
+H: Count the `#` symbols, and remember the rule about what must follow them.
+S: Headings use `#` symbols, and **more `#`s give a smaller heading**: `#` is level 1, `##` is level 2, `###` is level 3. There must be a **space after the `#`s**.
+
+- `## Results` is a level-2 heading.
+- `# Results` is a level-1 heading (too big).
+- `##Results` has no space, so it may not render as a heading.
+- `**Results**` is bold text, not a heading.
+- `> Results` is a block quote.
+
+=== q1-024 1.2.1 mcq 1
+Q: Which Markdown source displays the word *loss* in a **code font**, as you would for a variable name?
+- [x] `` `loss` ``
+- [ ] `*loss*`
+- [ ] `**loss**`
+- [ ] `_loss_`
+- [ ] `> loss`
+H: Code font uses a different punctuation mark from the ones used for emphasis.
+S: Backticks mark code: `` `loss` `` renders as `loss` in a monospace font. Use this for names from your code.
+
+- `*loss*` and `_loss_` are italic.
+- `**loss**` is bold.
+- `> loss` is a block quote.
+
+=== q1-025 1.2.1 mcq 2
+Q: A text cell contains these three lines, and the bullet list does not render as a list:
+```markdown
+Results on the test set:
+- accuracy 0.91
+- loss 0.23
+```
+What is the most reliable fix?
+- [x] Insert a blank line between `Results on the test set:` and the first item.
+- [ ] Add two spaces after each `-`.
+- [ ] Replace each `-` with `+`.
+- [ ] Wrap the list in `$$ ... $$`.
+- [ ] Put `**` around each item.
+H: Look at the Markdown pitfall about line breaks and blank lines.
+S: In Markdown, a single line break does **not** start a new block. Lines without a blank line between them can be glued together. The book's pitfall says: *leave a blank line between paragraphs, and before a list or a table*.
+
+Inserting a blank line after the sentence makes Markdown see the list as its own block, so it renders as bullets. The other changes don't address the missing blank line, and `$$` would try to typeset the text as mathematics.
+
+=== q1-026 1.2.1 mcq 1
+Q: Which Markdown source draws a **horizontal rule** across the cell?
+- [x] `---` on a line of its own
+- [ ] `***bold***`
+- [ ] `> ---`
+- [ ] `# ---`
+- [ ] `- - item`
+H: It is three of the same character, alone on its line.
+S: Three hyphens, `---`, **on a line of their own**, produce a horizontal rule.
+
+Wrapping text in `***` makes it bold italic, `>` starts a block quote, `#` makes a heading, and `- ` starts a bullet item.
+
+=== q1-027 1.2.1 multi 1
+Q: Which of these Markdown sources render the word *important* in **italics**? Select all that apply.
+- [x] `*important*`
+- [x] `_important_`
+- [ ] `**important**`
+- [ ] `` `important` ``
+- [ ] `# important`
+H: The Markdown table lists two ways to make italics.
+S: Markdown has two italic syntaxes: `*important*` and `_important_`.
+
+- `**important**`, with double asterisks, gives **bold**.
+- Backticks give `code` font.
+- `# important` is a level-1 heading.
+
+=== q1-028 1.2.1 mcq 1
+Q: Which source creates a link with the visible text *Colab* that points to `https://colab.research.google.com`?
+- [x] `[Colab](https://colab.research.google.com)`
+- [ ] `(Colab)[https://colab.research.google.com]`
+- [ ] `[https://colab.research.google.com](Colab)`
+- [ ] `<Colab>(https://colab.research.google.com)`
+- [ ] `{Colab}(https://colab.research.google.com)`
+H: Square brackets hold what the reader sees; round brackets hold where it goes.
+S: A Markdown link is written `[text](url)`: the **visible text in square brackets**, followed immediately by the **address in parentheses**.
+
+So the correct source is `[Colab](https://colab.research.google.com)`. Swapping the brackets, swapping text and URL, or using other bracket types does not produce a link.
+
+=== q1-029 1.2.2 mcq 1
+Q: How does this text cell render?
+```markdown
+The sample mean is $\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$, which we compute first.
+```
+- [x] As one sentence with the formula typeset inside the line of text
+- [ ] As a sentence, then the formula centred on a line of its own
+- [ ] As raw LaTeX source, because `\sum` is not allowed in inline math
+- [ ] As the formula in a monospace code font
+- [ ] As an error, because inline math cannot contain fractions
+H: How many dollar signs surround the formula?
+S: Text between **single** dollar signs is **inline math**: it is typeset inside the sentence. Double dollar signs would make it display math, centred on its own line.
+
+Inline math can contain anything display math can, including fractions and sums. The sum's limits are just drawn more compactly, beside the $\sum$ instead of above and below it.
+
+=== q1-030 1.2.2 mcq 2
+Q: A text cell contains the sentence
+`` The GPU costs $5 per hour and the CPU costs $1 per hour. ``
+What goes wrong when it renders?
+- [x] The text between the two dollar signs is typeset as inline math, so the spaces vanish and the words become italic letters.
+- [ ] Nothing: Markdown ignores a `$` that is followed by a digit.
+- [ ] The whole cell turns into a code block.
+- [ ] The two prices are displayed centred on separate lines.
+- [ ] The cell refuses to render and shows an error message.
+H: What does a pair of single dollar signs mean in a text cell?
+S: In a text cell, a pair of single `$` signs means **inline math**. Here the first `$` (before `5`) and the second `$` (before `1`) pair up, so `5 per hour and the CPU costs ` is typeset as a formula. LaTeX ignores spaces in math mode and sets letters as italic variables, so the result reads as one mangled string of italic letters.
+
+The fix is to escape literal dollar signs as `\$` (or write "5 dollars"). It is a good habit to keep money and math apart.
+
+=== q1-031 1.2.2 mcq 2
+Q: According to the chapter's rendering checklist, which of these is a **common reason** a display formula fails to render?
+- [x] Placing `$$` in the middle of a line of text instead of on its own line
+- [ ] Using `\frac` inside `$$ ... $$`
+- [ ] Leaving a blank line after the closing `$$`
+- [ ] Writing `\theta` instead of typing the Greek letter
+- [ ] Using braces in `\sum_{i=1}^{n}`
+H: The pitfall box at the end of §1.2.5 lists three usual culprits.
+S: The chapter lists three usual culprits when a formula does not render: **an unmatched brace `{`**, **a missing `\\` or a stray `&` inside `aligned`**, and **`$$` placed in the middle of a line instead of on its own line**.
+
+The other options are all fine. `\frac` works in display math, blank lines around a display are normal, `\theta` is the correct way to get $\theta$, and braces in `\sum_{i=1}^{n}` are actually *required* because the limits have more than one character.
+
+=== q1-032 1.2.3 mcq 1
+Q: Which source renders as $x_{ij}$, with both $i$ and $j$ in the subscript?
+- [x] `x_{ij}`
+- [ ] `x_ij`
+- [ ] `x^{ij}`
+- [ ] `x_(ij)`
+- [ ] `x[ij]`
+H: Without grouping, `_` only lowers one character.
+S: A subscript longer than one character must be wrapped in **braces**: `x_{ij}` gives $x_{ij}$.
+
+- `x_ij` lowers only the `i`, giving $x_ij$ (the $j$ sits on the baseline). This is the most common typesetting mistake.
+- `x^{ij}` is a *superscript*.
+- `x_(ij)` lowers only the `(`.
+- `x[ij]` doesn't use a subscript at all.
+
+=== q1-033 1.2.3 mcq 1
+Q: Which source correctly renders $e^{-x^2}$?
+- [x] `e^{-x^2}`
+- [ ] `e^-x^2`
+- [ ] `e^(-x^2)`
+- [ ] `e_{-x^2}`
+- [ ] `e^{-x}^2`
+H: The whole exponent, including the inner exponent, must be grouped.
+S: The exponent here is $-x^2$, which has more than one character, so wrap it in braces: `e^{-x^2}`.
+
+- `e^-x^2` raises only the minus sign, giving $e^-x^2$.
+- `e^(-x^2)` raises only the `(`.
+- `e_{-x^2}` makes a subscript.
+- `e^{-x}^2` is a "double superscript" error: two `^` on the same base.
+
+=== q1-034 1.2.3 mcq 2
+Q: How does the source `$w_ij^2$` render?
+- [x] As $w_i j^2$: subscript $i$ on $w$, then $j$ on the baseline with the square on $j$
+- [ ] As $w_{ij}^2$
+- [ ] As $w_{ij^2}$
+- [ ] As $w_i^{j2}$
+- [ ] It fails to render
+H: Apply "only the next single character" to both `_` and `^`, one at a time.
+S: Without braces, `_` and `^` each apply only to the **next single character**.
+
+- `w_i` puts $i$ as the subscript of $w$.
+- `j` is then an ordinary symbol on the baseline.
+- `^2` attaches to the most recent symbol, which is $j$.
+
+So the result is $w_i j^2$, which is almost certainly not what was meant. The intended $w_{ij}^2$ needs `w_{ij}^2`.
+
+=== q1-035 1.2.3 mcq 1
+Q: Which source renders the gradient of $L$ with respect to $\theta$, written $\nabla_\theta L$?
+- [x] `\nabla_\theta L`
+- [ ] `\partial_\theta L`
+- [ ] `\Delta_\theta L`
+- [ ] `\nabla^\theta L`
+- [ ] `\grad_\theta L`
+H: The gradient symbol is an upside-down triangle.
+S: The command for $\nabla$ is `\nabla`, and the subscript $\theta$ is added with `_\theta`. So the source is `\nabla_\theta L`.
+
+- `\partial` gives $\partial$ (partial derivative).
+- `\Delta` gives the upright triangle $\Delta$.
+- `^\theta` would put $\theta$ above the symbol.
+- `\grad` is not a standard LaTeX command, so it fails to render.
+
+=== q1-036 1.2.3 mcq 2
+Q: You type `(\frac{a}{b})` and the parentheses come out too small for the fraction. Which source makes the parentheses **grow to fit** their contents?
+- [x] `\left( \frac{a}{b} \right)`
+- [ ] `((\frac{a}{b}))`
+- [ ] `\left( \frac{a}{b} )`
+- [ ] `\{ \frac{a}{b} \}`
+- [ ] `\paren{\frac{a}{b}}`
+H: The growing delimiters come in a matched pair of commands.
+S: Plain parentheses stay at normal size. To make them fit the contents, use the pair `\left(` ... `\right)`. LaTeX then measures what is between them and sizes both delimiters to match:
+$$\left( \frac{a}{b} \right).$$
+
+- Doubling the parentheses just gives two small pairs.
+- `\left(` without a matching `\right` is an error, because they must come in pairs.
+- `\{ \}` gives small *braces*.
+- `\paren` is not a standard command.
+
+=== q1-037 1.2.3 mcq 1
+Q: LaTeX ignores the spaces you type in math mode. Which command inserts the **thin** space used in $\int_a^b f(x)\,dx$?
+- [x] `\,`
+- [ ] `\quad`
+- [ ] Typing an ordinary space
+- [ ] `\\`
+- [ ] `&`
+H: It is a backslash followed by a punctuation mark.
+S: `\,` is a **thin space**: it is the standard way to separate $f(x)$ from $dx$.
+
+- `\quad` is a **wide** space.
+- An ordinary typed space is ignored in math mode.
+- `\\` ends a row (in a matrix or an `aligned` block).
+- `&` marks an alignment point or separates matrix entries.
+
+=== q1-038 1.2.3 multi 2
+Q: Which of these commands produce a **bold** symbol, as used for vectors such as $\mathbf{x}$ and $\boldsymbol{\theta}$? Select all that apply.
+- [x] `\mathbf{x}`
+- [x] `\boldsymbol{\theta}`
+- [ ] `\mathbb{R}`
+- [ ] `\mathcal{N}`
+- [ ] `**x**` inside `$...$`
+H: Two of these change the *style* of a letter in other ways: double-struck and calligraphic.
+S: `\mathbf{x}` gives a bold upright $\mathbf{x}$, used for Latin-letter vectors. `\boldsymbol{\theta}` gives a bold $\boldsymbol{\theta}$, which is needed for Greek letters because `\mathbf` does not bold them.
+
+The others are different styles:
+
+- `\mathbb{R}` gives the blackboard-bold $\mathbb{R}$ (the real numbers).
+- `\mathcal{N}` gives the calligraphic $\mathcal{N}$ (as in the normal distribution).
+- `**x**` is Markdown syntax. Inside math mode it means nothing special, so the asterisks print as symbols.
+
+=== q1-039 1.2.3 mcq 2
+Q: Why does the chapter write `\operatorname{tr}(A)` rather than just `tr(A)` inside math?
+- [x] Plain `tr` is typeset as two italic variables $t$ and $r$ multiplied together; `\operatorname` sets it upright as a function name, $\operatorname{tr}(A)$.
+- [ ] `tr(A)` causes a rendering error because `tr` is a reserved word.
+- [ ] `\operatorname` makes the trace bold so it stands out.
+- [ ] `\operatorname` tells Colab to compute the trace numerically.
+- [ ] There is no difference; it is only a style preference of the author.
+H: How does LaTeX treat a sequence of letters in math mode?
+S: In math mode every letter is an italic variable, so `tr(A)` renders as $tr(A)$, which reads as "$t$ times $r$ times $(A)$". `\operatorname{tr}` typesets the name in upright roman type with correct spacing, as LaTeX already does for built-in functions like `\sin`, `\log` and `\max`.
+
+It is purely a typesetting matter: nothing is computed, nothing is bolded, and `tr(A)` does render (just badly).
+
+=== q1-040 1.2.4 mcq 1
+Q: Which matrix environment draws **vertical bars** around the entries, as used for determinants?
+- [x] `vmatrix`
+- [ ] `bmatrix`
+- [ ] `pmatrix`
+- [ ] `cases`
+- [ ] `aligned`
+H: The first letter of the environment name hints at the delimiter.
+S: The matrix environments differ only in their delimiters:
+
+- `bmatrix` uses **b**rackets $[\;]$;
+- `pmatrix` uses **p**arentheses $(\;)$;
+- `vmatrix` uses **v**ertical bars $|\;|$, the usual notation for a determinant, as in $\begin{vmatrix} a & b \\ c & d \end{vmatrix}$.
+
+`cases` is for piecewise definitions and `aligned` is for multi-line derivations.
+
+=== q1-041 1.2.4 fill 2
+Q: You typeset a $3 \times 4$ matrix (3 rows, 4 columns) with `bmatrix`, writing `&` only between entries and `\\` only between rows. How many `&` symbols does the body contain?
+A: 9
+H: How many separators does one row of 4 entries need?
+S: Within a row, `&` **separates** entries, so a row of 4 entries needs $4 - 1 = 3$ ampersands. With 3 rows the total is
+$$3 \text{ rows} \times 3 = 9.$$
+(The rows themselves are separated by `\\`, and you need $3 - 1 = 2$ of those.) The answer is `009`.
+
+=== q1-042 1.2.4 mcq 2
+Q: Which source produces the matrix
+$$\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}?$$
+- [x] `\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}`
+- [ ] `\begin{pmatrix} 1 & 3 \\ 2 & 4 \end{pmatrix}`
+- [ ] `\begin{pmatrix} 1 & 2 & 3 & 4 \end{pmatrix}`
+- [ ] `\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}`
+- [ ] `\begin{pmatrix} 1, 2; 3, 4 \end{pmatrix}`
+H: Matrices are entered row by row, and the delimiter type matters too.
+S: Matrices are written **row by row**: `&` separates entries within a row and `\\` ends a row. The parentheses come from `pmatrix`.
+
+- The first row is `1 & 2`, then `\\`, then the second row `3 & 4`. That gives the correct source.
+- `1 & 3 \\ 2 & 4` is the transpose.
+- `1 & 2 & 3 & 4` is a single row with four entries.
+- `bmatrix` gives square brackets instead of parentheses.
+- Commas and semicolons are not LaTeX matrix syntax.
+
+=== q1-043 1.2.4 mcq 2
+Q: You write the following, but forget the `\\` at the end of the first line:
+```latex
+$$\begin{aligned}
+f(x) &= (x+1)^2
+     &= x^2 + 2x + 1
+\end{aligned}$$
+```
+What happens?
+- [x] Both steps are set on a single line instead of two aligned lines.
+- [ ] The output is unchanged, since LaTeX adds line breaks automatically.
+- [ ] Only the first line is rendered; the second is dropped.
+- [ ] The second `=` is replaced by a comma.
+- [ ] The equation is numbered.
+H: In `aligned`, which symbol ends a row?
+S: Inside `aligned`, a row ends only where you write `\\`. LaTeX does not break lines on its own, and the line break in your source is ignored.
+
+Without the `\\`, everything becomes a **single row**, and the second `&` starts a new alignment column on that same row. Both steps get crammed onto one line, which defeats the purpose of a step-by-step derivation. This is one of the chapter's listed culprits: "a missing `\\` or stray `&` inside `aligned`".
+
+=== q1-044 1.2.5 multi 1
+Q: Which of these does the chapter recommend when writing a derivation in a text cell for graders? Select all that apply.
+- [x] State what you are proving or computing before you start.
+- [x] Define every symbol you introduce.
+- [x] Write one step per line in an `aligned` block, saying why each non-obvious step holds.
+- [x] Make the final answer stand out, for example with bold text or `\boxed{...}`.
+- [ ] Put the entire derivation in one long inline formula to save space.
+- [ ] Skip rendering the cell to save time; graders read the source.
+H: The contest tip in §1.2.5 has four bullets. Graders read many answers quickly.
+S: The chapter's contest tip lists exactly four habits:
+
+1. state what you are proving or computing before you start;
+2. define every symbol you introduce ("let $\mathbf{w} \in \mathbb{R}^d$ be the weight vector");
+3. write one step per line in an `aligned` block, and justify each non-obvious step;
+4. make the final answer stand out, with bold text or `\boxed{...}`.
+
+Cramming a derivation into one inline formula makes it hard to check. Skipping the render is explicitly warned against: **always render** and read the result, because a formula that shows up as raw code can cost marks even when the mathematics is right.
+
+=== q1-045 1.2.5 multi 2
+Q: Which of these source mistakes will typically stop a formula from rendering at all? Select all that apply.
+- [x] `$\frac{1}{n$` (unmatched brace)
+- [x] A `\begin{bmatrix}` with no matching `\end{bmatrix}`
+- [x] `$x^{10$` (unmatched brace)
+- [ ] `$a   +   b$` (extra spaces between symbols)
+- [ ] `$a \cdot b$` instead of `$a b$`
+H: Which of these leave a LaTeX group or environment unfinished?
+S: LaTeX needs every group `{...}` and every environment `\begin...\end` to be **closed**. An unmatched brace or a missing `\end{...}` is a syntax error, and the formula shows up as raw source.
+
+- `\frac{1}{n` and `x^{10` both have an unmatched `{`.
+- A `\begin{bmatrix}` without `\end{bmatrix}` leaves the environment open.
+
+The other two are harmless. Extra spaces are ignored in math mode, and `\cdot` is a perfectly valid multiplication dot.
+
+=== q1-046 1.2.5 mcq 2
+Q: The chapter's model answer proves that if $\mathbf{u}^\top\mathbf{v} = 0$ then $\|\mathbf{u}+\mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2$:
+$$\begin{aligned}
+\|\mathbf{u}+\mathbf{v}\|^2 &= \|\mathbf{u}\|^2 + 2\,\mathbf{u}^\top\mathbf{v} + \|\mathbf{v}\|^2 \\
+&= \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2.
+\end{aligned}$$
+Which step **uses the hypothesis** $\mathbf{u}^\top\mathbf{v} = 0$?
+- [x] Going from the first line to the second, where the middle term $2\,\mathbf{u}^\top\mathbf{v}$ disappears
+- [ ] Expanding $\|\mathbf{u}+\mathbf{v}\|^2$ into three terms
+- [ ] Writing the squared norm of a vector as a dot product with itself
+- [ ] The step that defines $\mathbf{u}$ and $\mathbf{v}$
+- [ ] None of them; the identity holds for all vectors
+H: Which term would still be there if $\mathbf{u}$ and $\mathbf{v}$ were not perpendicular?
+S: The expansion
+$$\|\mathbf{u}+\mathbf{v}\|^2 = (\mathbf{u}+\mathbf{v})^\top(\mathbf{u}+\mathbf{v}) = \|\mathbf{u}\|^2 + 2\,\mathbf{u}^\top\mathbf{v} + \|\mathbf{v}\|^2$$
+holds for **all** vectors, so it uses no hypothesis. The hypothesis is used exactly when the middle term $2\,\mathbf{u}^\top\mathbf{v}$ is replaced by $0$, giving the second line.
+
+The identity is *not* true in general. For $\mathbf{u} = \mathbf{v} = (1, 0)$ the left side is $4$ but the right side is $2$. A good written answer says explicitly where the hypothesis enters, as the model answer does.

@@ -1,0 +1,1219 @@
+/* AIO Practice: practice, review, mistakes, contest and progress views. */
+(() => {
+  "use strict";
+
+  const DATA = window.AIO_DATA || { outline: [], questions: [] };
+  const QS = DATA.questions;
+  const BY_ID = new Map(QS.map((q) => [q.id, q]));
+
+  // ------------------------------------------------------------ outline
+  const LEAVES = [];
+  const LEAF = {};
+  const SEC = {};
+  const CH = {};
+  for (const ch of DATA.outline) {
+    CH[ch.n] = { n: ch.n, title: ch.title, sections: [], leaves: [] };
+    for (const s of ch.sections) {
+      const subs = s.subs.length ? s.subs : [[s.id, s.title]];
+      SEC[s.id] = { id: s.id, title: s.title, ch: ch.n, leaves: subs.map((x) => x[0]), hasSubs: s.subs.length > 0 };
+      CH[ch.n].sections.push(s.id);
+      for (const [id, title] of subs) {
+        LEAF[id] = { id, title, sec: s.id, ch: ch.n };
+        LEAVES.push(LEAF[id]);
+        CH[ch.n].leaves.push(id);
+      }
+    }
+  }
+  const CH_NUMS = DATA.outline.map((c) => c.n);
+  const MAX_CH = Math.max(...CH_NUMS);
+  const LEAF_IDX = {};
+  LEAVES.forEach((l, i) => (LEAF_IDX[l.id] = i));
+  const QBY_LEAF = {};
+  LEAVES.forEach((l) => (QBY_LEAF[l.id] = []));
+  QS.forEach((q) => (QBY_LEAF[q.sub] = QBY_LEAF[q.sub] || []).push(q));
+  const bookOrder = (a, b) => LEAF_IDX[a.sub] - LEAF_IDX[b.sub] || (a.id < b.id ? -1 : 1);
+
+  // ------------------------------------------------------------ storage
+  const KEY_P = "aio-progress-v1";
+  const KEY_S = "aio-session-v1";
+  const KEY_U = "aio-prefs-v1";
+  const KEY_T = "aio-theme";
+  const readJSON = (k, d) => {
+    try {
+      const v = localStorage.getItem(k);
+      return v ? JSON.parse(v) : d;
+    } catch (e) {
+      return d;
+    }
+  };
+  const writeJSON = (k, v) => {
+    try {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, JSON.stringify(v));
+    } catch (e) { /* storage unavailable: keep working in memory */ }
+  };
+
+  let P = readJSON(KEY_P, null);
+  if (!P || typeof P !== "object" || typeof P.q !== "object") P = { v: 1, q: {}, hist: [] };
+  if (!Array.isArray(P.hist)) P.hist = [];
+
+  let S = readJSON(KEY_S, null);
+  if (S && (!Array.isArray(S.items) || !S.items.length)) S = null;
+  if (S) {
+    S.items = S.items.filter((it) => BY_ID.has(it.id));
+    if (!S.items.length) S = null;
+    else S.i = Math.min(S.i || 0, S.items.length - 1);
+  }
+
+  const PREF_DEFAULT = {
+    sel: [],
+    open: [],
+    count: 20,
+    feedback: "instant",
+    diffs: [1, 2, 3],
+    types: ["mcq", "fill", "multi"],
+    order: "shuffle",
+    unseen: true,
+    reviewCh: MAX_CH,
+    reviewCount: 20,
+    reviewFeedback: "instant",
+    mistCh: 0,
+    mistCount: 0,
+    mistFeedback: "instant",
+    contestChs: CH_NUMS.slice(),
+  };
+  const U = Object.assign({}, PREF_DEFAULT, readJSON(KEY_U, {}));
+  U.sel = U.sel.filter((id) => LEAF[id]);
+  if (!U.diffs.length) U.diffs = [1, 2, 3];
+  if (!U.types.length) U.types = ["mcq", "fill", "multi"];
+  U.contestChs = U.contestChs.filter((n) => CH[n]);
+  if (!U.contestChs.length) U.contestChs = CH_NUMS.slice();
+  if (!CH[U.reviewCh]) U.reviewCh = MAX_CH;
+
+  const saveP = () => { writeJSON(KEY_P, P); updateBadge(); };
+  const saveS = () => writeJSON(KEY_S, S);
+  const saveU = () => writeJSON(KEY_U, U);
+
+  // ------------------------------------------------------------ utils
+  const app = document.getElementById("app");
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const pad3 = (n) => String(n).padStart(3, "0");
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const LETTERS = "ABCDEF";
+  const DIFF = ["", "Warm-up", "Standard", "Challenging"];
+  const TYPE = { mcq: "Multiple choice", multi: "Select all that apply", fill: "Fill in 000–999" };
+  const MODE = { practice: "Practice", review: "Review", mistakes: "Mistakes", contest: "Contest" };
+  const fmtClock = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+  const fmtDur = (ms) => {
+    const s = Math.round(ms / 1000);
+    if (s < 60) return `${s} s`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} min ${String(s % 60).padStart(2, "0")} s`;
+    return `${Math.floor(m / 60)} h ${m % 60} min`;
+  };
+  const fmtWhen = (t) => {
+    const d = new Date(t);
+    const today = new Date();
+    const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 864e5);
+    const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    if (days === 0) return `Today, ${time}`;
+    if (days === 1) return `Yesterday, ${time}`;
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + `, ${time}`;
+  };
+  const plural = (n, w, pl) => `${n} ${n === 1 ? w : pl || w + "s"}`;
+
+  const ico = (d, extra = "") => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+  const I = {
+    check: ico('<path d="M3.5 8.5l3 3 6-7"/>'),
+    x: ico('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>'),
+    dash: ico('<path d="M4.5 8h7"/>'),
+    chev: ico('<path d="M6 3.5L10.5 8 6 12.5"/>'),
+    left: ico('<path d="M10 3.5L5.5 8l4.5 4.5"/>'),
+    right: ico('<path d="M6 3.5L10.5 8 6 12.5"/>'),
+    flag: ico('<path d="M4 14V2.5M4 3h7.5l-1.8 2.8L11.5 8.5H4"/>'),
+    sun: ico('<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/>'),
+    moon: ico('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
+    auto: ico('<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2v11.6A5.8 5.8 0 0 0 8 2.2z" fill="currentColor" stroke="none"/>'),
+    down: ico('<path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10"/>'),
+    up: ico('<path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13.5h10"/>'),
+    retry: ico('<path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.5 2.5v3h3"/>'),
+  };
+
+  const KX = {
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "$", right: "$", display: false },
+    ],
+    throwOnError: false,
+    ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "option"],
+  };
+  const typeset = (el) => {
+    if (window.renderMathInElement) {
+      try { window.renderMathInElement(el, KX); } catch (e) { /* leave source visible */ }
+    }
+  };
+
+  // ------------------------------------------------------------ stats
+  const INTERVAL = [0.5, 1, 3, 7, 16, 35]; // days, by mastery box
+  const stat = (id) => P.q[id];
+  const mastered = (id) => { const s = P.q[id]; return !!(s && s.b >= 2); };
+  const inMistakes = (id) => { const s = P.q[id]; return !!(s && s.m); };
+  function record(id, ok, hinted) {
+    const s = P.q[id] || (P.q[id] = { n: 0, c: 0, s: 0, b: 0, m: 0, f: 0, h: 0, t: 0 });
+    s.n++;
+    s.t = Date.now();
+    if (hinted) s.h++;
+    if (ok) {
+      s.c++;
+      if (!hinted) {
+        s.s++;
+        s.b = Math.min(5, s.b + 1);
+        if (s.m && ++s.f >= 2) { s.m = 0; s.f = 0; }
+      }
+    } else {
+      s.s = 0; s.b = 0; s.m = 1; s.f = 0;
+    }
+  }
+  function reviewWeight(q) {
+    const s = P.q[q.id];
+    if (!s) return 3;
+    if (s.m) return 5;
+    const days = (Date.now() - s.t) / 864e5;
+    return Math.min(3, 0.25 + days / INTERVAL[Math.min(s.b, 5)]);
+  }
+  function weightedSample(pool, n, w) {
+    return pool
+      .map((q) => ({ q, k: Math.pow(Math.random(), 1 / Math.max(w(q), 1e-6)) }))
+      .sort((a, b) => b.k - a.k)
+      .slice(0, n)
+      .map((x) => x.q);
+  }
+  function scopeStats(leaves) {
+    let total = 0, seen = 0, mast = 0, n = 0, c = 0, mist = 0;
+    for (const l of leaves) {
+      for (const q of QBY_LEAF[l] || []) {
+        total++;
+        const s = P.q[q.id];
+        if (s) {
+          seen++; n += s.n; c += s.c;
+          if (s.b >= 2) mast++;
+          if (s.m) mist++;
+        }
+      }
+    }
+    return { total, seen, mast, n, c, mist };
+  }
+  const mistakeCount = () => QS.reduce((k, q) => k + (inMistakes(q.id) ? 1 : 0), 0);
+
+  // ------------------------------------------------------------ chrome
+  const themeBtn = document.getElementById("theme-btn");
+  const THEMES = ["auto", "light", "dark"];
+  let theme = (() => { try { return localStorage.getItem(KEY_T) || "auto"; } catch (e) { return "auto"; } })();
+  function applyTheme(t) {
+    theme = t;
+    if (t === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
+    try { t === "auto" ? localStorage.removeItem(KEY_T) : localStorage.setItem(KEY_T, t); } catch (e) { /* ignore */ }
+    themeBtn.innerHTML = I[t];
+    const label = { auto: "Theme: follows system", light: "Theme: light", dark: "Theme: dark" }[t];
+    themeBtn.title = label;
+    themeBtn.setAttribute("aria-label", label + " (click to change)");
+  }
+  themeBtn.addEventListener("click", () => applyTheme(THEMES[(THEMES.indexOf(theme) + 1) % 3]));
+  applyTheme(THEMES.includes(theme) ? theme : "auto");
+
+  function updateBadge() {
+    const b = document.getElementById("mistake-badge");
+    const n = mistakeCount();
+    b.hidden = n === 0;
+    b.textContent = n;
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function confirmModal({ title, body, ok = "OK", cancel = "Cancel", danger = false }) {
+    return new Promise((resolve) => {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = `<div class="modal-back"><div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="mt">
+        <h3 id="mt">${esc(title)}</h3><p>${body}</p>
+        <div class="row">${cancel ? `<button class="btn btn-ghost" data-r="0">${esc(cancel)}</button>` : ""}
+        <button class="btn ${danger ? "btn-danger" : "btn-primary"}" data-r="1">${esc(ok)}</button></div></div></div>`;
+      const back = root.firstElementChild;
+      const done = (v) => { root.innerHTML = ""; document.removeEventListener("keydown", onKey, true); resolve(v); };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); done(false); }
+      };
+      document.addEventListener("keydown", onKey, true);
+      back.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-r]");
+        if (b) done(b.dataset.r === "1");
+        else if (e.target === back) done(false);
+      });
+      back.querySelector('[data-r="1"]').focus();
+    });
+  }
+
+  // ------------------------------------------------------------ router
+  let current = "practice";
+  let routedAt = 0;
+  const VIEWS = {};
+  function route() {
+    let r = (location.hash.replace(/^#\/?/, "") || "practice").split(/[/?]/)[0];
+    if (!VIEWS[r]) r = "practice";
+    if (r === "quiz" && (!S || S.finished)) r = S && S.finished ? "results" : "practice";
+    if (r === "results" && (!S || !S.finished)) r = "practice";
+    stopTimer();
+    const changed = r !== current || Date.now() - routedAt > 400;
+    current = r;
+    routedAt = Date.now();
+    const tab = r === "quiz" || r === "results" ? (S && S.mode) || "practice" : r;
+    document.querySelectorAll("[data-nav]").forEach((a) => {
+      if (a.dataset.nav === tab) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    render(changed);
+    if (changed) window.scrollTo(0, 0);
+  }
+  let animate = true;
+  function render(withAnim = false) {
+    animate = withAnim;
+    VIEWS[current]();
+    app.querySelectorAll("input[data-ind]").forEach((el) => (el.indeterminate = true));
+    typeset(app);
+    if (current === "quiz" && S && S.deadline && !S.finished) startTimer();
+  }
+  const A = () => (animate ? " anim" : "");
+  window.addEventListener("hashchange", route);
+
+  // ------------------------------------------------------------ shared pieces
+  function seg(pref, value, options, extraCls = "full") {
+    return `<div class="seg ${extraCls}" role="group">${options
+      .map(([v, l]) => `<button type="button" data-act="pref" data-pref="${pref}" data-val="${v}" aria-pressed="${String(v) === String(value)}">${l}</button>`)
+      .join("")}</div>`;
+  }
+  function diffChips(pref) {
+    return `<div class="chips">${[1, 2, 3]
+      .map((d) => `<button type="button" class="chip" data-act="chip" data-pref="${pref}" data-val="${d}" aria-pressed="${U[pref].includes(d)}"><i class="dot d${d}"></i>${DIFF[d]}</button>`)
+      .join("")}</div>`;
+  }
+  function typeChips(pref, only) {
+    const types = only || ["mcq", "fill", "multi"];
+    const names = { mcq: "Multiple choice", fill: "Fill-in", multi: "Select all" };
+    return `<div class="chips">${types
+      .map((t) => `<button type="button" class="chip" data-act="chip" data-pref="${pref}" data-val="${t}" aria-pressed="${U[pref].includes(t)}">${names[t]}</button>`)
+      .join("")}</div>`;
+  }
+  function field(label, inner, note = "") {
+    return `<div class="field"><div class="field-label"><span>${label}</span>${note ? `<span class="muted">${note}</span>` : ""}</div>${inner}</div>`;
+  }
+  const countOpts = [[10, "10"], [20, "20"], [30, "30"], [0, "All"]];
+  const feedbackOpts = [["instant", "After each question"], ["end", "At the end"]];
+  function resumeBanner() {
+    if (!S || S.finished) return "";
+    const answered = S.items.filter((it) => it.done || hasAnswer(it)).length;
+    const extra = S.deadline ? ` · ${fmtClock(S.deadline - Date.now())} left` : "";
+    return `<div class="banner glass${A()}"><div><b>Unfinished ${MODE[S.mode].toLowerCase()} session</b>
+      <span class="muted"> · ${esc(S.title)} · ${answered} of ${S.items.length} answered${extra}</span></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" data-act="discard">Discard</button>
+      <button class="btn btn-sm btn-primary" data-act="resume">Resume</button></div></div>`;
+  }
+  function describeLeaves(ids) {
+    const set = new Set(ids);
+    const parts = [];
+    for (const n of CH_NUMS) {
+      const ch = CH[n];
+      const inCh = ch.leaves.filter((l) => set.has(l));
+      if (!inCh.length) continue;
+      if (inCh.length === ch.leaves.length) { parts.push(`Chapter ${n}`); continue; }
+      for (const sid of ch.sections) {
+        const sec = SEC[sid];
+        const inS = sec.leaves.filter((l) => set.has(l));
+        if (!inS.length) continue;
+        if (inS.length === sec.leaves.length) parts.push(`§${sid}`);
+        else inS.forEach((l) => parts.push(`§${l}`));
+      }
+    }
+    if (parts.length > 4) return `${parts.slice(0, 3).join(", ")} and ${parts.length - 3} more`;
+    return parts.join(", ");
+  }
+  const chRange = (k) => (k === 1 ? "Chapter 1" : `Chapters 1–${k}`);
+
+  // ------------------------------------------------------------ topic tree
+  function triState(leaves, sel) {
+    const k = leaves.filter((l) => sel.has(l)).length;
+    return k === 0 ? 0 : k === leaves.length ? 1 : 0.5;
+  }
+  function cbox(scope, st, label) {
+    return `<label class="cbox"><input type="checkbox" data-scope="${scope}" aria-label="${esc(label)}" ${st === 1 ? "checked" : ""} ${st === 0.5 ? "data-ind" : ""}><span></span></label>`;
+  }
+  function mbar(leaves) {
+    const s = scopeStats(leaves);
+    return `<span class="mbar" title="${s.mast} of ${s.total} mastered"><i style="width:${pct(s.mast, s.total)}%"></i></span><span class="tcount">${s.total}</span>`;
+  }
+  function treeHTML(sel) {
+    return `<div class="tree">${CH_NUMS.map((n) => {
+      const ch = CH[n];
+      const open = U.open.includes("c" + n);
+      return `<div class="tch${open ? " open" : ""}">
+        <div class="trow l0">
+          <button class="chev" type="button" data-act="open" data-k="c${n}" aria-expanded="${open}" aria-label="Show sections of chapter ${n}">${I.chev}</button>
+          ${cbox("ch:" + n, triState(ch.leaves, sel), "Chapter " + n)}
+          <span class="ttl" data-act="sel" data-scope="ch:${n}"><span class="tnum">${n}</span>${esc(ch.title)}</span>
+          ${mbar(ch.leaves)}
+        </div>
+        <div class="tkids">${ch.sections.map((sid) => secHTML(sid, sel)).join("")}</div>
+      </div>`;
+    }).join("")}</div>`;
+  }
+  function secHTML(sid, sel) {
+    const s = SEC[sid];
+    const open = U.open.includes("s" + sid);
+    const row = `<div class="trow l1">
+        ${s.hasSubs ? `<button class="chev" type="button" data-act="open" data-k="s${sid}" aria-expanded="${open}" aria-label="Show subsections of ${sid}">${I.chev}</button>` : `<span class="chev-spacer"></span>`}
+        ${cbox("sec:" + sid, triState(s.leaves, sel), "Section " + sid)}
+        <span class="ttl" data-act="sel" data-scope="sec:${sid}"><span class="tnum">${sid}</span>${esc(s.title)}</span>
+        ${mbar(s.leaves)}
+      </div>`;
+    if (!s.hasSubs) return `<div class="tsec">${row}</div>`;
+    return `<div class="tsec${open ? " open" : ""}">${row}<div class="tkids">${s.leaves
+      .map((id) => `<div class="trow l2">
+          ${cbox("leaf:" + id, sel.has(id) ? 1 : 0, "Subsection " + id)}
+          <span class="ttl" data-act="sel" data-scope="leaf:${id}"><span class="tnum">${id}</span>${esc(LEAF[id].title)}</span>
+          ${mbar([id])}
+        </div>`)
+      .join("")}</div></div>`;
+  }
+  function scopeLeaves(scope) {
+    const [kind, id] = scope.split(":");
+    if (kind === "ch") return CH[id].leaves;
+    if (kind === "sec") return SEC[id].leaves;
+    return [id];
+  }
+  function setScope(scope, on) {
+    const leaves = scopeLeaves(scope);
+    const sel = new Set(U.sel);
+    leaves.forEach((l) => (on ? sel.add(l) : sel.delete(l)));
+    U.sel = LEAVES.map((l) => l.id).filter((id) => sel.has(id));
+    saveU();
+    render();
+  }
+
+  // ------------------------------------------------------------ practice
+  function practicePool() {
+    const sel = new Set(U.sel);
+    return QS.filter((q) => sel.has(q.sub) && U.diffs.includes(q.diff) && U.types.includes(q.type));
+  }
+  VIEWS.practice = () => {
+    const sel = new Set(U.sel);
+    const pool = practicePool();
+    const n = U.count ? Math.min(U.count, pool.length) : pool.length;
+    const unseen = pool.filter((q) => !stat(q.id)).length;
+    app.innerHTML = `
+      <div class="page-head${A()}">
+        <div><div class="eyebrow">Practice</div><h1>Choose what you have read</h1>
+        <p>Tick whole chapters, single sections, or individual subsections. Each session draws new questions from your selection.</p></div>
+      </div>
+      ${resumeBanner()}
+      <div class="grid2" style="margin-top:18px">
+        <section class="card glass${A()}">
+          <div class="card-head"><h2>Topics</h2>
+            <div style="display:flex;gap:4px"><button class="btn btn-sm btn-ghost" data-act="sel-all">Select all</button><button class="btn btn-sm btn-ghost" data-act="sel-none">Clear</button></div>
+          </div>
+          ${treeHTML(sel)}
+          <div class="legend" style="margin-top:14px"><span><i style="background:var(--ok)"></i>Mastered (two correct in a row)</span><span class="mono">n</span><span style="margin-left:-10px">= questions available</span></div>
+        </section>
+        <aside class="card glass sticky${A()}">
+          <div class="card-head"><h2>Session</h2></div>
+          ${field("Questions", seg("count", U.count, countOpts))}
+          ${field("Show answers", seg("feedback", U.feedback, feedbackOpts))}
+          ${field("Difficulty", diffChips("diffs"))}
+          ${field("Question types", typeChips("types"))}
+          ${field("Order", seg("order", U.order, [["shuffle", "Shuffled"], ["book", "Book order"]]))}
+          <div class="field"><label class="switch"><span>Unseen questions first<br><span class="muted small">${unseen} of ${pool.length} not yet attempted</span></span>
+            <input type="checkbox" data-pref="unseen" ${U.unseen ? "checked" : ""}><span class="track"></span></label></div>
+          <div class="summary-line">
+            <div><div class="big num">${pool.length}</div><div class="muted small">${pool.length === 1 ? "question matches" : "questions match"}</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-practice" ${pool.length ? "" : "disabled"}>${pool.length ? `Start ${n}` : "Select topics"}</button>
+          </div>
+        </aside>
+      </div>`;
+  };
+  function startPractice() {
+    const pool = practicePool();
+    if (!pool.length) return;
+    const n = U.count ? Math.min(U.count, pool.length) : pool.length;
+    let pick;
+    if (U.unseen) {
+      const fresh = shuffle(pool.filter((q) => !stat(q.id)));
+      pick = fresh.concat(weightedSample(pool.filter((q) => stat(q.id)), pool.length, reviewWeight)).slice(0, n);
+    } else {
+      pick = shuffle(pool.slice()).slice(0, n);
+    }
+    pick = U.order === "book" ? pick.sort(bookOrder) : shuffle(pick);
+    makeSession("practice", describeLeaves(U.sel), pick, U.feedback);
+  }
+
+  // ------------------------------------------------------------ review
+  function reviewPool() {
+    return QS.filter((q) => q.ch <= U.reviewCh && U.diffs.includes(q.diff) && U.types.includes(q.type));
+  }
+  VIEWS.review = () => {
+    const pool = reviewPool();
+    const n = U.reviewCount ? Math.min(U.reviewCount, pool.length) : pool.length;
+    const leaves = CH_NUMS.filter((k) => k <= U.reviewCh).flatMap((k) => CH[k].leaves);
+    const st = scopeStats(leaves);
+    const rows = CH_NUMS.map((k) => {
+      const s = scopeStats(CH[k].leaves);
+      const on = k <= U.reviewCh;
+      return `<div class="brow" style="opacity:${on ? 1 : 0.42}">
+        <span class="bl"><span class="tnum">${k}</span>${esc(CH[k].title)}</span>
+        <span class="hbar"><i class="m" style="width:${pct(s.mast, s.total)}%"></i><i class="s" style="width:${pct(s.seen - s.mast, s.total)}%"></i></span>
+        <span class="bv">${s.seen}/${s.total}</span></div>`;
+    }).join("");
+    app.innerHTML = `
+      <div class="page-head${A()}">
+        <div><div class="eyebrow">Review</div><h1>Mixed review</h1>
+        <p>Questions from Chapter 1 up to the chapter you choose. The draw favours questions you missed, have not seen yet, or have not seen in a while, with some random mixing.</p></div>
+      </div>
+      ${resumeBanner()}
+      <div class="grid2" style="margin-top:18px">
+        <section class="card glass${A()}">
+          <div class="card-head"><h2>Review up to</h2></div>
+          ${seg("reviewCh", U.reviewCh, CH_NUMS.map((k) => [k, "Ch. " + k]))}
+          <div class="breakdown" style="margin-top:20px">${rows}</div>
+          <div class="legend" style="margin-top:16px"><span><i style="background:var(--ok)"></i>Mastered</span><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Seen</span></div>
+          <div class="summary-line" style="margin-top:18px">
+            <dl class="kv"><dt>In scope</dt><dd class="num">${st.total} questions</dd><dt>Not yet seen</dt><dd class="num">${st.total - st.seen}</dd><dt>In mistakes</dt><dd class="num">${st.mist}</dd><dt>Accuracy so far</dt><dd class="num">${st.n ? pct(st.c, st.n) + "%" : "—"}</dd></dl>
+          </div>
+        </section>
+        <aside class="card glass sticky${A()}">
+          <div class="card-head"><h2>Session</h2></div>
+          ${field("Questions", seg("reviewCount", U.reviewCount, countOpts))}
+          ${field("Show answers", seg("reviewFeedback", U.reviewFeedback, feedbackOpts))}
+          ${field("Difficulty", diffChips("diffs"))}
+          ${field("Question types", typeChips("types"))}
+          <div class="summary-line">
+            <div><div class="big num">${pool.length}</div><div class="muted small">in ${chRange(U.reviewCh).toLowerCase()}</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-review" ${pool.length ? "" : "disabled"}>Start ${n}</button>
+          </div>
+        </aside>
+      </div>`;
+  };
+  function startReview() {
+    const pool = reviewPool();
+    if (!pool.length) return;
+    const n = U.reviewCount ? Math.min(U.reviewCount, pool.length) : pool.length;
+    makeSession("review", chRange(U.reviewCh), shuffle(weightedSample(pool, n, reviewWeight)), U.reviewFeedback);
+  }
+
+  // ------------------------------------------------------------ mistakes
+  function stemPreview(q) {
+    const m = q.q.match(/^<p>([\s\S]*?)<\/p>/);
+    return m ? m[1] : q.q.replace(/<pre[\s\S]*?<\/pre>/g, " ").replace(/<[^>]+>/g, " ").slice(0, 160);
+  }
+  function mistakePool() {
+    return QS.filter((q) => inMistakes(q.id) && (!U.mistCh || q.ch === U.mistCh));
+  }
+  VIEWS.mistakes = () => {
+    const all = QS.filter((q) => inMistakes(q.id));
+    if (!all.length) {
+      app.innerHTML = `
+        <div class="page-head${A()}"><div><div class="eyebrow">Mistakes</div><h1>Nothing to redo</h1>
+        <p>Questions you answer incorrectly collect here. Each one leaves the list after you get it right twice in a row without a hint.</p></div></div>
+        ${resumeBanner()}
+        <section class="card glass empty${A()}" style="margin-top:18px"><h3>Your mistake list is empty</h3>
+        <p>Start a practice or review session; anything you miss will appear here.</p>
+        <a class="btn btn-primary" href="#/practice" style="margin-top:12px">Go to practice</a></section>`;
+      return;
+    }
+    const pool = mistakePool();
+    const n = U.mistCount ? Math.min(U.mistCount, pool.length) : pool.length;
+    const chs = CH_NUMS.filter((k) => all.some((q) => q.ch === k));
+    const list = pool.slice().sort(bookOrder).map((q) => {
+      const s = stat(q.id);
+      return `<div class="hrow"><span class="mono small muted">§${q.sub}</span><span class="rt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${stemPreview(q)}</span>
+        <span class="muted small">${s.f ? "1 of 2 fixed" : ""}</span></div>`;
+    }).join("");
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Mistakes</div><h1>Redo your mistakes</h1>
+      <p>Questions you answered incorrectly. A question leaves this list after two correct answers in a row without a hint.</p></div></div>
+      ${resumeBanner()}
+      <div class="grid2" style="margin-top:18px">
+        <section class="card glass${A()}">
+          <div class="card-head"><h2>${plural(pool.length, "question")}</h2><span class="muted small">book order</span></div>
+          <div class="hist">${list}</div>
+        </section>
+        <aside class="card glass sticky${A()}">
+          <div class="card-head"><h2>Session</h2></div>
+          ${field("Chapter", seg("mistCh", U.mistCh, [[0, "All"]].concat(chs.map((k) => [k, "Ch. " + k]))))}
+          ${field("Questions", seg("mistCount", U.mistCount, countOpts))}
+          ${field("Show answers", seg("mistFeedback", U.mistFeedback, feedbackOpts))}
+          <div class="summary-line">
+            <div><div class="big num">${pool.length}</div><div class="muted small">to redo</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-mistakes" ${pool.length ? "" : "disabled"}>Start ${n}</button>
+          </div>
+        </aside>
+      </div>`;
+  };
+  function startMistakes() {
+    const pool = mistakePool();
+    if (!pool.length) return;
+    const n = U.mistCount ? Math.min(U.mistCount, pool.length) : pool.length;
+    makeSession("mistakes", U.mistCh ? `Chapter ${U.mistCh}` : "All chapters", shuffle(pool.slice()).slice(0, n), U.mistFeedback);
+  }
+
+  // ------------------------------------------------------------ contest
+  const CONTEST_N = 20;
+  const CONTEST_MS = 60 * 60 * 1000;
+  function contestPool() {
+    return QS.filter((q) => U.contestChs.includes(q.ch) && q.type !== "multi");
+  }
+  VIEWS.contest = () => {
+    const pool = contestPool();
+    const past = P.hist.filter((h) => h.mode === "contest").slice(-5).reverse();
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round 1, Part 1 simulation</h1>
+      <p>Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit.</p></div></div>
+      ${resumeBanner()}
+      <div class="grid2" style="margin-top:18px">
+        <section class="card glass${A()}">
+          <div class="card-head"><h2>Format</h2></div>
+          <dl class="kv">
+            <dt>Problems</dt><dd>${CONTEST_N}: multiple choice with five options, or an integer answer from 000 to 999</dd>
+            <dt>Time</dt><dd>60 minutes; the session submits itself when time runs out</dd>
+            <dt>Scoring</dt><dd>Correct 7.5 · blank 1.5 · incorrect 0 · maximum 150</dd>
+          </dl>
+          <div class="panel" style="margin-top:18px"><div class="panel-title">When to answer</div>
+          <div class="prose small">A blank earns 1.5, so answering pays off exactly when you are more than 20% sure (Proposition 18.1). A blind guess among five choices gains nothing on average, but ruling out even one choice makes answering worthwhile. Never guess a fill-in answer at random.</div></div>
+          ${past.length ? `<div class="card-head" style="margin:22px 0 6px"><h2>Recent attempts</h2></div><div class="hist">${past.map((h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span><span>${esc(h.title)}</span><span class="hv">${h.score} / ${h.max}</span></div>`).join("")}</div>` : ""}
+        </section>
+        <aside class="card glass sticky${A()}">
+          <div class="card-head"><h2>Draw problems from</h2></div>
+          <div class="chips">${CH_NUMS.map((k) => `<button type="button" class="chip" data-act="chip" data-pref="contestChs" data-val="${k}" aria-pressed="${U.contestChs.includes(k)}">Ch. ${k}</button>`).join("")}</div>
+          <p class="muted small" style="margin:14px 0 0">Unseen problems are preferred. Difficulty rises roughly through the set, as in a real paper.</p>
+          <div class="summary-line" style="margin-top:14px">
+            <div><div class="big num">${Math.min(CONTEST_N, pool.length)}</div><div class="muted small">problems · 60:00</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-contest" ${pool.length ? "" : "disabled"}>Start contest</button>
+          </div>
+        </aside>
+      </div>`;
+  };
+  async function startContest() {
+    const pool = contestPool();
+    if (!pool.length) return;
+    const ok = await confirmModal({
+      title: "Start the clock?",
+      body: "You will have 60 minutes for up to 20 problems. You can move between problems freely and submit early.",
+      ok: "Start",
+    });
+    if (!ok) return;
+    const target = { 1: 5, 2: 9, 3: 6 };
+    const w = (q) => (stat(q.id) ? 1 : 4);
+    let pick = [];
+    for (const d of [1, 2, 3]) pick = pick.concat(weightedSample(pool.filter((q) => q.diff === d), target[d], w));
+    if (pick.length < CONTEST_N) {
+      const have = new Set(pick.map((q) => q.id));
+      pick = pick.concat(weightedSample(pool.filter((q) => !have.has(q.id)), CONTEST_N - pick.length, w));
+    }
+    pick = pick.slice(0, CONTEST_N).map((q) => ({ q, k: q.diff + Math.random() * 1.6 })).sort((a, b) => a.k - b.k).map((x) => x.q);
+    const title = U.contestChs.length === CH_NUMS.length ? "All chapters" : "Ch. " + U.contestChs.slice().sort().join(", ");
+    makeSession("contest", title, pick, "end", CONTEST_MS);
+  }
+
+  // ------------------------------------------------------------ sessions
+  function makeSession(mode, title, qs, feedback, timeLimit = 0) {
+    S = {
+      mode, title, feedback,
+      items: qs.map((q) => ({
+        id: q.id,
+        perm: q.choices ? (q.fixed ? q.choices.map((_, i) => i) : shuffle(q.choices.map((_, i) => i))) : null,
+        ans: null, hint: false, done: false, ok: null, flag: false,
+      })),
+      i: 0,
+      started: Date.now(),
+      deadline: timeLimit ? Date.now() + timeLimit : 0,
+      finished: 0,
+    };
+    saveS();
+    if (location.hash === "#/quiz") route();
+    else location.hash = "#/quiz";
+  }
+  const hasAnswer = (it) => (Array.isArray(it.ans) ? it.ans.length > 0 : it.ans != null && it.ans !== "");
+  function grade(q, it) {
+    if (!hasAnswer(it)) return null;
+    if (q.type === "fill") return parseInt(it.ans, 10) === q.ans;
+    const a = it.ans.slice().sort((x, y) => x - y);
+    return a.length === q.correct.length && a.every((v, i) => v === q.correct[i]);
+  }
+  function finishSession() {
+    S.finished = Date.now();
+    const items = S.items;
+    const right = items.filter((it) => it.ok === true).length;
+    const wrong = items.filter((it) => it.ok === false).length;
+    const blank = items.length - right - wrong;
+    const h = { t: S.finished, mode: S.mode, title: S.title, n: items.length, right, wrong, blank, dur: S.finished - S.started };
+    if (S.mode === "contest") { h.score = right * 7.5 + blank * 1.5; h.max = items.length * 7.5; }
+    P.hist.push(h);
+    if (P.hist.length > 200) P.hist = P.hist.slice(-200);
+    saveP();
+    saveS();
+    location.hash = "#/results";
+  }
+
+  // ------------------------------------------------------------ quiz views
+  function metaHTML(q, hideTopic) {
+    if (hideTopic) return `<div class="qmeta"><span class="tag">${TYPE[q.type]}</span></div>`;
+    return `<div class="qmeta"><span class="tag mono">§${q.sub}</span><span>${esc(LEAF[q.sub].title)}</span>
+      <span style="flex:1"></span><span class="tag"><i class="dot d${q.diff}"></i>${DIFF[q.diff]}</span><span class="tag">${TYPE[q.type]}</span></div>`;
+  }
+  function answerHTML(q, it, { locked, reveal }) {
+    if (q.type === "fill") {
+      const cls = reveal ? (it.ok ? "is-right" : "is-wrong") : "";
+      const note = reveal && !it.ok ? `Answer: <b class="mono">${pad3(q.ans)}</b>` : reveal ? "Correct" : "Integer from 000 to 999";
+      return `<div class="fill"><input type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="000" aria-label="Answer, an integer from 000 to 999"
+        data-fill value="${it.ans != null ? esc(it.ans) : ""}" class="${cls}" ${locked ? "disabled" : ""}><span class="note">${note}</span></div>`;
+    }
+    const sel = new Set(it.ans || []);
+    const multi = q.type === "multi";
+    return `<div class="choices" role="group">${it.perm.map((orig, d) => {
+      const picked = sel.has(orig);
+      const correct = q.correct.includes(orig);
+      let cls = "", mark = "";
+      if (reveal) {
+        if (correct && (picked || !multi)) { cls = "is-right"; mark = picked ? "Your answer" : "Answer"; }
+        else if (correct && multi) { cls = "is-missed"; mark = "Missed"; }
+        else if (picked) { cls = "is-wrong"; mark = "Your answer"; }
+      }
+      return `<button type="button" class="choice${multi ? " multi" : ""} ${cls}" data-act="choose" data-d="${d}" aria-pressed="${!reveal && picked}" ${locked ? "disabled" : ""}>
+        <span class="key">${LETTERS[d]}</span><span class="ctext">${q.choices[orig]}</span>${mark ? `<span class="mark">${mark}</span>` : ""}</button>`;
+    }).join("")}</div>`;
+  }
+  function verdictHTML(q, it) {
+    if (it.ok === null) return `<div class="verdict skip"><span class="vicon">${I.dash}</span>Not answered</div>`;
+    if (it.ok) return `<div class="verdict ok"><span class="vicon">${I.check}</span>Correct${it.hint ? `<span class="sub">· with hint</span>` : ""}</div>`;
+    let sub = "";
+    if (q.type === "fill") sub = `The answer is <b class="mono">${pad3(q.ans)}</b>.`;
+    else {
+      const letters = it.perm.map((orig, d) => (q.correct.includes(orig) ? LETTERS[d] : "")).filter(Boolean);
+      sub = q.type === "multi" ? `Correct choices: ${letters.join(", ")}.` : `The answer is ${letters[0]}.`;
+    }
+    return `<div class="verdict bad"><span class="vicon">${I.x}</span>Incorrect<span class="sub">${sub}</span></div>`;
+  }
+  const hintHTML = (q) => `<div class="panel hint"><div class="panel-title">Hint</div><div class="prose">${q.hint}</div></div>`;
+  const solHTML = (q) => `<div class="panel"><div class="panel-title">Solution</div><div class="prose">${q.sol}</div></div>`;
+
+  VIEWS.quiz = () => (S.feedback === "instant" ? instantView() : testView());
+
+  function instantView() {
+    const it = S.items[S.i];
+    const q = BY_ID.get(it.id);
+    const n = S.items.length;
+    const last = S.i === n - 1;
+    const doneCount = S.items.filter((x) => x.done).length;
+    app.innerHTML = `
+      <div class="quiz">
+        <div class="quiz-top"><span class="title"><b>${MODE[S.mode]}</b> · ${esc(S.title)}</span><span class="spacer"></span>
+          <span class="muted small num">${S.i + 1} / ${n}</span><button class="btn btn-sm btn-ghost" data-act="end">End</button></div>
+        <div class="pbar"><i style="width:${pct(doneCount, n)}%"></i></div>
+        <article class="qcard glass${A()}">
+          ${metaHTML(q)}
+          <div class="qtext">${q.q}</div>
+          ${answerHTML(q, it, { locked: it.done, reveal: it.done })}
+          ${it.hint ? hintHTML(q) : ""}
+          ${it.done ? verdictHTML(q, it) + solHTML(q) : ""}
+          <div class="qactions">
+            ${it.done ? "" : `<button class="btn" data-act="hint" ${it.hint ? "disabled" : ""}>Hint<span class="kbd">H</span></button>`}
+            <span class="spacer"></span>
+            ${it.done
+              ? `<button class="btn btn-primary" data-act="next">${last ? "See results" : "Next"}<span class="kbd" style="color:inherit;opacity:.7">↵</span></button>`
+              : `<button class="btn btn-primary" data-act="check" ${hasAnswer(it) ? "" : "disabled"}>Check<span class="kbd" style="color:inherit;opacity:.7">↵</span></button>`}
+          </div>
+        </article>
+      </div>`;
+  }
+
+  function testView() {
+    const it = S.items[S.i];
+    const q = BY_ID.get(it.id);
+    const n = S.items.length;
+    const contest = S.mode === "contest";
+    const last = S.i === n - 1;
+    app.innerHTML = `
+      <div class="quiz">
+        <div class="quiz-top"><span class="title"><b>${MODE[S.mode]}</b> · ${esc(S.title)}</span><span class="spacer"></span>
+          ${contest ? `<span class="timer num" id="timer">${fmtClock(S.deadline - Date.now())}</span>` : ""}
+          <button class="btn btn-sm btn-primary" data-act="submit">Submit</button></div>
+        <nav class="palette glass" aria-label="Questions">${S.items.map((x, k) =>
+          `<button type="button" data-act="goto" data-k="${k}" class="${hasAnswer(x) ? "answered" : ""} ${k === S.i ? "current" : ""} ${x.flag ? "flagged" : ""}" aria-label="Question ${k + 1}${x.flag ? ", flagged" : ""}">${k + 1}</button>`).join("")}</nav>
+        <article class="qcard glass">
+          <div class="qmeta"><span class="tag mono">${contest ? "Problem" : "Question"} ${S.i + 1}</span>${contest ? `<span>7.5 points</span>` : `<span class="tag mono">§${q.sub}</span><span>${esc(LEAF[q.sub].title)}</span>`}
+            <span style="flex:1"></span>${contest ? "" : `<span class="tag"><i class="dot d${q.diff}"></i>${DIFF[q.diff]}</span>`}<span class="tag">${TYPE[q.type]}</span></div>
+          <div class="qtext">${q.q}</div>
+          ${answerHTML(q, it, { locked: false, reveal: false })}
+          ${it.hint ? hintHTML(q) : ""}
+          <div class="qactions">
+            <button class="btn" data-act="prev" ${S.i === 0 ? "disabled" : ""}>${I.left}Previous</button>
+            ${contest ? "" : `<button class="btn btn-ghost" data-act="hint" ${it.hint ? "disabled" : ""}>Hint</button>`}
+            <button class="btn btn-ghost" data-act="flag">${I.flag}${it.flag ? "Unflag" : "Flag"}</button>
+            ${hasAnswer(it) ? `<button class="btn btn-ghost" data-act="clear">Clear</button>` : ""}
+            <span class="spacer"></span>
+            <button class="btn btn-primary" data-act="${last ? "submit" : "next"}">${last ? "Submit" : "Next"}${last ? "" : I.right}</button>
+          </div>
+        </article>
+      </div>`;
+  }
+
+  let timerId = null;
+  function startTimer() {
+    stopTimer();
+    const tick = () => {
+      if (!S || S.finished || !S.deadline) return stopTimer();
+      const rem = S.deadline - Date.now();
+      if (rem <= 0) {
+        stopTimer();
+        toast("Time is up. Your answers have been submitted.");
+        submitTest(true);
+        return;
+      }
+      const el = document.getElementById("timer");
+      if (el) {
+        el.textContent = fmtClock(rem);
+        el.classList.toggle("low", rem < 5 * 60e3);
+      }
+    };
+    tick();
+    timerId = setInterval(tick, 1000);
+  }
+  function stopTimer() {
+    if (timerId) clearInterval(timerId);
+    timerId = null;
+  }
+
+  async function submitTest(force) {
+    if (!S || S.finished) return;
+    if (!force) {
+      const blank = S.items.filter((it) => !hasAnswer(it)).length;
+      const flagged = S.items.filter((it) => it.flag).length;
+      const parts = [];
+      if (blank) parts.push(`${plural(blank, "question")} unanswered${S.mode === "contest" ? " (1.5 points each)" : ""}`);
+      if (flagged) parts.push(`${flagged} flagged`);
+      const ok = await confirmModal({
+        title: S.mode === "contest" ? "Submit your paper?" : "Submit your answers?",
+        body: parts.length ? `You have ${parts.join(" and ")}.` : "All questions are answered.",
+        ok: "Submit",
+        cancel: "Keep working",
+      });
+      if (!ok || !S || S.finished) return;
+    }
+    for (const it of S.items) {
+      const q = BY_ID.get(it.id);
+      it.ok = grade(q, it);
+      it.done = true;
+      if (it.ok !== null) record(q.id, it.ok, it.hint);
+    }
+    finishSession();
+  }
+
+  // ------------------------------------------------------------ results
+  VIEWS.results = () => {
+    const items = S.items;
+    const n = items.length;
+    const right = items.filter((it) => it.ok === true).length;
+    const wrong = items.filter((it) => it.ok === false).length;
+    const blank = n - right - wrong;
+    const hints = items.filter((it) => it.hint).length;
+    const contest = S.mode === "contest";
+    const score = right * 7.5 + blank * 1.5;
+    const max = n * 7.5;
+    const frac = contest ? score / max : right / n;
+    const C = 2 * Math.PI * 56;
+    const missed = items.filter((it) => it.ok !== true).length;
+
+    const agg = {};
+    for (const it of items) {
+      const q = BY_ID.get(it.id);
+      const a = (agg[q.sub] = agg[q.sub] || { r: 0, t: 0 });
+      a.t++;
+      if (it.ok) a.r++;
+    }
+    const brows = Object.keys(agg).sort((a, b) => LEAF_IDX[a] - LEAF_IDX[b]).map((id) => {
+      const a = agg[id];
+      const f = a.r / a.t;
+      const col = f >= 0.75 ? "var(--ok)" : f >= 0.4 ? "var(--warn)" : "var(--bad)";
+      return `<div class="brow"><span class="bl"><span class="tnum">${id}</span>${esc(LEAF[id].title)}</span>
+        <span class="bb"><i style="width:${Math.max(4, f * 100)}%;background:${col}"></i></span><span class="bv">${a.r}/${a.t}</span></div>`;
+    }).join("");
+
+    const list = items.map((it, k) => {
+      const q = BY_ID.get(it.id);
+      const s = it.ok === true ? "ok" : it.ok === false ? "bad" : "skip";
+      const icon = it.ok === true ? I.check : it.ok === false ? I.x : I.dash;
+      return `<details class="ritem" data-k="${k}" data-st="${s}"><summary><span class="rn">${k + 1}</span><span class="rs ${s}">${icon}</span>
+        <span class="rt">${stemPreview(q)}</span><span class="rsec">§${q.sub}</span></summary><div class="rbody"></div></details>`;
+    }).join("");
+
+    const headline = contest ? `${score} / ${max} points` : `${right} of ${n} correct`;
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">${MODE[S.mode]} · results</div><h1>${headline}</h1>
+        <p>${esc(S.title)} · ${fmtWhen(S.finished)}</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${missed ? `<button class="btn" data-act="retry">${I.retry}Retry ${missed} missed</button>` : ""}
+          <a class="btn btn-primary" href="#/${S.mode}">New session</a></div></div>
+      <section class="score-card glass${A()}">
+        <div class="ring"><svg viewBox="0 0 132 132"><circle class="bgc" cx="66" cy="66" r="56"/>
+          <circle class="fgc" cx="66" cy="66" r="56" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" style="stroke:${frac >= 0.75 ? "var(--ok)" : frac >= 0.45 ? "var(--accent)" : "var(--warn)"}"/></svg>
+          <div class="lbl"><div><b class="num">${Math.round(frac * 100)}%</b><span>${contest ? "of 150" : "accuracy"}</span></div></div></div>
+        <div class="score-meta">
+          <h2>${contest ? `${right} correct · ${blank} blank · ${wrong} incorrect` : `${right} correct, ${wrong} incorrect${blank ? `, ${blank} skipped` : ""}`}</h2>
+          <div class="stat-row">
+            ${contest ? `<span>Points <b class="num">${right * 7.5} + ${blank * 1.5}</b></span>` : `<span>Hints used <b class="num">${hints}</b></span>`}
+            <span>Time <b class="num">${fmtDur(S.finished - S.started)}</b></span>
+            <span>Mistake list <b class="num">${mistakeCount()}</b></span>
+          </div>
+          <div class="muted small">${contest ? "Scoring: correct 7.5, blank 1.5, incorrect 0." : "Answers are saved to your progress. Missed questions go to your mistake list."}</div>
+        </div>
+      </section>
+      <section class="card glass${A()}" style="margin-top:20px"><div class="card-head"><h2>By subsection</h2></div><div class="breakdown">${brows}</div></section>
+      <section class="card glass${A()}" style="margin-top:20px">
+        <div class="card-head"><h2>Review answers</h2>
+          <div class="seg"><button data-act="rfilter" data-val="all" aria-pressed="true">All</button><button data-act="rfilter" data-val="miss" aria-pressed="false">Missed only</button></div></div>
+        <div class="rlist">${list}</div>
+      </section>`;
+  };
+  function fillReview(det) {
+    const it = S.items[+det.dataset.k];
+    const q = BY_ID.get(it.id);
+    const body = det.querySelector(".rbody");
+    body.innerHTML = `${metaHTML(q)}<div class="qtext">${q.q}</div>${answerHTML(q, it, { locked: true, reveal: true })}
+      ${it.hint ? hintHTML(q) : ""}${verdictHTML(q, it)}${solHTML(q)}`;
+    typeset(body);
+  }
+
+  // ------------------------------------------------------------ progress
+  VIEWS.progress = () => {
+    const all = scopeStats(LEAVES.map((l) => l.id));
+    const sessions = P.hist.length;
+    const mist = mistakeCount();
+    const rowFor = (cls, label, leaves, extra = "") => {
+      const s = scopeStats(leaves);
+      return `<tr class="${cls}" ${extra}><td>${label}</td>
+        <td class="r">${s.seen}/${s.total}</td><td class="r">${s.n ? pct(s.c, s.n) + "%" : "—"}</td>
+        <td class="barcell"><div class="hbar"><i class="m" style="width:${pct(s.mast, s.total)}%"></i><i class="s" style="width:${pct(s.seen - s.mast, s.total)}%"></i></div></td>
+        <td class="r">${s.mast}</td></tr>`;
+    };
+    let rows = "";
+    for (const k of CH_NUMS) {
+      const open = U.open.includes("p" + k);
+      rows += rowFor("ch", `<button class="chev${open ? " open" : ""}" data-act="open" data-k="p${k}" aria-expanded="${open}" aria-label="Show sections" style="display:inline-grid;vertical-align:-5px;margin-right:6px">${I.chev}</button><span class="tnum">${k}</span>${esc(CH[k].title)}`, CH[k].leaves);
+      if (!open) continue;
+      for (const sid of CH[k].sections) {
+        const sec = SEC[sid];
+        rows += rowFor("sec", `<span class="tnum">${sid}</span>${esc(sec.title)}`, sec.leaves);
+        if (sec.hasSubs) for (const id of sec.leaves) rows += rowFor("sec", `<span style="padding-left:22px" class="tnum">${id}</span><span class="muted">${esc(LEAF[id].title)}</span>`, [id]);
+      }
+    }
+    const hist = P.hist.slice(-12).reverse().map((h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span>
+      <span><b style="font-weight:600">${MODE[h.mode] || h.mode}</b> <span class="muted">· ${esc(h.title)}</span></span>
+      <span class="hv">${h.mode === "contest" ? `${h.score} / ${h.max}` : `${h.right}/${h.n}`}</span></div>`).join("");
+
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Progress</div><h1>Where you stand</h1>
+      <p>A question counts as mastered after two correct answers in a row without a hint. Everything here is stored in this browser.</p></div></div>
+      <div class="tiles${A()}">
+        <div class="tile glass"><div class="tv">${all.seen}<span class="muted" style="font-size:15px;font-weight:500"> / ${all.total}</span></div><div class="tl">Questions seen</div></div>
+        <div class="tile glass"><div class="tv">${all.n ? pct(all.c, all.n) + "%" : "—"}</div><div class="tl">Accuracy, all attempts</div></div>
+        <div class="tile glass"><div class="tv">${all.mast}</div><div class="tl">Mastered</div></div>
+        <div class="tile glass"><div class="tv">${mist}</div><div class="tl">In mistake list</div></div>
+        <div class="tile glass"><div class="tv">${sessions}</div><div class="tl">Sessions completed</div></div>
+      </div>
+      <section class="card glass${A()}" style="margin-top:20px">
+        <div class="card-head"><h2>By chapter</h2><div class="legend"><span><i style="background:var(--ok)"></i>Mastered</span><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Seen</span></div></div>
+        <div class="tbl" style="margin:0"><table class="ptable"><thead><tr><th>Topic</th><th class="r">Seen</th><th class="r">Accuracy</th><th class="barcell"></th><th class="r">Mastered</th></tr></thead><tbody>${rows}</tbody></table></div>
+      </section>
+      <div class="grid2" style="margin-top:20px">
+        <section class="card glass${A()}"><div class="card-head"><h2>Recent sessions</h2></div>
+          ${hist ? `<div class="hist">${hist}</div>` : `<p class="muted small" style="margin:0">No sessions yet.</p>`}</section>
+        <section class="card glass${A()}"><div class="card-head"><h2>Your data</h2></div>
+          <p class="muted small" style="margin:0 0 16px">Progress lives in this browser only. Export a file to back it up or move it to another device. Importing merges, keeping the most recent record of each question.</p>
+          <div class="data-actions">
+            <button class="btn" data-act="export">${I.down}Export</button>
+            <button class="btn" data-act="import">${I.up}Import</button>
+            <button class="btn btn-ghost btn-danger" data-act="reset">Reset</button>
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+          </div></section>
+      </div>`;
+  };
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `aio-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast("Progress exported.");
+  }
+  function importFile(file) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const obj = JSON.parse(r.result);
+        const inc = obj.progress || obj;
+        if (!inc || typeof inc.q !== "object") throw new Error("bad");
+        let k = 0;
+        for (const [id, s] of Object.entries(inc.q)) {
+          if (!s || typeof s.t !== "number") continue;
+          if (!P.q[id] || s.t > P.q[id].t) { P.q[id] = s; k++; }
+        }
+        const seen = new Set(P.hist.map((h) => h.t));
+        for (const h of inc.hist || []) if (h && typeof h.t === "number" && !seen.has(h.t)) P.hist.push(h);
+        P.hist.sort((a, b) => a.t - b.t);
+        if (P.hist.length > 200) P.hist = P.hist.slice(-200);
+        saveP();
+        render();
+        toast(`Imported ${plural(k, "question record")}.`);
+      } catch (e) {
+        toast("That file is not an AIO Practice export.");
+      }
+    };
+    r.readAsText(file);
+  }
+
+  // ------------------------------------------------------------ actions
+  function curItem() { return S && S.items[S.i]; }
+  function choose(d) {
+    const it = curItem();
+    if (!it || it.done) return;
+    const q = BY_ID.get(it.id);
+    if (q.type === "fill" || d >= it.perm.length) return;
+    const orig = it.perm[d];
+    if (q.type === "mcq") it.ans = it.ans && it.ans[0] === orig && S.feedback === "end" ? [] : [orig];
+    else {
+      const set = new Set(it.ans || []);
+      set.has(orig) ? set.delete(orig) : set.add(orig);
+      it.ans = [...set].sort((a, b) => a - b);
+    }
+    saveS();
+    render();
+  }
+  function check() {
+    const it = curItem();
+    if (!it || it.done || !hasAnswer(it)) return;
+    const q = BY_ID.get(it.id);
+    it.ok = grade(q, it);
+    it.done = true;
+    record(q.id, it.ok, it.hint);
+    saveP();
+    saveS();
+    render();
+  }
+  function next() {
+    if (!S) return;
+    if (S.i < S.items.length - 1) {
+      S.i++;
+      saveS();
+      render(true);
+      window.scrollTo({ top: 0 });
+    } else if (S.feedback === "instant") finishSession();
+    else submitTest(false);
+  }
+  function primary() {
+    const it = curItem();
+    if (!it) return;
+    if (S.feedback === "instant") {
+      if (it.done) next();
+      else if (hasAnswer(it)) check();
+    } else next();
+  }
+
+  const ACTIONS = {
+    pref(el) {
+      const k = el.dataset.pref;
+      const v = el.dataset.val;
+      U[k] = typeof PREF_DEFAULT[k] === "number" ? Number(v) : v;
+      saveU();
+      render();
+    },
+    chip(el) {
+      const k = el.dataset.pref;
+      const raw = el.dataset.val;
+      const v = /^\d+$/.test(raw) ? Number(raw) : raw;
+      const arr = U[k];
+      const i = arr.indexOf(v);
+      if (i >= 0) {
+        if (arr.length === 1) return toast("Keep at least one selected.");
+        arr.splice(i, 1);
+      } else arr.push(v);
+      saveU();
+      render();
+    },
+    open(el) {
+      const k = el.dataset.k;
+      const i = U.open.indexOf(k);
+      i >= 0 ? U.open.splice(i, 1) : U.open.push(k);
+      saveU();
+      render();
+    },
+    sel(el) {
+      const leaves = scopeLeaves(el.dataset.scope);
+      const sel = new Set(U.sel);
+      setScope(el.dataset.scope, !leaves.every((l) => sel.has(l)));
+    },
+    "sel-all"() { U.sel = LEAVES.map((l) => l.id); saveU(); render(); },
+    "sel-none"() { U.sel = []; saveU(); render(); },
+    "start-practice": startPractice,
+    "start-review": startReview,
+    "start-mistakes": startMistakes,
+    "start-contest": startContest,
+    resume() { location.hash = "#/quiz"; },
+    async discard() {
+      const ok = await confirmModal({ title: "Discard this session?", body: "Answers you already checked stay in your progress. Unchecked answers are dropped.", ok: "Discard", danger: true });
+      if (!ok) return;
+      S = null;
+      saveS();
+      render();
+    },
+    choose(el) { choose(+el.dataset.d); },
+    hint() {
+      const it = curItem();
+      if (!it || it.done || S.mode === "contest") return;
+      it.hint = true;
+      saveS();
+      render();
+    },
+    check,
+    next,
+    prev() {
+      if (S.i > 0) { S.i--; saveS(); render(true); window.scrollTo({ top: 0 }); }
+    },
+    goto(el) { S.i = +el.dataset.k; saveS(); render(true); },
+    flag() { const it = curItem(); it.flag = !it.flag; saveS(); render(); },
+    clear() { const it = curItem(); it.ans = null; saveS(); render(); },
+    submit() { submitTest(false); },
+    async end() {
+      const answered = S.items.filter((it) => it.done).length;
+      if (!answered) {
+        const ok = await confirmModal({ title: "Leave this session?", body: "You have not checked any answers yet.", ok: "Leave", danger: true });
+        if (!ok) return;
+        const mode = S.mode;
+        S = null;
+        saveS();
+        location.hash = "#/" + mode;
+        return;
+      }
+      const ok = await confirmModal({ title: "End the session now?", body: `You have checked ${answered} of ${S.items.length}. The rest will be marked as skipped.`, ok: "End session" });
+      if (ok) finishSession();
+    },
+    retry() {
+      const qs = S.items.filter((it) => it.ok !== true).map((it) => BY_ID.get(it.id));
+      makeSession(S.mode === "contest" ? "practice" : S.mode, "Retry missed questions", shuffle(qs), "instant");
+    },
+    rfilter(el) {
+      const miss = el.dataset.val === "miss";
+      el.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+      app.querySelectorAll(".ritem").forEach((d) => (d.hidden = miss && d.dataset.st === "ok"));
+    },
+    export: exportData,
+    import() { document.getElementById("import-file").click(); },
+    async reset() {
+      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list and your session history in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
+      if (!ok) return;
+      P = { v: 1, q: {}, hist: [] };
+      saveP();
+      render();
+      toast("Progress reset.");
+    },
+  };
+
+  app.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el || !app.contains(el) || el.disabled) return;
+    const fn = ACTIONS[el.dataset.act];
+    if (!fn) return;
+    if (el.tagName !== "A") e.preventDefault();
+    fn(el, e);
+  });
+  app.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("input[data-scope]")) setScope(t.dataset.scope, t.checked);
+    else if (t.matches("input[data-pref]")) { U[t.dataset.pref] = t.checked; saveU(); render(); }
+    else if (t.id === "import-file") { importFile(t.files[0]); t.value = ""; }
+  });
+  app.addEventListener("input", (e) => {
+    const t = e.target;
+    if (!t.matches("input[data-fill]")) return;
+    const v = t.value.replace(/\D/g, "").slice(0, 3);
+    if (t.value !== v) t.value = v;
+    const it = curItem();
+    if (!it || it.done) return;
+    it.ans = v === "" ? null : v;
+    saveS();
+    const chk = app.querySelector('[data-act="check"]');
+    if (chk) chk.disabled = !hasAnswer(it);
+    const pal = app.querySelector(`.palette [data-k="${S.i}"]`);
+    if (pal) pal.classList.toggle("answered", hasAnswer(it));
+  });
+  app.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (d.matches && d.matches("details.ritem") && d.open && !d.dataset.ready) {
+      d.dataset.ready = "1";
+      fillReview(d);
+    }
+  }, true);
+
+  document.addEventListener("keydown", (e) => {
+    if (current !== "quiz" || !S || S.finished) return;
+    if (document.querySelector(".modal-back")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const inInput = e.target.matches && e.target.matches("input, textarea");
+    if (e.key === "Enter") {
+      if (e.target.closest && e.target.closest(".topbar")) return;
+      e.preventDefault();
+      primary();
+      return;
+    }
+    if (inInput) return;
+    const it = curItem();
+    const k = e.key.toLowerCase();
+    if (S.feedback === "end" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      e.preventDefault();
+      e.key === "ArrowRight" ? (S.i < S.items.length - 1 && ACTIONS.goto({ dataset: { k: S.i + 1 } })) : ACTIONS.prev();
+      return;
+    }
+    if (k === "h" && S.mode !== "contest") { ACTIONS.hint(); return; }
+    const d = "abcdef".indexOf(k) >= 0 ? "abcdef".indexOf(k) : "123456".indexOf(k);
+    if (d >= 0 && k.length === 1 && it && !it.done) {
+      const q = BY_ID.get(it.id);
+      if (q.type === "fill") {
+        const inp = app.querySelector("input[data-fill]");
+        if (inp && /\d/.test(k)) { inp.focus(); }
+        return;
+      }
+      e.preventDefault();
+      choose(d);
+    }
+  });
+
+  // ------------------------------------------------------------ boot
+  updateBadge();
+  if (!location.hash) history.replaceState(null, "", "#/practice");
+  route();
+})();

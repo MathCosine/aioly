@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIO Practice</title>
+<meta name="description" content="Practice questions for The AI Olympiad Book, Chapters 1–5.">
+<meta name="theme-color" content="#e8edf4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080b12" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+<link rel="stylesheet" href="assets/app.css">
+<script>
+  try { var t = localStorage.getItem("aio-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/contrib/auto-render.min.js"></script>
+<script defer src="data/questions.js"></script>
+<script defer src="assets/app.js"></script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="topbar glass">
+  <a class="brand" href="#/practice" aria-label="AIO Practice home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="7" cy="9" r="2.6"/><circle cx="7" cy="23" r="2.6"/>
+      <circle cx="16" cy="6" r="2.6"/><circle cx="16" cy="16" r="2.6"/><circle cx="16" cy="26" r="2.6"/>
+      <circle class="hl" cx="25.5" cy="12" r="2.8"/><circle class="hl" cx="25.5" cy="21" r="2.8"/>
+      <path d="M7 9 16 6M7 9 16 16M7 9 16 26M7 23 16 6M7 23 16 16M7 23 16 26M16 6 25.5 12M16 16 25.5 12M16 26 25.5 12M16 6 25.5 21M16 16 25.5 21M16 26 25.5 21"/>
+    </svg>
+    <span class="brand-name">AIO Practice</span>
+  </a>
+  <nav class="nav seg" aria-label="Sections">
+    <a href="#/practice" data-nav="practice">Practice</a>
+    <a href="#/review" data-nav="review">Review</a>
+    <a href="#/mistakes" data-nav="mistakes">Mistakes<span class="nav-badge" id="mistake-badge" hidden></span></a>
+    <a href="#/contest" data-nav="contest">Contest</a>
+    <a href="#/progress" data-nav="progress">Progress</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button" aria-label="Theme" title="Theme"></button>
+</header>
+
+<main id="app" class="wrap" tabindex="-1"></main>
+
+<footer class="foot wrap">
+  <span>Questions written for <em>The AI Olympiad Book</em>, Chapters 1–5. Progress is saved in this browser.</span>
+</footer>
+
+<div id="modal-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="wrap">This practice site needs JavaScript.</p></noscript>
+</body>
+</html>
