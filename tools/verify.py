@@ -4,7 +4,8 @@ output next to the keyed answer, so code-output questions can be checked.
 
     python3 tools/verify.py content/ch2.txt [q2-014 ...]
 
-Blocks run notebook-style: the value of a final bare expression is shown.
+Blocks run notebook-style (numpy pre-imported as np): the value of a final
+bare expression is shown.
 Blocks marked ```python  with a first line '# norun' are skipped.
 """
 import pathlib
@@ -19,7 +20,8 @@ tree = ast.parse(src)
 last = None
 if tree.body and isinstance(tree.body[-1], ast.Expr):
     last = ast.Expression(tree.body.pop().value)
-ns = {"__name__": "__main__"}
+import numpy
+ns = {"__name__": "__main__", "np": numpy}
 try:
     exec(compile(tree, "<q>", "exec"), ns)
     if last is not None:

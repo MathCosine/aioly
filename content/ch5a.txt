@@ -1,0 +1,677 @@
+# Chapter 5 — NumPy (5.1.1–5.1.5). All snippets assume `import numpy as np`.
+
+=== q5-001 5.1.1 mcq 1
+Q: Why is arithmetic on a NumPy array so much faster than the same arithmetic on a Python list?
+- [x] An array stores numbers of one dtype in one contiguous block of memory, and whole-array operations run in compiled C code.
+- [ ] NumPy automatically runs every operation on a GPU.
+- [ ] Python lists are stored on disk, arrays in memory.
+- [ ] NumPy skips operations whose result is not printed.
+- [ ] Arrays use lower precision than Python numbers.
+H: Think about what each list element is, and who executes the loop.
+S: A Python list holds separate Python objects, and every arithmetic step goes through the interpreter. A NumPy array is a single typed block of numbers, and operations like `a + b` or `a @ b` loop over it in **compiled C**. That gives dozens of times speed-up for large arrays.
+
+NumPy does not use a GPU (PyTorch can), and `float64` is the same precision as a Python float.
+
+=== q5-002 5.1.1 mcq 1
+Q: Replacing explicit Python loops over individual entries with whole-array operations is called:
+- [x] Vectorization
+- [ ] Broadcasting
+- [ ] Compilation
+- [ ] Reshaping
+- [ ] Indexing
+H: It is the theme of §5.2's lab.
+S: Writing `a * b`, `X @ w` or `X.mean(axis=0)` instead of `for` loops is **vectorization**. **Broadcasting** is a related but different idea: the rule that stretches arrays of different shapes so that vectorized operations can combine them.
+
+=== q5-003 5.1.1 multi 1
+Q: Which statements correctly contrast Python lists with NumPy arrays? Select all that apply.
+- [x] A list can hold values of mixed types; an array holds a single dtype.
+- [x] Each list element is a separate Python object.
+- [x] Array arithmetic like `a + b` acts elementwise.
+- [ ] For lists, `[1, 2] + [3, 4]` gives `[4, 6]`.
+- [ ] Arrays are slower than lists for large elementwise computations.
+H: What does `+` mean for two lists?
+S: - Lists are flexible and can mix types. Arrays have one dtype.
+- Each list element is its own Python object, which is part of why lists are slow.
+- Array operators are elementwise: `np.array([1, 2]) + np.array([3, 4])` is `[4 6]`.
+- For lists, `+` **concatenates**: `[1, 2] + [3, 4]` is `[1, 2, 3, 4]`.
+- Arrays are much faster for large numerical work, not slower.
+
+=== q5-004 5.1.2 mcq 1
+Q: What does this print?
+```python
+a = np.array([[1, 2, 3]])
+print(a.shape, a.ndim)
+```
+- [x] `(1, 3) 2`
+- [ ] `(3,) 1`
+- [ ] `(3, 1) 2`
+- [ ] `(1, 3) 1`
+- [ ] `(3,) 2`
+H: Count the square brackets.
+S: The double brackets make a list containing one list of 3 numbers. That gives a 2-D array with 1 row and 3 columns: shape `(1, 3)`, with `ndim` 2 axes. Compare `np.array([1, 2, 3])`, which has shape `(3,)` and `ndim` 1.
+
+=== q5-005 5.1.2 mcq 1
+Q: What does this print?
+```python
+print((np.array([2, 4, 6]) / 2).dtype)
+```
+- [x] `float64`
+- [ ] `int64`
+- [ ] `int32`
+- [ ] `bool`
+- [ ] `object`
+H: What does `/` always produce?
+S: The input array has dtype `int64`, but **division always produces floats**, so the result `[1. 2. 3.]` has dtype `float64`. Use `//` for integer floor division.
+
+=== q5-006 5.1.2 mcq 1
+Q: What is the dtype of `np.array([1, 2.5, 3])`?
+- [x] `float64`
+- [ ] `int64`
+- [ ] A mixture: two `int64` and one `float64`
+- [ ] `object`
+- [ ] `str`
+H: An array has a single dtype, inferred from all the data.
+S: An array must have one dtype. Since one entry has a decimal point, NumPy uses `float64` for the whole array: `[1.  2.5 3. ]`. Arrays cannot mix dtypes the way lists can.
+
+=== q5-007 5.1.2 fill 1
+Q: What is `np.zeros((3, 4, 2)).size`?
+A: 24
+H: `size` is the total number of entries.
+S: `size` is the product of the shape: $3 \cdot 4 \cdot 2 = 24$, entered as `024`. The array has `ndim` 3 and `shape` `(3, 4, 2)`.
+
+=== q5-008 5.1.2 mcq 2
+Q: What happens when you run `np.zeros(3, 4)`?
+- [x] An error: the second argument is interpreted as a dtype, so the shape must be passed as one tuple `np.zeros((3, 4))`
+- [ ] A $3 \times 4$ array of zeros
+- [ ] A $4 \times 3$ array of zeros
+- [ ] An array `[0. 0. 0.]` and a warning
+- [ ] A 1-D array of length 12
+H: The book's comment: "the shape is ONE tuple argument".
+S: `np.zeros(shape, dtype=float)`: the shape must be **a single tuple**. In `np.zeros(3, 4)`, NumPy reads `3` as the shape and `4` as the dtype, and fails with `TypeError: Cannot interpret '4' as a data type`. Write `np.zeros((3, 4))`. The same rule applies to `np.ones` and `np.full`.
+
+=== q5-009 5.1.2 mcq 1
+Q: What does `np.linspace(0, 2, 5)` return?
+- [x] `[0.  0.5 1.  1.5 2. ]`
+- [ ] `[0.  0.4 0.8 1.2 1.6]`
+- [ ] `[0 1 2 3 4]`
+- [ ] `[0.  0.5 1.  1.5]`
+- [ ] `[0.  2.  4.  6.  8. ]`
+H: `linspace` includes **both** endpoints.
+S: `np.linspace(start, stop, num)` returns `num` evenly spaced points with **both ends included**. Five points from 0 to 2 are spaced $2/4 = 0.5$ apart: $0, 0.5, 1, 1.5, 2$. The option `[0. 0.4 0.8 1.2 1.6]` is what you'd get by excluding the endpoint.
+
+=== q5-010 5.1.2 mcq 2
+Q: What does `np.arange(1, 2, 0.25)` return?
+- [x] `[1.   1.25 1.5  1.75]`
+- [ ] `[1.   1.25 1.5  1.75 2.  ]`
+- [ ] `[1.25 1.5  1.75 2.  ]`
+- [ ] `[1 2]`
+- [ ] `[0.25 0.5  0.75 1.  ]`
+H: `arange` follows the `range` rule.
+S: Like `range`, `np.arange(start, stop, step)` **excludes the stop**: $1, 1.25, 1.5, 1.75$. For non-integer steps the book recommends `linspace`, because rounding can make `arange` include or exclude the endpoint unexpectedly.
+
+=== q5-011 5.1.2 fill 2
+Q: What is `len(np.arange(0, 10, 3))`?
+A: 4
+H: List the values, stopping before 10.
+S: The values are $0, 3, 6, 9$, and $12$ would pass the stop. That is 4 values, entered as `004`. In general `len(np.arange(a, b, k))` is $\lceil (b - a)/k \rceil$.
+
+=== q5-012 5.1.2 mcq 2
+Q: What does this print?
+```python
+print(np.arange(6).reshape(3, 2)[2, 0])
+```
+- [x] `4`
+- [ ] `2`
+- [ ] `5`
+- [ ] `1`
+- [ ] An `IndexError`
+H: `reshape` fills in row-major order: along each row, then down.
+S: Reshaping `[0 1 2 3 4 5]` to $3 \times 2$ fills row by row:
+$$\begin{bmatrix} 0 & 1 \\ 2 & 3 \\ 4 & 5 \end{bmatrix}.$$
+Entry `[2, 0]` (row 2, column 0) is `4`.
+
+=== q5-013 5.1.2 mcq 1
+Q: What is `np.arange(12).reshape(2, -1).shape`?
+- [x] `(2, 6)`
+- [ ] `(2, 1)`
+- [ ] `(6, 2)`
+- [ ] `(2, -1)`
+- [ ] `(12, 2)`
+H: `-1` means "whatever makes the sizes work".
+S: One dimension may be `-1`, and NumPy infers it from the total size: $12 / 2 = 6$. The shape is `(2, 6)`.
+
+=== q5-014 5.1.2 mcq 2
+Q: What does `np.arange(12).reshape(5, -1)` do?
+- [x] Raises a `ValueError`, because 12 entries cannot fill rows of length $12/5$
+- [ ] Returns shape `(5, 2)` and drops two entries
+- [ ] Returns shape `(5, 3)` padded with zeros
+- [ ] Returns shape `(5, 2.4)`
+- [ ] Returns shape `(5, 12)`
+H: Reshape never adds or drops entries.
+S: A reshape must keep the total number of entries. With 5 rows, each row would need $12/5 = 2.4$ entries, which is impossible. NumPy raises `ValueError: cannot reshape array of size 12 into shape (5,newaxis)`. Reshape never pads or drops entries.
+
+=== q5-015 5.1.2 mcq 2
+Q: What is `np.ones((2, 3))[:, None, :].shape`?
+- [x] `(2, 1, 3)`
+- [ ] `(2, 3, 1)`
+- [ ] `(1, 2, 3)`
+- [ ] `(2, 3)`
+- [ ] `(2, None, 3)`
+H: `None` (or `np.newaxis`) inserts a new axis of length 1 **at that position**.
+S: Indexing with `None` inserts an axis of length 1 where it appears. `[:, None, :]` keeps axis 0 (length 2), inserts a new axis, and keeps the old axis 1 (length 3). The result has shape `(2, 1, 3)`. This trick is used for broadcasting, e.g. `X[:, None, :] - Y[None, :, :]` in §5.2.1.
+
+=== q5-016 5.1.2 mcq 2
+Q: What does this print?
+```python
+v = np.arange(3)
+print(v.T.shape, v.reshape(1, -1).T.shape)
+```
+- [x] `(3,) (3, 1)`
+- [ ] `(3, 1) (3, 1)`
+- [ ] `(1, 3) (3, 1)`
+- [ ] `(3,) (1, 3)`
+- [ ] `(3, 1) (1, 3)`
+H: A 1-D array has no orientation, so transposing does nothing to it.
+S: `v` has shape `(3,)`, which is neither a row nor a column. **`.T` does nothing to a 1-D array**, so `v.T.shape` is still `(3,)`. `v.reshape(1, -1)` makes an explicit row of shape `(1, 3)`, and its transpose is the column `(3, 1)`. To get a column vector, reshape deliberately.
+
+=== q5-017 5.1.2 mcq 2
+Q: What does this print?
+```python
+v = np.array([1, 2, 3])
+print(v @ v.T)
+```
+- [x] `14`
+- [ ] The $3 \times 3$ outer product `[[1 2 3] [2 4 6] [3 6 9]]`
+- [ ] `[1 4 9]`
+- [ ] A `ValueError` for mismatched shapes
+- [ ] `[14 14 14]`
+H: What does `.T` do to a 1-D array?
+S: `v.T` is the same 1-D array, so this is `v @ v`, the **inner product** $1 + 4 + 9 = 14$. Writing $\mathbf{v}\mathbf{v}^\top$ in math suggests an outer product, but with 1-D arrays you need `v[:, None] @ v[None, :]`, `col @ col.T` for a column `col`, or `np.outer(v, v)`.
+
+=== q5-018 5.1.2 mcq 1
+Q: What is `np.ones((2, 3, 4)).ndim`?
+- [x] `3`
+- [ ] `24`
+- [ ] `2`
+- [ ] `4`
+- [ ] `(2, 3, 4)`
+H: `ndim` counts axes.
+S: `ndim` is the number of axes, which is the length of the shape tuple. `(2, 3, 4)` has 3 axes. `size` would be 24, and `shape` is `(2, 3, 4)`.
+
+=== q5-019 5.1.2 mcq 1
+Q: What is `np.ones((1, 3, 1)).squeeze().shape`?
+- [x] `(3,)`
+- [ ] `(1, 3, 1)`
+- [ ] `(1, 3)`
+- [ ] `(3, 1)`
+- [ ] `()`
+H: `squeeze` removes axes of length 1.
+S: `A.squeeze()` removes **every** axis of length 1, leaving only the length-3 axis: `(3,)`. `A.ravel()` flattens to 1-D, which would also give `(3,)` here, but for a different reason.
+
+=== q5-020 5.1.2 mcq 1
+Q: What does `np.diag([4, 5])` return?
+- [x] The $2 \times 2$ matrix `[[4, 0], [0, 5]]`
+- [ ] The vector `[4 5]`
+- [ ] The number `20`
+- [ ] The $2 \times 2$ matrix `[[4, 5], [4, 5]]`
+- [ ] The number `9`
+H: Given a vector, `np.diag` builds a matrix.
+S: `np.diag(v)` builds the diagonal matrix $\operatorname{diag}(v_1, \ldots, v_n)$, with `v` on the diagonal and zeros elsewhere, here $\begin{bmatrix} 4 & 0 \\ 0 & 5 \end{bmatrix}$. (Given a **matrix**, `np.diag` does the reverse and extracts its diagonal.)
+
+=== q5-021 5.1.2 mcq 2
+Q: What does this print?
+```python
+print(np.zeros_like(np.array([1, 2, 3])).dtype, np.zeros((2,)).dtype)
+```
+- [x] `int64 float64`
+- [ ] `float64 float64`
+- [ ] `int64 int64`
+- [ ] `float64 int64`
+- [ ] `bool float64`
+H: `zeros_like` copies the shape **and dtype** of its argument.
+S: `np.zeros_like(A)` has the same shape and **dtype** as `A`. The input is an integer array, so the result is `int64` zeros. `np.zeros(shape)` defaults to `float64`. This matters: assigning `0.5` into an integer array silently truncates it to `0`.
+
+=== q5-022 5.1.2 mcq 1
+Q: Why does the book recommend `np.linspace` over `np.arange` for **non-integer** steps?
+- [x] Floating-point rounding can make `arange` include or exclude the endpoint unexpectedly; `linspace` fixes the number of points.
+- [ ] `arange` does not accept float arguments.
+- [ ] `linspace` is always faster.
+- [ ] `arange` returns a list, not an array.
+- [ ] `linspace` produces integers.
+H: Think about $0.1 + 0.1 + 0.1$ in floating point.
+S: Steps like $0.1$ are not exactly representable, so the computed sequence may land a hair below or above the stop, changing whether the last point is included. `np.linspace(start, stop, num)` specifies the **number** of points and includes both endpoints exactly, so there are no surprises.
+
+=== q5-023 5.1.3 mcq 1
+Q: With `A = np.arange(12).reshape(3, 4)`, what is `A[2, 1]`?
+- [x] `9`
+- [ ] `6`
+- [ ] `7`
+- [ ] `5`
+- [ ] `[8 9 10 11]`
+H: Write out the matrix; row 2 starts at 8.
+S: $$A = \begin{bmatrix} 0 & 1 & 2 & 3 \\ 4 & 5 & 6 & 7 \\ 8 & 9 & 10 & 11 \end{bmatrix}.$$
+`A[2, 1]` is row 2, column 1, which is `9`. Equivalently, the entry at `[i, j]` is $4i + j$.
+
+=== q5-024 5.1.3 mcq 2
+Q: With `A = np.arange(12).reshape(3, 4)`, what does `print(A[1].shape, A[1:2].shape)` print?
+- [x] `(4,) (1, 4)`
+- [ ] `(1, 4) (1, 4)`
+- [ ] `(4,) (4,)`
+- [ ] `(4, 1) (1, 4)`
+- [ ] `(3,) (1, 3)`
+H: An integer index removes an axis; a slice keeps it, even with length 1.
+S: The integer index `A[1]` selects row 1 and **drops** axis 0, giving shape `(4,)`. The slice `A[1:2]` selects the same row but **keeps** the axis, giving `(1, 4)`. This rule is a frequent source of shape surprises.
+
+=== q5-025 5.1.3 mcq 1
+Q: With `A = np.arange(12).reshape(3, 4)`, what is `A[:, -1]`?
+- [x] `[ 3  7 11]`
+- [ ] `[ 8  9 10 11]`
+- [ ] `[[ 3] [ 7] [11]]`
+- [ ] `[0 4 8]`
+- [ ] `11`
+H: All rows, last column.
+S: `:` takes all rows, and `-1` is the last column, so the result is $(3, 7, 11)$. The integer index drops the column axis, giving a 1-D array of shape `(3,)` rather than a column.
+
+=== q5-026 5.1.3 mcq 2
+Q: With `A = np.arange(12).reshape(3, 4)`, what is `A[::2, 1:3]`?
+- [x] `[[ 1  2] [ 9 10]]`
+- [ ] `[[ 1  2  3] [ 9 10 11]]`
+- [ ] `[[ 5  6]]`
+- [ ] `[[ 0  2] [ 8 10]]`
+- [ ] `[[ 1  2] [ 5  6] [ 9 10]]`
+H: Rows 0 and 2; columns 1 and 2.
+S: `::2` takes rows 0 and 2. `1:3` takes columns 1 and 2, since the stop is excluded. From rows `[0 1 2 3]` and `[8 9 10 11]` that gives `[[1, 2], [9, 10]]`, of shape `(2, 2)`.
+
+=== q5-027 5.1.3 mcq 1
+Q: What does this print?
+```python
+x = np.array([2, -3, 5, -1])
+print(x[x < 0])
+```
+- [x] `[-3 -1]`
+- [ ] `[False  True False  True]`
+- [ ] `[1 3]`
+- [ ] `[ 2  5]`
+- [ ] `[ 0 -3  0 -1]`
+H: The mask selects the entries where it is `True`.
+S: `x < 0` is the boolean mask `[False True False True]`. Indexing with it keeps only the entries where the mask is `True`, so the result is `[-3 -1]`, a new array of the selected values. The positions `[1 3]` would come from `np.where(x < 0)`.
+
+=== q5-028 5.1.3 mcq 2
+Q: What does this print?
+```python
+x = np.array([2, -3, 5, -1])
+print(np.where(x > 0, 1, -1))
+```
+- [x] `[ 1 -1  1 -1]`
+- [ ] `[ 2 -1  5 -1]`
+- [ ] `[0 2]`
+- [ ] `[2 5]`
+- [ ] `[ 1  0  1  0]`
+H: `np.where(cond, a, b)` is an elementwise "if cond then a else b".
+S: For each entry, `np.where` picks `1` where `x > 0` and `-1` elsewhere, giving `[1 -1 1 -1]`, the sign of each entry. With `np.where(x > 0, x, 0)` you get ReLU.
+
+=== q5-029 5.1.3 mcq 2
+Q: What happens here?
+```python
+x = np.array([2, -3, 5, -1])
+print(x[(x > 0) and (x < 4)])
+```
+- [x] A `ValueError`: the truth value of an array with more than one element is ambiguous
+- [ ] It prints `[2]`
+- [ ] It prints `[2 5]`
+- [ ] It prints `[]`
+- [ ] It prints `[ True False False False]`
+H: The Python keyword `and` wants a single `True` or `False`.
+S: The Python keywords `and`, `or` and `not` need a single truth value, and an array of several booleans has none. NumPy raises `ValueError: The truth value of an array with more than one element is ambiguous`.
+
+Use the elementwise operators with parentheses: `x[(x > 0) & (x < 4)]` gives `[2]`.
+
+=== q5-030 5.1.3 mcq 2
+Q: What does this print?
+```python
+x = np.arange(10)
+print(x[(x % 3 == 0) | (x > 7)])
+```
+- [x] `[0 3 6 8 9]`
+- [ ] `[9]`
+- [ ] `[0 3 6 9]`
+- [ ] `[3 6 8 9]`
+- [ ] `[8 9]`
+H: `|` is elementwise *or*: keep an entry if either condition holds.
+S: Multiples of 3 are $0, 3, 6, 9$, and values greater than 7 are $8, 9$. Their union, in order, is `[0 3 6 8 9]`. Note that 0 is a multiple of 3. The parentheses matter, because `|` binds more tightly than `==` and `>`.
+
+=== q5-031 5.1.3 fill 2
+Q: What number does this print?
+```python
+x = np.array([4, -2, 7, -5, 1])
+x[x < 0] = 0
+print(x.sum())
+```
+A: 12
+H: Assigning through a mask changes the selected entries in place.
+S: `x[x < 0] = 0` sets the negative entries to 0, leaving `[4 0 7 0 1]`. The sum is $4 + 7 + 1 = 12$, entered as `012`. (This is ReLU applied in place.)
+
+=== q5-032 5.1.3 mcq 2
+Q: With `A = np.arange(12).reshape(3, 4)`, what is `A[[2, 0], [1, 3]]`?
+- [x] `[9 3]`
+- [ ] `[[ 9 11] [ 1  3]]`
+- [ ] `[1 3 9 11]`
+- [ ] `[3 9]`
+- [ ] `[[9] [3]]`
+H: With one list per axis, the lists are paired entry by entry.
+S: Fancy indexing with one list per axis picks the pairs $(2, 1)$ and $(0, 3)$, giving `A[2, 1] = 9` and `A[0, 3] = 3`. The result is `[9 3]`, not the $2 \times 2$ block of rows $\{2, 0\}$ and columns $\{1, 3\}$. For the block you would write `A[[2, 0]][:, [1, 3]]`.
+
+=== q5-033 5.1.3 mcq 1
+Q: With `A = np.arange(12).reshape(3, 4)`, what is `A[[1, 1, 2]].shape`?
+- [x] `(3, 4)`
+- [ ] `(2, 4)`
+- [ ] `(3,)`
+- [ ] An error, because index 1 is repeated
+- [ ] `(1, 4)`
+H: A list of row indices picks those rows, repeats allowed.
+S: Indexing with a list of integers picks those rows, in that order, **repeats allowed**: rows 1, 1 and 2. Three rows of length 4 give shape `(3, 4)`. Fancy indexing always returns a copy.
+
+=== q5-034 5.1.3 mcq 2
+Q: What does this print?
+```python
+A = np.zeros((2, 3))
+r = A[1]
+r[0] = 5
+print(A.sum())
+```
+- [x] `5.0`
+- [ ] `0.0`
+- [ ] `15.0`
+- [ ] `10.0`
+- [ ] An error, because `r` is read-only
+H: Is `A[1]` a copy or a view?
+S: Basic indexing and slicing return a **view** that shares memory with `A`. Writing `r[0] = 5` writes into `A[1, 0]`, so `A` now contains one 5 and its sum is `5.0`. If you need independence, use `A[1].copy()`.
+
+=== q5-035 5.1.3 mcq 3
+Q: What does this print?
+```python
+x = np.arange(5)
+y = x[x > 2]
+y[:] = 0
+print(x)
+```
+- [x] `[0 1 2 3 4]`
+- [ ] `[0 1 2 0 0]`
+- [ ] `[0 0 0 0 0]`
+- [ ] `[0 0]`
+- [ ] An error
+H: Boolean indexing returns a copy, unlike basic slicing.
+S: **Boolean (and fancy) indexing returns a copy**, not a view. `y` is a new array `[3 4]`, and zeroing it leaves `x` untouched. To change `x` itself, assign through the mask: `x[x > 2] = 0`.
+
+=== q5-036 5.1.3 mcq 3
+Q: What does this print?
+```python
+x = np.arange(5)
+a = x[1:3]
+b = x[[1, 2]]
+a[0] = 10
+b[1] = 20
+print(x)
+```
+- [x] `[ 0 10  2  3  4]`
+- [ ] `[ 0 10 20  3  4]`
+- [ ] `[ 0  1 20  3  4]`
+- [ ] `[0 1 2 3 4]`
+- [ ] `[10 20  2  3  4]`
+H: One of `a`, `b` is a view and the other a copy.
+S: - `a = x[1:3]` is a **slice**, so it is a view: `a[0] = 10` sets `x[1] = 10`.
+- `b = x[[1, 2]]` uses **fancy indexing**, so it is a copy: `b[1] = 20` changes only `b`.
+
+So `x` is `[0 10 2 3 4]`.
+
+=== q5-037 5.1.3 mcq 2
+Q: A score matrix has one row per example and one column per class. What does this print?
+```python
+S = np.array([[0.1, 0.7, 0.2],
+              [0.5, 0.3, 0.2]])
+y = np.array([1, 0])
+print(S[np.arange(2), y])
+```
+- [x] `[0.7 0.5]`
+- [ ] `[0.1 0.3]`
+- [ ] `[[0.7 0.2] [0.5 0.3]]`
+- [ ] `[0.7 0.3]`
+- [ ] `[1 0]`
+H: The two index arrays pair up: $(0, y_0)$ and $(1, y_1)$.
+S: Fancy indexing pairs the row indices `[0, 1]` with the column indices `[1, 0]`, selecting $S_{0,1} = 0.7$ and $S_{1,0} = 0.5$. This picks each example's score for its **correct class**, which is exactly what a classification loss needs.
+
+=== q5-038 5.1.3 mcq 1
+Q: `A` has shape `(5, 4)`. What is `A[:, 2:3].shape`?
+- [x] `(5, 1)`
+- [ ] `(5,)`
+- [ ] `(1, 5)`
+- [ ] `(5, 2)`
+- [ ] `(2, 3)`
+H: A slice of length 1 still keeps the axis.
+S: `2:3` is a **slice** of length 1, so the column axis is kept: shape `(5, 1)`, a column. `A[:, 2]`, with an integer index, would give shape `(5,)`.
+
+=== q5-039 5.1.3 multi 2
+Q: For a 2-D array `A`, which of these return a **view** that shares memory with `A`? Select all that apply.
+- [x] `A[0]`
+- [x] `A[1:3]`
+- [x] `A[:, ::2]`
+- [ ] `A[[0, 1]]`
+- [ ] `A[A > 0]`
+H: Basic indexing (integers and slices) gives views; fancy and boolean indexing give copies.
+S: Basic indexing with integers and slices, including steps, returns **views**, so writing into them changes `A`. That covers `A[0]`, `A[1:3]` and `A[:, ::2]`. Fancy indexing with a list (`A[[0, 1]]`) and boolean masks (`A[A > 0]`) return **copies**.
+
+=== q5-040 5.1.4 mcq 1
+Q: What is `A * A` for `A = np.array([[1, 2], [3, 4]])`?
+- [x] `[[1, 4], [9, 16]]`
+- [ ] `[[7, 10], [15, 22]]`
+- [ ] `[[2, 4], [6, 8]]`
+- [ ] `30`
+- [ ] `[[1, 3], [2, 4]]`
+H: `*` is elementwise.
+S: `*` multiplies **entry by entry** (the Hadamard product), so each entry is squared: $\begin{bmatrix} 1 & 4 \\ 9 & 16 \end{bmatrix}$. The matrix product $A^2$ would be `A @ A` $= \begin{bmatrix} 7 & 10 \\ 15 & 22 \end{bmatrix}$.
+
+=== q5-041 5.1.4 mcq 1
+Q: What is `A @ A` for `A = np.array([[1, 2], [3, 4]])`?
+- [x] `[[7, 10], [15, 22]]`
+- [ ] `[[1, 4], [9, 16]]`
+- [ ] `[[5, 11], [11, 25]]`
+- [ ] `[[2, 4], [6, 8]]`
+- [ ] `30`
+H: Row $i$ dotted with column $j$.
+S: Each entry is a row dotted with a column:
+
+- row 1: $(1,2)\cdot(1,3) = 7$ and $(1,2)\cdot(2,4) = 10$;
+- row 2: $(3,4)\cdot(1,3) = 15$ and $(3,4)\cdot(2,4) = 22$.
+
+$\begin{bmatrix} 5 & 11 \\ 11 & 25 \end{bmatrix}$ is $AA^\top$, a different product.
+
+=== q5-042 5.1.4 mcq 2
+Q: With `A = np.array([[1, 2], [3, 4]])`, what are `np.max(A)` and `np.maximum(A, 3)`?
+- [x] `4` and `[[3, 3], [3, 4]]`
+- [ ] `[[3, 3], [3, 4]]` and `4`
+- [ ] `4` and `4`
+- [ ] `[3 4]` and `[[3, 3], [3, 4]]`
+- [ ] `4` and `[[1, 2], [3, 3]]`
+H: One reduces the array to a single number; the other compares entry by entry.
+S: `np.max(A)` is a **reduction**: the single largest entry, `4`. `np.maximum(A, 3)` compares **entry by entry** against 3 (broadcast) and keeps the larger value: $\begin{bmatrix} 3 & 3 \\ 3 & 4 \end{bmatrix}$. The last option is `np.minimum(A, 3)`.
+
+=== q5-043 5.1.4 mcq 1
+Q: `A` is a square NumPy array. Which expression computes the matrix power $A^2 = AA$?
+- [x] `A @ A`
+- [ ] `A ** 2`
+- [ ] `A * A`
+- [ ] `np.square(A)`
+- [ ] `A ^ 2`
+H: Only one operator is matrix multiplication.
+S: `@` is matrix multiplication, so `A @ A` is $A^2$. `A ** 2`, `A * A` and `np.square(A)` all square **each entry**. `^` is bitwise XOR on integers, not a power at all.
+
+=== q5-044 5.1.4 mcq 1
+Q: What does `np.sqrt(np.array([4, 9, 16]))` return?
+- [x] `[2. 3. 4.]`
+- [ ] `[2 3 4]`
+- [ ] `[16 81 256]`
+- [ ] `29.0`
+- [ ] A `TypeError`
+H: ufuncs act elementwise; what dtype does a square root produce?
+S: `np.sqrt` is a **ufunc**: it acts entry by entry and returns floats, so the result is `[2. 3. 4.]`. The same holds for `np.exp`, `np.log`, `np.abs` and so on.
+
+=== q5-045 5.1.4 mcq 1
+Q: What happens with `np.ones((2, 3)) @ np.ones((2, 3))`?
+- [x] A `ValueError`: the inner dimensions 3 and 2 do not match
+- [ ] A $2 \times 3$ array of ones
+- [ ] A $2 \times 2$ array of 3s
+- [ ] A $3 \times 3$ array of 2s
+- [ ] A scalar 6
+H: $(2 \times 3)(2 \times 3)$: check the shape rule.
+S: Matrix multiplication needs the inner dimensions to match: $(m \times n)(n \times p)$. Here they are 3 and 2, so NumPy raises a `ValueError` about mismatched dimensions. `np.ones((2,3)) @ np.ones((3,2))` would work and give a $2 \times 2$ array of 3s. Elementwise `*` would also work, giving a $2 \times 3$ array of ones.
+
+=== q5-046 5.1.4 fill 1
+Q: What number does this print?
+```python
+u = np.array([1, 2, 3])
+v = np.array([4, 5, 6])
+print((u * v).sum() - u @ v)
+```
+A: 0
+H: What is the sum of the elementwise product?
+S: `u * v` is `[4 10 18]`, and its sum is $32$. `u @ v` for 1-D arrays is the dot product, also $32$. So the result is $0$, entered as `000`. Summing the Hadamard product **is** the dot product, $\mathbf{u}\cdot\mathbf{v} = \sum_i u_iv_i$.
+
+=== q5-047 5.1.4 mcq 2
+Q: With `A = np.array([[1, 2], [3, 4]])` and `x = np.array([10, 1])`, what are `A @ x` and `A * x`?
+- [x] `A @ x` is `[12 34]`; `A * x` is `[[10, 2], [30, 4]]`
+- [ ] `A @ x` is `[12 34]`; `A * x` is `[[10, 20], [3, 4]]`
+- [ ] Both are `[12 34]`
+- [ ] `A @ x` is `[[10, 2], [30, 4]]`; `A * x` is `[12 34]`
+- [ ] `A @ x` is `[13 34]`; `A * x` raises an error
+H: `*` broadcasts `x` across **each row**.
+S: - `A @ x` is the matrix–vector product: $(1\cdot10 + 2\cdot1,\; 3\cdot10 + 4\cdot1) = (12, 34)$.
+- `A * x` broadcasts the shape-`(2,)` vector across every row, multiplying column 0 by 10 and column 1 by 1: $\begin{bmatrix} 10 & 2 \\ 30 & 4 \end{bmatrix}$.
+
+Both run without error, which is why mixing them up is dangerous.
+
+=== q5-048 5.1.5 mcq 1
+Q: For `X = np.array([[1, 5], [3, 2], [4, 6]])`, what is `X.sum(axis=0)`?
+- [x] `[ 8 13]`
+- [ ] `[ 6  5 10]`
+- [ ] `21`
+- [ ] `[[ 8 13]]`
+- [ ] `[ 5  3  6]`
+H: `axis=0` collapses the rows, giving one result per column.
+S: `axis=0` collapses axis 0 (the rows), combining entries in the same column: column sums $1 + 3 + 4 = 8$ and $5 + 2 + 6 = 13$. The result has shape `(2,)`. `axis=1` would give the row sums `[6 5 10]`, and no axis gives the total 21.
+
+=== q5-049 5.1.5 mcq 1
+Q: For `X = np.array([[1, 5], [3, 2], [4, 6]])`, what is `X.max(axis=1)`?
+- [x] `[5 3 6]`
+- [ ] `[4 6]`
+- [ ] `6`
+- [ ] `[1 2 4]`
+- [ ] `[1 1 1]`
+H: `axis=1` collapses the columns, giving one result per row.
+S: `axis=1` collapses the columns, so each row gives its maximum: $\max(1,5) = 5$, $\max(3,2) = 3$, $\max(4,6) = 6$. The result is `[5 3 6]`, of shape `(3,)`.
+
+=== q5-050 5.1.5 mcq 2
+Q: For `X = np.array([[1, 5], [3, 2], [4, 6]])`, what is `X.argmax(axis=0)`?
+- [x] `[2 2]`
+- [ ] `[4 6]`
+- [ ] `[1 1 1]`
+- [ ] `5`
+- [ ] `[2 1]`
+H: `argmax` returns the **position** of the maximum, per column here.
+S: Per column (axis 0 collapsed): in column 0, $(1, 3, 4)$, the max 4 is at row 2. In column 1, $(5, 2, 6)$, the max 6 is at row 2. So the result is `[2 2]`. `argmax` returns indices, not values; `X.max(axis=0)` would be `[4 6]`.
+
+=== q5-051 5.1.5 mcq 2
+Q: `X` has shape `(3, 4)`. What is `X.mean(axis=1, keepdims=True).shape`?
+- [x] `(3, 1)`
+- [ ] `(3,)`
+- [ ] `(1, 4)`
+- [ ] `(4,)`
+- [ ] `(3, 4)`
+H: `keepdims=True` keeps the collapsed axis with length 1.
+S: `axis=1` collapses the column axis, giving one mean per row. Normally the result would have shape `(3,)`, but `keepdims=True` keeps the collapsed axis with length 1: `(3, 1)`. That shape broadcasts correctly against `X`, e.g. `X - X.mean(axis=1, keepdims=True)` centres each row.
+
+=== q5-052 5.1.5 fill 2
+Q: What is `np.var([1, 3, 5, 7])` with default arguments?
+A: 5
+H: NumPy's default divides by $n$.
+S: The mean is $4$. The squared deviations are $9, 1, 1, 9$, which sum to $20$. `np.var` divides by $n = 4$ by default (`ddof=0`), giving $20/4 = 5$, entered as `005`.
+
+=== q5-053 5.1.5 mcq 2
+Q: What is `np.var([1, 3, 5, 7], ddof=1)`?
+- [x] About `6.667`
+- [ ] `5.0`
+- [ ] `4.0`
+- [ ] About `2.582`
+- [ ] `20.0`
+H: `ddof=1` divides by $n - 1$.
+S: The sum of squared deviations is $20$. With `ddof=1` NumPy divides by $n - 1 = 3$, giving $20/3 \approx 6.667$, the **sample** variance. Its square root, about $2.582$, is the sample standard deviation.
+
+=== q5-054 5.1.5 mcq 1
+Q: You compute the standard deviation of the same column with NumPy's `np.std` (defaults) and with pandas' `.std()` (defaults), and get different numbers. Why?
+- [x] NumPy divides by $n$, while pandas divides by $n - 1$.
+- [ ] pandas rounds to 2 decimal places.
+- [ ] NumPy ignores the first entry.
+- [ ] pandas computes the variance, not the standard deviation.
+- [ ] One of them has a bug; they should always agree.
+H: The `ddof` default differs between the libraries.
+S: `np.std` uses `ddof=0`, dividing by $n$ (the population formula). pandas uses `ddof=1` by default, dividing by $n - 1$ (the sample formula). Pass `ddof` explicitly when it matters. Chapter 8 explains the $n - 1$.
+
+=== q5-055 5.1.5 mcq 2
+Q: `T = np.ones((2, 3, 4))`. What is `T.sum(axis=1).shape`?
+- [x] `(2, 4)`
+- [ ] `(3,)`
+- [ ] `(2, 3)`
+- [ ] `(3, 4)`
+- [ ] `(2, 1, 4)`
+H: The reduction removes exactly the axis it collapses.
+S: The axis rule: `axis=1` collapses axis 1 (length 3), and the result has that axis **removed**: `(2, 4)`. Each entry is the sum of 3 ones, so it equals 3. With `keepdims=True` the shape would be `(2, 1, 4)`.
+
+=== q5-056 5.1.5 mcq 1
+Q: `X` is a data matrix of shape `(n, d)`, with rows as examples. Which expression gives **one mean per example**?
+- [x] `X.mean(axis=1)`
+- [ ] `X.mean(axis=0)`
+- [ ] `X.mean()`
+- [ ] `X.T.mean(axis=1)`
+- [ ] `X.mean(axis=(0, 1))`
+H: To get one result per row, collapse the columns.
+S: One result per **row** means collapsing the column axis: `axis=1`, giving shape `(n,)`. `X.mean(axis=0)` and `X.T.mean(axis=1)` give the $d$ feature means instead, and `X.mean()` or `axis=(0, 1)` gives the single overall mean.
+
+=== q5-057 5.1.5 fill 2
+Q: What number does this print?
+```python
+X = np.arange(12).reshape(3, 4)
+print(X.sum(axis=0).max() - X.sum(axis=1).min())
+```
+A: 15
+H: Column sums first, then row sums.
+S: $X = \begin{bmatrix} 0 & 1 & 2 & 3 \\ 4 & 5 & 6 & 7 \\ 8 & 9 & 10 & 11 \end{bmatrix}$.
+
+- Column sums (`axis=0`) are `[12 15 18 21]`, with maximum 21.
+- Row sums (`axis=1`) are `[6 22 38]`, with minimum 6.
+
+$21 - 6 = 15$, entered as `015`.
+
+=== q5-058 5.1.5 mcq 2
+Q: What is `np.argmax(np.array([3, 7, 7, 1]))`?
+- [x] `1`
+- [ ] `2`
+- [ ] `7`
+- [ ] `[1 2]`
+- [ ] `3`
+H: With ties, which occurrence does `argmax` report?
+S: The maximum value 7 occurs at positions 1 and 2. `argmax` returns the index of the **first** occurrence, `1`. It returns a position, not the value.
+
+=== q5-059 5.1.5 mcq 3
+Q: `X` has shape `(3, 4)`. Which line subtracts each **row's** mean from that row?
+- [x] `X - X.mean(axis=1, keepdims=True)`
+- [ ] `X - X.mean(axis=1)`
+- [ ] `X - X.mean(axis=0)`
+- [ ] `X - X.mean()`
+- [ ] `X - X.mean(axis=1)[None, :]`
+H: The row means must broadcast down the rows. What shape lines up with `(3, 4)`?
+S: The row means have shape `(3,)`, and they must line up with axis 0 of `X`.
+
+- `keepdims=True` gives shape `(3, 1)`, which broadcasts against `(3, 4)` by stretching across columns. This is correct.
+- `X - X.mean(axis=1)` aligns `(3,)` with the **last** axis (length 4): `ValueError`.
+- `X.mean(axis=0)` subtracts column means.
+- `X.mean()` subtracts the overall mean.
+- `[None, :]` makes shape `(1, 3)`, which again fails against `(3, 4)`.

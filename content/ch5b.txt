@@ -1,0 +1,728 @@
+# Chapter 5 — NumPy (5.1.6–5.2.4). All snippets assume `import numpy as np`.
+
+=== q5-060 5.1.6 mcq 1
+Q: `X` has shape `(4, 3)` and `mu` has shape `(3,)`. What is the shape of `X - mu`, and what does it compute?
+- [x] `(4, 3)`; `mu` is subtracted from every row
+- [ ] `(4, 3)`; `mu` is subtracted from every column
+- [ ] `(3,)`; the rows are summed first
+- [ ] An error, because the shapes differ
+- [ ] `(4, 3, 3)`
+H: Align the shapes from the right.
+S: Aligned from the right, `(4, 3)` meets `(3,)`, which is padded to `(1, 3)`. The size-1 axis stretches to 4, so `mu` is subtracted from **each row**. This is exactly how you centre the features of a data matrix: `X - X.mean(axis=0)`.
+
+=== q5-061 5.1.6 mcq 1
+Q: What is the shape of `np.ones((5, 1)) + np.ones((1, 4))`?
+- [x] `(5, 4)`
+- [ ] `(5, 1)`
+- [ ] `(1, 4)`
+- [ ] An error
+- [ ] `(5, 1, 4)`
+H: Each size-1 axis stretches to match the other.
+S: Compare from the right: $1$ vs $4$ gives 4, and $5$ vs $1$ gives 5. Both arrays are stretched to `(5, 4)`. The result has entries $a_i + b_j$, an "outer sum".
+
+=== q5-062 5.1.6 mcq 2
+Q: What happens with `np.ones((4, 3)) + np.ones(4)`?
+- [x] A `ValueError`: aligned from the right, 3 and 4 are incompatible
+- [ ] Shape `(4, 3)`: the vector is added to every column
+- [ ] Shape `(4, 4)`
+- [ ] Shape `(4, 3)`: the vector is added to every row
+- [ ] Shape `(4,)`
+H: Broadcasting aligns the **last** axes first.
+S: `(4,)` is padded on the **left** to `(1, 4)`, so the last axes compared are 3 and 4. They are neither equal nor 1, so NumPy raises `ValueError: operands could not be broadcast together`.
+
+To add a length-4 vector down the columns, make it a column first: `np.ones((4, 3)) + np.ones(4)[:, None]`.
+
+=== q5-063 5.1.6 mcq 2
+Q: What is the shape of `np.ones((2, 1, 3)) * np.ones((4, 1))`?
+- [x] `(2, 4, 3)`
+- [ ] `(2, 1, 3)`
+- [ ] `(2, 4, 1)`
+- [ ] `(4, 2, 3)`
+- [ ] An error
+H: Pad `(4, 1)` on the left to three axes, then compare axis by axis.
+S: Pad `(4, 1)` to `(1, 4, 1)` and compare with `(2, 1, 3)`:
+
+| axis | sizes | result |
+|---|---|---|
+| 0 | 2 vs 1 | 2 |
+| 1 | 1 vs 4 | 4 |
+| 2 | 3 vs 1 | 3 |
+
+The result has shape `(2, 4, 3)`.
+
+=== q5-064 5.1.6 multi 2
+Q: Which pairs of shapes are **compatible** for broadcasting? Select all that apply.
+- [x] `(3, 4)` and `(3, 1)`
+- [x] `(3, 4)` and `(4,)`
+- [x] `(3, 4)` and `(1, 4)`
+- [x] `(5, 1, 3)` and `(1, 4, 1)`
+- [ ] `(3, 4)` and `(3,)`
+- [ ] `(2, 3)` and `(3, 2)`
+H: From the right, each pair of sizes must be equal or contain a 1.
+S: - `(3,4)` and `(3,1)`: 4 vs 1, then 3 vs 3, giving `(3,4)`.
+- `(3,4)` and `(4,)`: pad to `(1,4)`, giving `(3,4)`.
+- `(3,4)` and `(1,4)` give `(3,4)`.
+- `(5,1,3)` and `(1,4,1)` give `(5,4,3)`.
+- `(3,4)` and `(3,)` pad to `(1,3)`, and 4 vs 3 fails.
+- `(2,3)` and `(3,2)`: 3 vs 2 fails at the last axis.
+
+=== q5-065 5.1.6 mcq 1
+Q: What does this print?
+```python
+T = np.arange(3)[:, None] + np.arange(4)
+print(T[2, 3], T.shape)
+```
+- [x] `5 (3, 4)`
+- [ ] `6 (3, 4)`
+- [ ] `5 (4, 3)`
+- [ ] `11 (3, 4)`
+- [ ] An error
+H: Entry $(i, j)$ is $a_i + b_j$.
+S: `np.arange(3)[:, None]` has shape `(3, 1)` and `np.arange(4)` has shape `(4,)`, which broadcast to `(3, 4)`. Entry $(i, j)$ is $i + j$, so `T[2, 3]` $= 5$. This is Figure 5.1's picture.
+
+=== q5-066 5.1.6 mcq 2
+Q: What is `np.array([1, 2])[:, None] * np.array([3, 4, 5])`?
+- [x] `[[3, 4, 5], [6, 8, 10]]`
+- [ ] `[3, 8]`
+- [ ] `[[3, 6], [4, 8], [5, 10]]`
+- [ ] `26`
+- [ ] An error
+H: A `(2, 1)` column times a `(3,)` row: entries $u_iw_j$.
+S: `(2, 1)` times `(3,)` broadcasts to `(2, 3)` with entries $u_iw_j$. That is the **outer product**, the same as `np.outer([1, 2], [3, 4, 5])`:
+$$\begin{bmatrix} 3 & 4 & 5 \\ 6 & 8 & 10 \end{bmatrix}.$$
+The option `[[3, 6], [4, 8], [5, 10]]` is its transpose.
+
+=== q5-067 5.1.6 mcq 3
+Q: What does this print?
+```python
+y = np.array([1.0, 2.0])
+y_pred = np.array([[1.0], [3.0]])
+print(np.mean((y - y_pred) ** 2))
+```
+- [x] `1.5`
+- [ ] `0.5`
+- [ ] `1.0`
+- [ ] `2.5`
+- [ ] A `ValueError`
+H: `(2,)` minus `(2, 1)` is not `(2,)`. Write out the $2 \times 2$ table.
+S: This is the **silent broadcasting bug**. `(2,)` and `(2, 1)` broadcast to `(2, 2)`, comparing every target with every prediction:
+$$y - y_{\text{pred}} = \begin{bmatrix} 1-1 & 2-1 \\ 1-3 & 2-3 \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ -2 & -1 \end{bmatrix}.$$
+The mean of the squares is $(0 + 1 + 4 + 1)/4 = 1.5$. The intended MSE is $\big((1-1)^2 + (2-3)^2\big)/2 = 0.5$. No error is raised, so a plausible wrong number slips through.
+
+=== q5-068 5.1.6 mcq 2
+Q: In the previous setup (`y` has shape `(n,)` and `y_pred` has shape `(n, 1)`), which change makes the mean squared error correct?
+- [x] `np.mean((y - y_pred.ravel()) ** 2)`
+- [ ] `np.mean((y - y_pred) ** 2, axis=0)`
+- [ ] `np.mean((y[:, None] - y_pred.T) ** 2)`
+- [ ] `np.mean((y - y_pred) ** 2) / len(y)`
+- [ ] `np.mean(np.abs(y - y_pred))`
+H: Make the shapes identical before subtracting.
+S: `y_pred.ravel()` flattens `(n, 1)` to `(n,)`, so the subtraction is elementwise as intended. The book's defences: write shapes in comments and add `assert y.shape == y_pred.shape` before computing a loss.
+
+- `axis=0` still averages a wrong $n \times n$ table.
+- `y[:, None] - y_pred.T` is `(n,1)` minus `(1,n)`, again an $n \times n$ table.
+- Dividing by `len(y)` just rescales the wrong number.
+
+=== q5-069 5.1.6 mcq 1
+Q: After `Z = (X - X.mean(axis=0)) / X.std(axis=0)` (no column is constant), what is true of `Z`?
+- [x] Every column of `Z` has mean 0 and standard deviation 1, up to rounding.
+- [ ] Every row of `Z` has mean 0 and standard deviation 1.
+- [ ] All entries of `Z` lie in $[0, 1]$.
+- [ ] `Z` has the same values as `X`.
+- [ ] `Z` has shape `(d,)`.
+H: The statistics are taken with `axis=0`: per column (feature).
+S: `X.mean(axis=0)` and `X.std(axis=0)` have shape `(d,)`, one value per **feature**. They broadcast across the rows, so each column is centred and scaled: column mean 0, column std 1 (Example 5.4). Test it with `np.allclose`, because the computed means are tiny numbers like $10^{-17}$, not exact zeros. Standardized values can exceed 1 in magnitude.
+
+=== q5-070 5.1.6 mcq 2
+Q: What does this print?
+```python
+X = np.array([[1., 2.], [3., 6.]])
+Z = (X - X.mean(axis=0)) / X.std(axis=0)
+print(Z)
+```
+- [x] `[[-1. -1.] [ 1.  1.]]`
+- [ ] `[[-0.5 -1. ] [ 0.5  1. ]]`
+- [ ] `[[0. 0.] [1. 1.]]`
+- [ ] `[[-1.  1.] [-1.  1.]]`
+- [ ] `[[-2. -4.] [ 2.  4.]]`
+H: Column 0 has mean 2 and std 1; column 1 has mean 4 and std 2.
+S: Column 0 is $(1, 3)$, with mean 2 and population std 1, so it becomes $(-1, 1)$. Column 1 is $(2, 6)$, with mean 4 and std 2, so it also becomes $(-1, 1)$. Printed: `[[-1. -1.] [ 1.  1.]]`. With only two values per column, every standardized column is $(-1, 1)$.
+
+=== q5-071 5.1.6 mcq 2
+Q: `X` has shape `(n, d)`. Which line scales **each row** to unit Euclidean length (assume no zero rows)?
+- [x] `X / np.linalg.norm(X, axis=1, keepdims=True)`
+- [ ] `X / np.linalg.norm(X, axis=1)`
+- [ ] `X / np.linalg.norm(X, axis=0)`
+- [ ] `X / np.linalg.norm(X)`
+- [ ] `X / X.sum(axis=1, keepdims=True)`
+H: The row norms must broadcast down the rows: shape `(n, 1)`.
+S: `np.linalg.norm(X, axis=1, keepdims=True)` gives one norm per row with shape `(n, 1)`, which broadcasts against `(n, d)` so that each row is divided by its own norm.
+
+- Without `keepdims`, the `(n,)` vector aligns with the last axis and either errors or silently divides the wrong entries.
+- `axis=0` gives column norms.
+- `norm(X)` with no axis is the Frobenius norm of the whole matrix.
+- Dividing by row sums normalises the $\ell_1$ sum of a positive row, not its Euclidean length.
+
+=== q5-072 5.1.6 mcq 2
+Q: When NumPy broadcasts a size-1 axis to length $n$, what happens in memory?
+- [x] The axis is stretched without copying the data; the operation behaves as if the values were repeated.
+- [ ] NumPy creates $n$ full copies of the array before operating.
+- [ ] NumPy converts the array to a Python list.
+- [ ] The array is padded with zeros.
+- [ ] Broadcasting only works if the array is already in memory $n$ times.
+H: Rule 3 of Definition 5.3.
+S: Rule 3: "A size-1 axis is stretched **without copying memory**." The operation acts as if the values were repeated, without materialising the repeats. That is what makes broadcasting efficient. Intermediate *results* can still be large, as the $(n, m, d)$ difference array in §5.2.1 shows.
+
+=== q5-073 5.1.6 fill 2
+Q: What number does this print?
+```python
+a = np.ones((4, 1))
+b = np.ones((1, 5))
+c = np.ones(5)
+print((a + b + c).size)
+```
+A: 20
+H: Work out the shape, then the number of entries.
+S: `a + b` is `(4,1)` with `(1,5)`, giving `(4,5)`. Adding `c` of shape `(5,)`, padded to `(1,5)`, keeps `(4,5)`. The size is $4 \cdot 5 = 20$, entered as `020`.
+
+=== q5-074 5.1.6 mcq 1
+Q: What is `np.ones(3) + np.ones((2, 3))`?
+- [x] A `(2, 3)` array of 2s
+- [ ] A `(3,)` array of 2s
+- [ ] A `(2, 3)` array of 1s
+- [ ] A `(3, 2)` array of 2s
+- [ ] An error
+H: `(3,)` is padded to `(1, 3)`.
+S: `(3,)` becomes `(1, 3)` and stretches to `(2, 3)`. Each entry is $1 + 1 = 2$.
+
+=== q5-075 5.1.6 mcq 3
+Q: What does this print?
+```python
+x = np.arange(3)
+print(x - x[:, None])
+```
+- [x] `[[ 0  1  2] [-1  0  1] [-2 -1  0]]`
+- [ ] `[[ 0 -1 -2] [ 1  0 -1] [ 2  1  0]]`
+- [ ] `[0 0 0]`
+- [ ] `[[0 0 0] [0 0 0] [0 0 0]]`
+- [ ] An error
+H: `x` has shape `(3,)` (a row after padding), `x[:, None]` has shape `(3, 1)`. Entry $(i, j)$ is $x_j - x_i$.
+S: `x` is padded to `(1, 3)` and indexed by $j$. `x[:, None]` is `(3, 1)` and indexed by $i$. So entry $(i, j)$ is $x_j - x_i = j - i$:
+$$\begin{bmatrix} 0 & 1 & 2 \\ -1 & 0 & 1 \\ -2 & -1 & 0 \end{bmatrix}.$$
+The second option is its transpose, $x_i - x_j$, which you would get from `x[:, None] - x`. All-pairs tables like this are the basis of pairwise distances.
+
+=== q5-076 5.1.7 mcq 1
+Q: What does this print?
+```python
+v = np.array([3, -4])
+print(np.linalg.norm(v), np.linalg.norm(v, ord=1), np.linalg.norm(v, ord=np.inf))
+```
+- [x] `5.0 7.0 4.0`
+- [ ] `5.0 -1.0 4.0`
+- [ ] `25.0 7.0 4.0`
+- [ ] `5.0 7.0 -4.0`
+- [ ] `7.0 5.0 4.0`
+H: Default $\ell_2$, then $\ell_1$, then $\ell_\infty$.
+S: The default is the Euclidean norm, $\sqrt{9 + 16} = 5$. `ord=1` gives $|3| + |-4| = 7$, and `ord=np.inf` gives $\max(|3|, |-4|) = 4$. These match Example 3.26's hand computation.
+
+=== q5-077 5.1.7 mcq 2
+Q: What does this print?
+```python
+X = np.array([[3., 4.], [6., 8.]])
+print(np.linalg.norm(X, axis=1))
+```
+- [x] `[ 5. 10.]`
+- [ ] `[ 6.708 8.944]` (column norms)
+- [ ] `11.18...`
+- [ ] `[[ 5.] [10.]]`
+- [ ] `[ 7. 14.]`
+H: `axis=1` gives one norm per row.
+S: With `axis=1`, `norm` computes one Euclidean norm per **row**: $\|(3,4)\| = 5$ and $\|(6,8)\| = 10$, giving `[ 5. 10.]`. With no axis you would get the Frobenius norm $\sqrt{125} \approx 11.18$. `[7. 14.]` are $\ell_1$ norms.
+
+=== q5-078 5.1.7 mcq 1
+Q: What does this print?
+```python
+A = np.array([[2., 1.], [1., 3.]])
+b = np.array([3., 5.])
+print(np.linalg.solve(A, b))
+```
+- [x] `[0.8 1.4]`
+- [ ] `[1.4 0.8]`
+- [ ] `[1.  1. ]`
+- [ ] `[1.5 1.67]`
+- [ ] `[11. 18.]`
+H: Solve $2x + y = 3$, $x + 3y = 5$.
+S: From $2x + y = 3$ and $x + 3y = 5$, Cramer's rule gives $x = (9 - 5)/5 = 0.8$ and $y = (10 - 3)/5 = 1.4$, with $\det A = 5$. Check: $2(0.8) + 1.4 = 3$ and $0.8 + 3(1.4) = 5$. `[11. 18.]` would be `A @ b`, not a solve.
+
+=== q5-079 5.1.7 mcq 2
+Q: What does `np.linalg.matrix_rank(np.outer([1, 2, 3], [4, 5]))` return?
+- [x] `1`
+- [ ] `2`
+- [ ] `3`
+- [ ] `6`
+- [ ] `0`
+H: Proposition 4.19.
+S: `np.outer([1,2,3], [4,5])` is the $3 \times 2$ outer product $\mathbf{u}\mathbf{v}^\top$ with nonzero $\mathbf{u}, \mathbf{v}$. Every column is a multiple of $\mathbf{u}$, so the rank is 1.
+
+=== q5-080 5.1.7 mcq 2
+Q: `np.linalg.det(A)` prints `6.66e-16`. What should you conclude?
+- [x] $A$ is very likely singular; the tiny value is rounding error. Check with `np.linalg.matrix_rank`.
+- [ ] $A$ is invertible, because the determinant is not exactly 0.
+- [ ] $A$ is orthogonal.
+- [ ] NumPy has a bug.
+- [ ] $A$ has a very large inverse that you should compute with `np.linalg.inv`.
+H: The pitfall box on approximate numerical linear algebra.
+S: Floating-point arithmetic rounds, so a singular matrix can have a computed determinant like $6.66 \times 10^{-16}$ instead of 0. **Never test singularity with `det(A) == 0`.** `matrix_rank` uses a sensible tolerance; for the matrix with rows $(1,2,3), (4,5,6), (7,8,9)$ it returns 2. Treating such an $A$ as invertible gives garbage.
+
+=== q5-081 5.1.7 mcq 2
+Q: In `coef, *_ = np.linalg.lstsq(A, y, rcond=None)`, what does `*_` do?
+- [x] It collects the remaining returned values (lstsq returns four things) into a list that we ignore.
+- [ ] It multiplies the result by the residual.
+- [ ] It raises an error if the system is underdetermined.
+- [ ] It unpacks `coef` into separate scalars.
+- [ ] It suppresses a warning.
+H: Extended unpacking with a starred target.
+S: `np.linalg.lstsq` returns a 4-tuple: the solution, the residuals, the rank and the singular values. `coef, *_ = ...` binds the first to `coef`, and the starred name `_` collects the rest into a list. By convention, `_` means "not needed".
+
+=== q5-082 5.1.7 fill 1
+Q: What does `round(np.linalg.det(np.array([[4., 1.], [2., 3.]])))` give?
+A: 10
+H: $ad - bc$.
+S: $\det = 4 \cdot 3 - 1 \cdot 2 = 10$. NumPy's result may be `10.000000000000002` because of rounding, which is why it is wrapped in `round`. Entered as `010`.
+
+=== q5-083 5.1.7 mcq 2
+Q: What does `np.trace(np.outer([1, 2], [3, 4]))` return?
+- [x] `11`
+- [ ] `21`
+- [ ] `10`
+- [ ] `[3 8]`
+- [ ] `24`
+H: $\operatorname{tr}(\mathbf{u}\mathbf{v}^\top) = \mathbf{u}\cdot\mathbf{v}$.
+S: The outer product is $\begin{bmatrix} 3 & 4 \\ 6 & 8 \end{bmatrix}$, and its trace is $3 + 8 = 11$. By the cyclic property, $\operatorname{tr}(\mathbf{u}\mathbf{v}^\top) = \mathbf{v}^\top\mathbf{u} = 3 + 8 = 11$, the dot product. $21$ is the sum of all entries.
+
+=== q5-084 5.1.7 mcq 2
+Q: What happens with `np.linalg.inv(np.array([[1., 2.], [2., 4.]]))`?
+- [x] NumPy raises `LinAlgError: Singular matrix`.
+- [ ] It returns a matrix of `inf`.
+- [ ] It returns the zero matrix.
+- [ ] It returns `[[4., -2.], [-2., 1.]]`.
+- [ ] It returns the pseudo-inverse silently.
+H: Is this matrix invertible?
+S: The rows are proportional, so $\det = 4 - 4 = 0$ and the matrix is singular. Here the singularity is exact, and `np.linalg.inv` raises `numpy.linalg.LinAlgError: Singular matrix`. With nearly singular matrices it may instead return enormous, meaningless numbers, which is another reason to prefer `solve` and to check the rank.
+
+=== q5-085 5.1.7 mcq 1
+Q: For `t = np.array([0., 1., 2.])`, what is `np.column_stack([np.ones_like(t), t])`?
+- [x] The $3 \times 2$ matrix with rows $(1, 0), (1, 1), (1, 2)$
+- [ ] The $2 \times 3$ matrix with rows $(1, 1, 1)$ and $(0, 1, 2)$
+- [ ] The vector `[1. 1. 1. 0. 1. 2.]`
+- [ ] The $3 \times 3$ identity
+- [ ] The $3 \times 2$ matrix with rows $(0, 1), (1, 1), (2, 1)$
+H: Each input array becomes a **column**.
+S: `column_stack` places each 1-D array as a column. The result is $\begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \end{bmatrix}$: the bias trick's column of ones next to the feature $t$, exactly the $A$ of Example 4.39.
+
+=== q5-086 5.1.8 mcq 1
+Q: Why create the random generator with a fixed seed, as in `rng = np.random.default_rng(42)`?
+- [x] So that the same random numbers, and therefore the same results, are produced every time the notebook runs
+- [ ] So that the numbers are more random
+- [ ] So that the numbers are uniformly distributed
+- [ ] Because NumPy requires a seed
+- [ ] So that each call returns the same number
+H: Reproducibility.
+S: A fixed seed makes the whole sequence of random numbers **reproducible**. Rerunning the notebook from the top gives identical data splits, initialisations and results, which matters for debugging and grading. Successive calls still return different numbers. The seed fixes the sequence, not each value.
+
+=== q5-087 5.1.8 mcq 1
+Q: What does `rng.permutation(5)` return?
+- [x] A random ordering of $0, 1, 2, 3, 4$, each appearing exactly once
+- [ ] Five random integers between 0 and 4, possibly repeated
+- [ ] The number of permutations of 5 items, 120
+- [ ] Five random floats between 0 and 1
+- [ ] The array `[0 1 2 3 4]`
+H: It is how you shuffle a dataset.
+S: `rng.permutation(n)` returns the numbers $0, \ldots, n-1$ in a random order, with no repeats. Using it as an index array, `X[idx]`, shuffles the rows of a dataset before splitting it into training and test sets.
+
+=== q5-088 5.1.8 mcq 1
+Q: What does `rng.choice(10, size=3, replace=False)` return?
+- [x] 3 **distinct** integers from $0, \ldots, 9$
+- [ ] 3 integers from $0, \ldots, 9$ that may repeat
+- [ ] The integer 3
+- [ ] 10 integers from $0, 1, 2$
+- [ ] 3 random floats
+H: `replace=False` means sampling without replacement.
+S: `rng.choice(n, size=k, replace=False)` samples $k$ indices from $0, \ldots, n-1$ **without replacement**, so they are distinct. With the default `replace=True`, repeats are allowed, as in bootstrap sampling.
+
+=== q5-089 5.1.8 mcq 2
+Q: What does this print?
+```python
+r1 = np.random.default_rng(7)
+r2 = np.random.default_rng(7)
+print(np.array_equal(r1.normal(size=3), r2.normal(size=3)))
+```
+- [x] `True`
+- [ ] `False`
+- [ ] It depends on the machine.
+- [ ] An error
+- [ ] `[ True  True  True]`
+H: Two generators with the same seed.
+S: Two generators created with the **same seed** produce the same sequence, so their first draws are identical and `np.array_equal` returns `True`. `array_equal` returns a single boolean, unlike `==`.
+
+=== q5-090 5.1.8 mcq 2
+Q: What does this print?
+```python
+rng = np.random.default_rng(0)
+a = rng.normal(size=3)
+b = rng.normal(size=3)
+print(np.array_equal(a, b))
+```
+- [x] `False`
+- [ ] `True`
+- [ ] An error
+- [ ] `None`
+- [ ] It depends on the seed.
+H: The seed fixes the sequence, and each call advances along it.
+S: One generator advances through its sequence, so the second call returns the **next** three numbers, which differ from the first three. The output is `False`. Rerunning the whole cell would reproduce both `a` and `b` exactly.
+
+=== q5-091 5.1.8 mcq 2
+Q: `X` has shape `(n, d)` and `y` has shape `(n,)`. Which code shuffles the dataset **while keeping each label with its example**?
+- [x] `idx = rng.permutation(n); X, y = X[idx], y[idx]`
+- [ ] `X = rng.permutation(X); y = rng.permutation(y)`
+- [ ] `X = X[rng.permutation(n)]` only
+- [ ] `idx = rng.choice(n, size=n); X, y = X[idx], y[idx]`
+- [ ] `X, y = X[::-1], y`
+H: The same permutation must be applied to both.
+S: Draw one permutation and index **both** arrays with it, so row $i$ of the new `X` still matches entry $i$ of the new `y`.
+
+- Two separate permutations scramble the pairing.
+- Shuffling only `X` breaks it too.
+- `choice` with replacement samples with repeats, which is a bootstrap, not a shuffle.
+
+=== q5-092 5.1.8 mcq 2
+Q: What happens with `rng.choice(5, size=6, replace=False)`?
+- [x] A `ValueError`: you cannot draw 6 distinct items from 5
+- [ ] It returns 6 integers, one of them repeated
+- [ ] It returns 5 integers
+- [ ] It returns 6 distinct integers from 0 to 5
+- [ ] It returns an empty array
+H: How many distinct values are available?
+S: Without replacement, you can draw at most $n = 5$ distinct items. NumPy raises `ValueError: Cannot take a larger sample than population when replace is False`.
+
+=== q5-093 5.2.1 mcq 1
+Q: `X` has shape `(n, d)` and `Y` has shape `(m, d)`. What is the shape of the matrix of squared distances $D_{ij} = \|\mathbf{x}_i - \mathbf{y}_j\|^2$?
+- [x] `(n, m)`
+- [ ] `(m, n)`
+- [ ] `(n, d)`
+- [ ] `(n, m, d)`
+- [ ] `(d, d)`
+H: One entry for every pair $(i, j)$.
+S: There is one squared distance for each pair of a row of `X` with a row of `Y`, so $D$ is $n \times m$. The `(n, m, d)` array appears only as an intermediate in the broadcasting version.
+
+=== q5-094 5.2.1 mcq 2
+Q: The fast pairwise-distance code uses $D_{ij} = \|\mathbf{x}_i\|^2 + \|\mathbf{y}_j\|^2 - 2\,\mathbf{x}_i\cdot\mathbf{y}_j$. Which NumPy expression gives all the cross terms $\mathbf{x}_i\cdot\mathbf{y}_j$ at once?
+- [x] `X @ Y.T`
+- [ ] `X.T @ Y`
+- [ ] `X * Y`
+- [ ] `np.outer(X, Y)`
+- [ ] `X @ Y`
+H: Entry $(i, j)$ of the result must be row $i$ of `X` dotted with row $j$ of `Y`.
+S: By the entry view, $(XY^\top)_{ij}$ is row $i$ of $X$ dotted with column $j$ of $Y^\top$, which is row $j$ of $Y$. So `X @ Y.T` has shape `(n, m)` and holds every $\mathbf{x}_i\cdot\mathbf{y}_j$. The cost is one matrix product.
+
+- `X.T @ Y` is $d \times d$.
+- `X * Y` needs equal shapes and is elementwise.
+- `X @ Y` fails, since $d \ne m$ in general.
+
+=== q5-095 5.2.1 mcq 2
+Q: Why can `pairwise_sq_dists_broadcast`, which computes `X[:, None, :] - Y[None, :, :]`, exhaust memory when the expansion version does not?
+- [x] It builds an intermediate array of shape `(n, m, d)`, while the expansion version only needs `(n, m)` arrays and one matrix product.
+- [ ] Broadcasting always copies both inputs $n$ times.
+- [ ] It uses Python loops internally.
+- [ ] It stores the result in float128.
+- [ ] It computes square roots, which allocate memory.
+H: Multiply out $n \cdot m \cdot d$ for $n = m = 10^4$ and $d = 100$.
+S: The difference array holds $nmd$ numbers. For $n = m = 10{,}000$ and $d = 100$, that is $10^{10}$ floats, about 80 GB. The expansion version builds `(n,1)`, `(1,m)` and `(n,m)` arrays, $O(nm)$ memory, plus one efficient matrix product.
+
+=== q5-096 5.2.1 fill 2
+Q: Compute the squared-distance matrix $D$ for `X = np.array([[0., 0.], [1., 2.]])` and `Y = np.array([[3., 4.]])`. What is the **sum** of the entries of $D$?
+A: 33
+H: There are two entries: $\|\mathbf{x}_1 - \mathbf{y}\|^2$ and $\|\mathbf{x}_2 - \mathbf{y}\|^2$.
+S: $D$ has shape `(2, 1)`:
+
+- $\|(0,0) - (3,4)\|^2 = 9 + 16 = 25$;
+- $\|(1,2) - (3,4)\|^2 = 4 + 4 = 8$.
+
+The sum is $25 + 8 = 33$, entered as `033`. Via the expansion: $\|\mathbf{x}_2\|^2 + \|\mathbf{y}\|^2 - 2\,\mathbf{x}_2\cdot\mathbf{y} = 5 + 25 - 22 = 8$.
+
+=== q5-097 5.2.1 mcq 1
+Q: Why does `pairwise_sq_dists` end with `np.maximum(D, 0.0)`?
+- [x] Rounding in $\|\mathbf{x}\|^2 + \|\mathbf{y}\|^2 - 2\,\mathbf{x}\cdot\mathbf{y}$ can produce tiny negative values for nearly identical points, and squared distances must be $\ge 0$.
+- [ ] To convert the array to integers.
+- [ ] To remove the diagonal.
+- [ ] To take square roots.
+- [ ] To make $D$ symmetric.
+H: What happens numerically when $\mathbf{x} \approx \mathbf{y}$?
+S: When $\mathbf{x}_i \approx \mathbf{y}_j$, the formula subtracts nearly equal large numbers, and rounding can give results like $-10^{-15}$. A negative "squared distance" would break a later `np.sqrt` with NaN and is mathematically impossible, so the code clips at 0.
+
+=== q5-098 5.2.1 mcq 2
+Q: In `pairwise_sq_dists`, `X_sq` has shape `(n, 1)` and `Y_sq` has shape `(1, m)`. What is the shape of `X_sq + Y_sq`?
+- [x] `(n, m)`
+- [ ] `(n, 1)`
+- [ ] `(1, m)`
+- [ ] `(n + m,)`
+- [ ] An error
+H: Column plus row.
+S: A column `(n, 1)` plus a row `(1, m)` broadcasts to `(n, m)`, with entry $(i, j)$ equal to $\|\mathbf{x}_i\|^2 + \|\mathbf{y}_j\|^2$. Then `- 2 * X @ Y.T`, also `(n, m)`, completes $D$.
+
+=== q5-099 5.2.1 mcq 2
+Q: `D = pairwise_sq_dists(X, Y)` has shape `(n, m)`. Which expression gives, for each $\mathbf{x}_i$, the **index** of its nearest $\mathbf{y}_j$?
+- [x] `D.argmin(axis=1)`
+- [ ] `D.argmin(axis=0)`
+- [ ] `D.min(axis=1)`
+- [ ] `D.argmin()`
+- [ ] `D.argmax(axis=1)`
+H: For each row $i$, find the column $j$ with the smallest value.
+S: Row $i$ of $D$ holds the squared distances from $\mathbf{x}_i$ to every $\mathbf{y}_j$. Collapsing the column axis with `argmin(axis=1)` gives, per row, the column index of the minimum, which is the nearest neighbour. This is the core of $k$-NN and $k$-means.
+
+- `axis=0` answers the reverse question, for each $\mathbf{y}_j$.
+- `min` returns distances, not indices.
+- `argmin()` with no axis finds one global minimum position.
+
+=== q5-100 5.2.1 mcq 2
+Q: `D = pairwise_sq_dists(X, X)`, the squared distances of a point cloud to itself. Which statement holds (up to rounding)?
+- [x] $D$ is symmetric with zeros on the diagonal.
+- [ ] $D$ is the identity matrix.
+- [ ] $D$ has all entries equal.
+- [ ] $D$ is upper triangular.
+- [ ] $D = X X^\top$.
+H: Compare $D_{ij}$ with $D_{ji}$, and look at $D_{ii}$.
+S: $\|\mathbf{x}_i - \mathbf{x}_j\|^2 = \|\mathbf{x}_j - \mathbf{x}_i\|^2$, so $D$ is **symmetric**, and $\|\mathbf{x}_i - \mathbf{x}_i\|^2 = 0$ gives a **zero diagonal**. With the expansion formula, the diagonal may come out as tiny values like $10^{-16}$ before clipping. $XX^\top$ is only the cross-term part.
+
+=== q5-101 5.2.2 mcq 1
+Q: The book's `project(A, b)` returns `A @ x_hat, x_hat`. What are these two things?
+- [x] The projection $\mathbf{p}$ of $\mathbf{b}$ onto $\operatorname{col}(A)$, and the least-squares coefficients $\hat{\mathbf{x}}$
+- [ ] The residual and the projection matrix
+- [ ] The inverse of $A$ and the solution
+- [ ] Two orthonormal bases
+- [ ] The QR factors of $A$
+H: Theorem 4.37 in code.
+S: `x_hat` solves the normal equations $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$, giving the least-squares coefficients. `A @ x_hat` is $\mathbf{p} = A\hat{\mathbf{x}}$, the closest point of $\operatorname{col}(A)$ to $\mathbf{b}$, i.e. the orthogonal projection.
+
+=== q5-102 5.2.2 mcq 1
+Q: After `p, x_hat = project(A, b)`, what does `np.allclose(A.T @ (b - p), 0)` check?
+- [x] That the residual $\mathbf{b} - \mathbf{p}$ is orthogonal to every column of $A$
+- [ ] That $\mathbf{p} = \mathbf{b}$
+- [ ] That $A$ has orthonormal columns
+- [ ] That $\hat{\mathbf{x}} = \mathbf{0}$
+- [ ] That $A$ is invertible
+H: $A^\top\mathbf{e}$ lists the dot products of the residual with each column.
+S: Each entry of $A^\top(\mathbf{b} - \mathbf{p})$ is $\mathbf{a}_j\cdot\mathbf{e}$. All being (numerically) zero confirms Theorem 4.37(c): the residual is orthogonal to $\operatorname{col}(A)$. Use `allclose`, never `==`, because the computed values are tiny but not exactly 0.
+
+=== q5-103 5.2.2 fill 2
+Q: What number does this print?
+```python
+A = np.array([[1., 0.], [0., 1.], [0., 0.]])
+b = np.array([3., 4., 12.])
+x_hat = np.linalg.solve(A.T @ A, A.T @ b)
+p = A @ x_hat
+print(round(np.linalg.norm(b - p)))
+```
+A: 12
+H: $\operatorname{col}(A)$ is the $x_1x_2$-plane. What is the closest point to $\mathbf{b}$ there?
+S: The columns are $\mathbf{e}_1, \mathbf{e}_2$, so $\operatorname{col}(A)$ is the plane $x_3 = 0$. The projection just drops the third coordinate: $\mathbf{p} = (3, 4, 0)$. The residual is $(0, 0, 12)$, of length 12, entered as `012`.
+
+=== q5-104 5.2.2 mcq 2
+Q: What happens when `project(A, b)` (which solves the normal equations with `np.linalg.solve`) is called with `A = np.array([[1., 1.], [1., 1.], [1., 1.]])`?
+- [x] `LinAlgError: Singular matrix`, because the columns are dependent so $A^\top A$ is singular
+- [ ] It returns the projection onto the line spanned by $(1,1,1)$
+- [ ] It returns `nan` silently
+- [ ] It returns $\hat{\mathbf{x}} = (0, 0)$
+- [ ] It returns the identity matrix
+H: Lemma 4.36.
+S: The two columns are identical, so dependent, and $A^\top A = \begin{bmatrix} 3 & 3 \\ 3 & 3 \end{bmatrix}$ is singular (Lemma 4.36). `np.linalg.solve` raises `LinAlgError`. The function's docstring says "Columns of A must be independent". `np.linalg.lstsq` would still return *a* least-squares solution, the minimum-norm one.
+
+=== q5-105 5.2.2 mcq 1
+Q: For a full-column-rank `A`, how do `np.linalg.solve(A.T @ A, A.T @ y)` and `np.linalg.lstsq(A, y, rcond=None)[0]` compare?
+- [x] They give the same coefficients, up to rounding.
+- [ ] `lstsq` gives the projection, `solve` gives the residual.
+- [ ] `solve` fails because `A` is not square.
+- [ ] They differ by a factor of $\|y\|$.
+- [ ] `lstsq` ignores the intercept.
+H: Both solve the same least-squares problem.
+S: Both compute the unique least-squares solution $\hat{\mathbf{x}} = (A^\top A)^{-1}A^\top\mathbf{y}$, and the book prints `[0.66666667 1.]` for both in Example 4.39. `solve` is applied to the **square** matrix $A^\top A$, so it works. `lstsq` uses a more stable method internally.
+
+=== q5-106 5.2.2 mcq 2
+Q: What does this print?
+```python
+A = np.array([[1., 0.], [1., 1.], [1., 2.]])
+P = A @ np.linalg.inv(A.T @ A) @ A.T
+print(np.allclose(P @ P, P), np.allclose(P, P.T), round(np.trace(P)))
+```
+- [x] `True True 2`
+- [ ] `True True 3`
+- [ ] `True False 2`
+- [ ] `False True 2`
+- [ ] `True True 1`
+H: Proposition 4.38, and the trace of a projection is the dimension of the subspace.
+S: $P = A(A^\top A)^{-1}A^\top$ is the projection onto $\operatorname{col}(A)$. It is idempotent ($P^2 = P$) and symmetric (Proposition 4.38). Its trace is $\operatorname{tr}\big((A^\top A)^{-1}A^\top A\big) = \operatorname{tr}(I_2) = 2$ by the cyclic property, the dimension of the column space. So it prints `True True 2`.
+
+=== q5-107 5.2.3 mcq 1
+Q: Why does the book's `gram_schmidt` begin with `Q = A.copy()`?
+- [x] The loop modifies `Q` in place; without a copy it could overwrite the caller's array.
+- [ ] To convert `A` to a list.
+- [ ] To make `Q` orthogonal immediately.
+- [ ] Because `np.linalg.norm` requires a copy.
+- [ ] To transpose `A`.
+H: Recall the views-versus-copies pitfall.
+S: Lines like `Q[:, k] /= R[k, k]` and `Q[:, k+1:] -= ...` modify `Q` **in place**. `np.asarray(A, dtype=float)` may return the caller's own array if it is already float, so without `.copy()` the function would silently destroy the input. The comment says it: "never modify the caller's array".
+
+=== q5-108 5.2.3 mcq 1
+Q: When does the book's `gram_schmidt` raise `ValueError("columns are (numerically) dependent")`?
+- [x] When some $\|\mathbf{u}_k\|$, stored in `R[k, k]`, falls below the tolerance
+- [ ] When `A` is not square
+- [ ] When `A` has a negative entry
+- [ ] When `A` has more columns than rows, but only then
+- [ ] Never; Gram–Schmidt always succeeds
+H: Theorem 4.44: independence keeps every $\mathbf{u}_k$ nonzero.
+S: `R[k, k]` is the norm of what is left of column $k$ after removing its components along earlier $\mathbf{q}$'s. If that is (nearly) zero, column $k$ was (nearly) a combination of earlier columns, and normalising would divide by zero. So the function stops. Too many columns for the dimension also triggers this, through the same mechanism.
+
+=== q5-109 5.2.3 mcq 2
+Q: How does `np.linalg.qr(A)` compare with the book's `gram_schmidt(A)` for a matrix with independent columns?
+- [x] It gives the same factorization up to the signs of the columns of $Q$ (and the matching rows of $R$).
+- [ ] It always gives exactly the same matrices.
+- [ ] It returns $Q$ and $R$ in the opposite order.
+- [ ] It returns a lower triangular $R$.
+- [ ] Its $Q$ is not orthonormal.
+H: If $\mathbf{q}$ is a valid unit vector, so is $-\mathbf{q}$.
+S: Both produce $A = QR$ with orthonormal $Q$ and upper triangular $R$. Each $\mathbf{q}_k$ is determined only up to sign, since flipping $\mathbf{q}_k$ and row $k$ of $R$ leaves $QR$ unchanged. NumPy's routine may choose negative diagonal entries in $R$, so compare up to sign.
+
+=== q5-110 5.2.3 mcq 1
+Q: Which check verifies that `Q` (of shape $m \times n$) has **orthonormal columns**?
+- [x] `np.allclose(Q.T @ Q, np.eye(n))`
+- [ ] `np.allclose(Q @ Q.T, np.eye(n))`
+- [ ] `np.allclose(Q @ R, A)`
+- [ ] `np.linalg.det(Q) == 1`
+- [ ] `np.allclose(Q, Q.T)`
+H: Entry $(i, j)$ of $Q^\top Q$ is $\mathbf{q}_i\cdot\mathbf{q}_j$.
+S: $(Q^\top Q)_{ij} = \mathbf{q}_i\cdot\mathbf{q}_j$, so $Q^\top Q = I_n$ says exactly that the columns are orthonormal.
+
+- `Q @ Q.T` is $m \times m$, and it equals $I$ only if $Q$ is square.
+- `Q @ R` checks the factorization, not orthonormality.
+- The determinant needs a square $Q$ and shouldn't be compared with `==`.
+- $Q$ need not be symmetric.
+
+=== q5-111 5.2.3 mcq 3
+Q: What does this print?
+```python
+Q, R = np.linalg.qr(np.array([[3., 1.], [4., 7.]]))
+print(abs(R).round(2))
+```
+- [x] `[[5.  6.2] [0.  3.4]]`
+- [ ] `[[5.  0. ] [6.2 3.4]]`
+- [ ] `[[3. 1.] [4. 7.]]`
+- [ ] `[[1. 0.] [0. 1.]]`
+- [ ] `[[5. 5.] [0. 5.]]`
+H: $r_{11} = \|\mathbf{a}_1\|$, $r_{12} = \mathbf{q}_1\cdot\mathbf{a}_2$, $r_{22} = \|\mathbf{u}_2\|$. The `abs` removes sign ambiguity.
+S: The columns are $\mathbf{a}_1 = (3, 4)$ and $\mathbf{a}_2 = (1, 7)$.
+
+- $r_{11} = 5$, and $\mathbf{q}_1 = (0.6, 0.8)$.
+- $r_{12} = \mathbf{q}_1\cdot\mathbf{a}_2 = 0.6 + 5.6 = 6.2$.
+- $\mathbf{u}_2 = (1, 7) - 6.2(0.6, 0.8) = (-2.72, 2.04)$, so $r_{22} = 3.4$.
+
+`abs` handles NumPy's sign convention, giving `[[5. 6.2] [0. 3.4]]`. Check: $|\det A| = 17 = 5 \times 3.4$.
+
+=== q5-112 5.2.3 mcq 2
+Q: In the modified Gram–Schmidt loop, what does `R[k, k+1:] = Q[:, k] @ Q[:, k+1:]` compute?
+- [x] The dot products of the new unit vector $\mathbf{q}_k$ with **all later** columns at once
+- [ ] The norm of column $k$
+- [ ] The outer product of two columns
+- [ ] The projection matrix onto $\mathbf{q}_k$
+- [ ] The determinant of the remaining block
+H: A 1-D array `@` a 2-D array gives one number per column.
+S: `Q[:, k]` has shape `(m,)` and `Q[:, k+1:]` has shape `(m, n-k-1)`. Their product is a vector of length $n - k - 1$: the coefficient of $\mathbf{q}_k$ in each later column. These fill row $k$ of $R$ to the right of the diagonal. The next line subtracts those components from all later columns at once.
+
+=== q5-113 5.2.3 mcq 3
+Q: For $A$ of shape $m \times n$, what is the shape of `np.outer(Q[:, k], R[k, k+1:])` in the line `Q[:, k+1:] -= np.outer(Q[:, k], R[k, k+1:])`?
+- [x] `(m, n-k-1)`, matching `Q[:, k+1:]`
+- [ ] `(m, m)`
+- [ ] `(n-k-1, m)`
+- [ ] `(n, n)`
+- [ ] `(m,)`
+H: The outer product of an $m$-vector and an $(n-k-1)$-vector.
+S: `np.outer(u, v)` with `u` of length $m$ and `v` of length $n - k - 1$ is an $m \times (n - k - 1)$ matrix whose column $j$ is $r_{k,j}\,\mathbf{q}_k$. That is exactly the component of each later column along $\mathbf{q}_k$. Its shape matches `Q[:, k+1:]`, so the subtraction updates every later column in one vectorized step.
+
+=== q5-114 5.2.4 mcq 1
+Q: $N$ points in $\mathbb{R}^2$ are stored as the rows of `P` (shape `(N, 2)`). Which expression applies $f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$ to every point?
+- [x] `P @ A.T + b`
+- [ ] `A @ P + b`
+- [ ] `P @ A + b`
+- [ ] `A @ P.T + b`
+- [ ] `(P + b) @ A`
+H: Transpose the formula: each row $\mathbf{x}^\top$ must become $\mathbf{x}^\top A^\top + \mathbf{b}^\top$.
+S: For a row $\mathbf{x}^\top$, $(A\mathbf{x} + \mathbf{b})^\top = \mathbf{x}^\top A^\top + \mathbf{b}^\top$. Stacking rows gives $f(P) = PA^\top + \mathbf{b}^\top$, and broadcasting adds `b` to every row.
+
+- `A @ P` fails, since the shapes don't match.
+- `A @ P.T + b` produces the transposed result and broadcasts `b` the wrong way.
+
+=== q5-115 5.2.4 mcq 3
+Q: A student applies an affine map to a point cloud with `P @ A + b` (rows of `P` are points, $A$ square). Which map did they actually apply to each point $\mathbf{x}$?
+- [x] $\mathbf{x} \mapsto A^\top\mathbf{x} + \mathbf{b}$
+- [ ] $\mathbf{x} \mapsto A\mathbf{x} + \mathbf{b}$, so the code is correct
+- [ ] $\mathbf{x} \mapsto A^{-1}\mathbf{x} + \mathbf{b}$
+- [ ] $\mathbf{x} \mapsto A\mathbf{x} - \mathbf{b}$
+- [ ] It raises a shape error.
+H: Row $\mathbf{x}^\top$ times $A$ is $(A^\top\mathbf{x})^\top$.
+S: For a row, $\mathbf{x}^\top A = (A^\top\mathbf{x})^\top$, so `P @ A + b` applies $A^\top$ instead of $A$. For a square $A$ the shapes match and nothing errors, which makes this a silent bug. For a rotation, for example, it rotates the wrong way, since $R_\theta^\top = R_{-\theta}$. The correct code is `P @ A.T + b`.
+
+=== q5-116 5.2.4 fill 2
+Q: What number does this print?
+```python
+P = np.array([[1., 0.], [0., 1.]])
+A = np.array([[2., 1.], [0., 3.]])
+b = np.array([1., 1.])
+print(round((P @ A.T + b).sum()))
+```
+A: 10
+H: The two points are $\mathbf{e}_1$ and $\mathbf{e}_2$, and $A\mathbf{e}_j$ is column $j$ of $A$.
+S: The rows of `P` are $\mathbf{e}_1$ and $\mathbf{e}_2$, so the images are the columns of $A$ plus $\mathbf{b}$:
+
+- $A\mathbf{e}_1 + \mathbf{b} = (2, 0) + (1, 1) = (3, 1)$;
+- $A\mathbf{e}_2 + \mathbf{b} = (1, 3) + (1, 1) = (2, 4)$.
+
+All entries sum to $3 + 1 + 2 + 4 = 10$, entered as `010`.
+
+=== q5-117 5.2.4 mcq 2
+Q: With the book's `AffineMap`, `h = g.compose(f)` returns the single affine map equal to:
+- [x] $\mathbf{x} \mapsto g(f(\mathbf{x}))$: first $f$, then $g$
+- [ ] $\mathbf{x} \mapsto f(g(\mathbf{x}))$: first $g$, then $f$
+- [ ] $\mathbf{x} \mapsto f(\mathbf{x}) + g(\mathbf{x})$
+- [ ] $\mathbf{x} \mapsto f(\mathbf{x})\,g(\mathbf{x})$
+- [ ] The inverse of $f$ followed by $g$
+H: Look at the docstring: "the single affine map x -> self(other(x))".
+S: `compose(self, other)` returns `AffineMap(self.A @ other.A, self.A @ other.b + self.b)`, which is $\mathbf{x} \mapsto \text{self}(\text{other}(\mathbf{x}))$ by Proposition 3.52. With `self = g` and `other = f`, that is $g \circ f$: apply $f$ first. The book checks `np.allclose(h(X), g(f(X)))`.
+
+=== q5-118 5.2.4 mcq 1
+Q: An `AffineMap` has `A` of shape `(4, 3)` and `b` of shape `(4,)`. You call it on `X` of shape `(10, 3)`. What is the output shape?
+- [x] `(10, 4)`
+- [ ] `(10, 3)`
+- [ ] `(4, 10)`
+- [ ] `(3, 4)`
+- [ ] An error
+H: `X @ A.T` is `(10, 3) @ (3, 4)`.
+S: The map goes from $\mathbb{R}^3$ to $\mathbb{R}^4$: `X @ A.T` is `(10, 3) @ (3, 4)`, giving `(10, 4)`, and `+ b` broadcasts across the rows. Its `__repr__` would print `AffineMap(in=3, out=4)`.
+
+=== q5-119 5.2.4 mcq 2
+Q: Why does `AffineMap.__call__` start with `X = np.atleast_2d(X)`?
+- [x] So that a single point of shape `(d,)` is treated as a batch of one, shape `(1, d)`
+- [ ] To convert integer inputs to floats
+- [ ] To make a copy so the input is not modified
+- [ ] To transpose `X`
+- [ ] To check that `X` is not empty
+H: What shape does a single point have?
+S: The code expects a batch of rows. `np.atleast_2d` turns a 1-D array of shape `(d,)` into shape `(1, d)` and leaves 2-D arrays alone. So `f(np.array([1., 2., 3.]))` works too and returns a `(1, out)` array. It does not change the dtype or make a copy.
+
+=== q5-120 5.2.4 mcq 1
+Q: PyTorch's `nn.Linear` stores a weight `W` of shape `(out, in)` and a bias `b` of shape `(out,)`. For a batch `X` of shape `(N, in)`, what does it compute?
+- [x] `X @ W.T + b`, of shape `(N, out)`
+- [ ] `W @ X + b`, of shape `(out, N)`
+- [ ] `X @ W + b`, of shape `(N, in)`
+- [ ] `X * W + b`, elementwise
+- [ ] `W.T @ X.T + b`, of shape `(in, N)`
+H: The Big Idea at the end of §5.2.4: `AffineMap` *is* a layer.
+S: Exactly like `AffineMap.__call__`, `nn.Linear` computes `X @ W.T + b` on a batch of rows, giving `(N, out)`. Parameters stored as attributes, a computation run by calling the object, inputs arriving as a batch of rows: that is a neural-network layer. Chapter 15 places a nonlinearity between two of them, the step Corollary 3.53 says cannot be skipped.
