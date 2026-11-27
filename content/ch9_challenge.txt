@@ -1,0 +1,333 @@
+# Challenge set: harder, multi-step questions across Chapters 1, 2, 3 and 5.
+
+=== q1-047 1.1.3 mcq 3
+Q: A notebook has four cells.
+
+- Cell 1: `x = 1`
+- Cell 2: `def f(): return x * 2`
+- Cell 3: `x = 5`
+- Cell 4: `print(f())`
+
+You run them in the order 1, 2, 4, 3, 4. What does the **second** run of Cell 4 print?
+- [x] `10`
+- [ ] `2`
+- [ ] `1`
+- [ ] `5`
+- [ ] A `NameError`
+H: When does `f` look up `x`: when it is defined, or when it is called?
+S: `f` reads the global `x` **at call time**, not when it was defined.
+
+1. Cell 1 sets $x = 1$.
+2. Cell 2 defines `f`.
+3. The first run of Cell 4 prints $2 \cdot 1 = 2$.
+4. Cell 3 rebinds $x = 5$.
+5. The second run of Cell 4 calls `f` again, which now sees $x = 5$ and prints $10$.
+
+So the same cell gives different outputs depending on what else has run. This is hidden state at its sneakiest, and a reason to pass values as arguments.
+
+=== q1-048 1.1.2 fill 3
+Q: A notebook has five code cells. In one session you run all five (counts 1–5), then choose *Runtime → Restart session*. After the restart you run **cell 4 alone**, then press **Ctrl+F9** (run all). What execution count is now shown next to cell 4?
+A: 5
+H: What does a restart do to the execution counter?
+S: Restarting the session starts a fresh Python process, so the execution counter starts again from 1.
+
+- Running cell 4 alone gives it `[1]`.
+- Run all then executes cells 1, 2, 3, 4, 5, with counts $2, 3, 4, 5, 6$.
+
+So cell 4 now shows `[5]`, entered as `005`.
+
+=== q2-121 2.8 fill 3
+Q: This function uses a mutable default argument **on purpose**, as a cache. What number does it print?
+```python
+def fib(n, memo={}):
+    if n in memo:
+        return memo[n]
+    if n < 2:
+        return n
+    memo[n] = fib(n - 1) + fib(n - 2)
+    return memo[n]
+
+print(fib(15))
+```
+A: 610
+H: The shared dictionary only speeds things up; the values are ordinary Fibonacci numbers with $F_0 = 0$, $F_1 = 1$.
+S: The recursion computes Fibonacci numbers, $F_n = F_{n-1} + F_{n-2}$ with $F_0 = 0$ and $F_1 = 1$:
+$$0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610.$$
+So $F_{15} = 610$.
+
+Because the default `memo` is created **once** and shared across calls, each value is computed only once. This is the same mechanism as the mutable-default pitfall, here used deliberately as a cache. The bug in the pitfall is exactly this sharing, when you didn't intend it.
+
+=== q2-122 2.4 mcq 3
+Q: What does this print?
+```python
+row = [0, 0]
+M = [row, row]
+M[0] = [1, 1]
+M[1][0] = 5
+print(M, row)
+```
+- [x] `[[1, 1], [5, 0]] [5, 0]`
+- [ ] `[[5, 1], [5, 0]] [5, 0]`
+- [ ] `[[1, 1], [5, 0]] [0, 0]`
+- [ ] `[[5, 1], [5, 1]] [5, 1]`
+- [ ] `[[1, 1], [1, 1]] [1, 1]`
+H: Distinguish *rebinding a slot* of `M` from *mutating* the list a slot refers to.
+S: Initially both slots of `M` refer to the **same** list `row`.
+
+1. `M[0] = [1, 1]` **rebinds** slot 0 to a brand-new list. Slot 1 still refers to `row`.
+2. `M[1][0] = 5` **mutates** the list in slot 1, which *is* `row`, so `row` becomes `[5, 0]`.
+
+Result: `M` is `[[1, 1], [5, 0]]` and `row` is `[5, 0]`. Rebinding never affects other names; mutation affects every name for the object.
+
+=== q2-123 2.2 fill 3
+Q: What number does this print?
+```python
+x = [1, 2, 3]
+y = x
+x = x + [4]
+y += [5]
+print(len(x) * 10 + len(y))
+```
+A: 44
+H: Which line creates a new list, and which one mutates?
+S: Follow the objects.
+
+1. `y = x`: both names refer to the original list `[1, 2, 3]`.
+2. `x = x + [4]` builds a **new** list `[1, 2, 3, 4]` and rebinds `x`. Now `y` alone names the original.
+3. `y += [5]` extends the original list in place, giving `[1, 2, 3, 5]`.
+
+Both lists have length 4, so the result is $4 \cdot 10 + 4 = 44$, entered as `044`.
+
+=== q2-124 2.4 fill 3
+Q: What number does this print?
+```python
+s = "abcdefghij"
+print(len(s[::3]) * 100 + len(s[1::4]) * 10 + len(s[-1:-5:-2]))
+```
+A: 432
+H: Work out each slice's positions: start, step, and where it stops.
+S: The string has length 10, with positions 0–9.
+
+- `s[::3]`: positions 0, 3, 6, 9, giving `adgj`, length 4.
+- `s[1::4]`: positions 1, 5, 9, giving `bfj`, length 3.
+- `s[-1:-5:-2]`: start at position 9 and step $-2$ while the position is greater than $10 - 5 = 5$. That gives positions 9 and 7, i.e. `jh`, length 2.
+
+The total is $4 \cdot 100 + 3 \cdot 10 + 2 = 432$.
+
+=== q2-125 2.11.2 mcq 3
+Q: What does this print?
+```python
+class A:
+    def __init__(self):
+        self.log = ["A"]
+
+class B(A):
+    def __init__(self):
+        super().__init__()
+        self.log.append("B")
+
+class C(B):
+    def __init__(self):
+        self.log = ["C"]
+        super().__init__()
+
+print(C().log)
+```
+- [x] `['A', 'B']`
+- [ ] `['C', 'A', 'B']`
+- [ ] `['C', 'B']`
+- [ ] `['A', 'B', 'C']`
+- [ ] `['C']`
+H: Trace the constructor calls in order. Which one assigns, and which one appends?
+S: `C()` runs `C.__init__`:
+
+1. `self.log = ["C"]`.
+2. `super().__init__()` runs `B.__init__`, which first calls `super().__init__()`, i.e. `A.__init__`. That **assigns** `self.log = ["A"]`, replacing `["C"]`.
+3. Back in `B.__init__`, `self.log.append("B")` gives `["A", "B"]`.
+
+The output is `['A', 'B']`. Where you call `super().__init__()` matters. Calling it first, as `B` does, is the safe convention, and it is what PyTorch requires.
+
+=== q2-126 2.7 mcq 3
+Q: What does this print?
+```python
+words = ["deep", "net", "loss", "adam", "relu"]
+groups = {}
+for w in words:
+    groups.setdefault(len(w), []).append(w)
+print({k: len(v) for k, v in groups.items()})
+```
+- [x] `{4: 4, 3: 1}`
+- [ ] `{3: 1, 4: 4}`
+- [ ] `{4: 1, 3: 1}`
+- [ ] `{4: ['deep', 'loss', 'adam', 'relu'], 3: ['net']}`
+- [ ] `{4: 5}`
+H: `setdefault(key, default)` returns the existing value, or inserts `default` first. Dicts keep insertion order.
+S: `groups.setdefault(len(w), [])` returns the list stored under that length, creating an empty one the first time, and `.append(w)` adds the word to it.
+
+The lengths are 4, 3, 4, 4, 4, so `groups` is `{4: ['deep', 'loss', 'adam', 'relu'], 3: ['net']}`, with key 4 inserted first. The dictionary comprehension maps each key to the size of its group: `{4: 4, 3: 1}`. Dictionaries print in **insertion order**, which is why `{3: 1, 4: 4}` is wrong as printed output.
+
+=== q3-126 3.1.4 fill 3
+Q: $\|\mathbf{u}\| = 3$, $\|\mathbf{v}\| = 5$ and $\|\mathbf{u} + \mathbf{v}\| = 7$. What is $\|\mathbf{u} - \mathbf{v}\|^2$?
+A: 19
+H: Add the expansions of $\|\mathbf{u} + \mathbf{v}\|^2$ and $\|\mathbf{u} - \mathbf{v}\|^2$; the cross terms cancel.
+S: Adding the two expansions from (3.1) gives the parallelogram law:
+$$\|\mathbf{u} + \mathbf{v}\|^2 + \|\mathbf{u} - \mathbf{v}\|^2 = 2\|\mathbf{u}\|^2 + 2\|\mathbf{v}\|^2.$$
+So $\|\mathbf{u} - \mathbf{v}\|^2 = 2(9) + 2(25) - 49 = 68 - 49 = 19$, entered as `019`.
+
+Alternatively, $49 = 9 + 2\,\mathbf{u}\cdot\mathbf{v} + 25$ gives $\mathbf{u}\cdot\mathbf{v} = 7.5$, and then $\|\mathbf{u} - \mathbf{v}\|^2 = 34 - 15 = 19$.
+
+=== q3-127 3.1.4 fill 3
+Q: Vectors satisfy $\|\mathbf{u}\| = 2$ and $\|\mathbf{v}\| = 3$. What is the **largest** possible value of $\|2\mathbf{u} - \mathbf{v}\|^2$?
+A: 49
+H: Expand, then use Cauchy–Schwarz to bound $\mathbf{u}\cdot\mathbf{v}$ from below.
+S: Expanding,
+$$\|2\mathbf{u} - \mathbf{v}\|^2 = 4\|\mathbf{u}\|^2 - 4\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2 = 25 - 4\,\mathbf{u}\cdot\mathbf{v}.$$
+Cauchy–Schwarz gives $\mathbf{u}\cdot\mathbf{v} \ge -\|\mathbf{u}\|\,\|\mathbf{v}\| = -6$, with equality when $\mathbf{v} = -\tfrac32\mathbf{u}$ (opposite directions). So the maximum is $25 + 24 = 49$, entered as `049`. Equivalently, $\|2\mathbf{u} - \mathbf{v}\| \le 2\|\mathbf{u}\| + \|\mathbf{v}\| = 7$.
+
+=== q3-128 3.1.4 fill 3
+Q: Real numbers $a, b, c$ satisfy $a + 2b + 2c = 9$. What is the **minimum** possible value of $a^2 + b^2 + c^2$?
+A: 9
+H: Write $a + 2b + 2c$ as a dot product and apply Cauchy–Schwarz.
+S: Let $\mathbf{x} = (a, b, c)$ and $\mathbf{w} = (1, 2, 2)$, so $\mathbf{w}\cdot\mathbf{x} = 9$ and $\|\mathbf{w}\| = 3$. Cauchy–Schwarz gives
+$$81 = (\mathbf{w}\cdot\mathbf{x})^2 \le \|\mathbf{w}\|^2\|\mathbf{x}\|^2 = 9\,(a^2 + b^2 + c^2),$$
+so $a^2 + b^2 + c^2 \ge 9$. Equality holds when $\mathbf{x}$ is parallel to $\mathbf{w}$: $\mathbf{x} = \mathbf{w}$, i.e. $(a,b,c) = (1, 2, 2)$, which satisfies the constraint. The minimum is $9$, entered as `009`. Geometrically, this is the squared distance from the origin to the plane $\mathbf{w}\cdot\mathbf{x} = 9$.
+
+=== q3-129 3.1.4 fill 3
+Q: What is the maximum of $3x + 4y$ over all real $x, y$ with $x^2 + y^2 = 4$?
+A: 10
+H: $3x + 4y = (3, 4)\cdot(x, y)$, and $\|(x, y)\| = 2$.
+S: By Cauchy–Schwarz, $3x + 4y = (3,4)\cdot(x,y) \le \|(3,4)\|\,\|(x,y)\| = 5 \cdot 2 = 10$. Equality holds when $(x, y)$ is a positive multiple of $(3, 4)$ with length 2, namely $(x, y) = (6/5, 8/5)$. Check: $3(1.2) + 4(1.6) = 10$. The answer is `010`.
+
+=== q3-130 3.2.3 mcq 3
+Q: Which $2 \times 2$ matrices $X$ satisfy $AX = XA$ for **every** $2 \times 2$ matrix $A$?
+- [x] Exactly the scalar multiples of $I$
+- [ ] All diagonal matrices
+- [ ] All symmetric matrices
+- [ ] Only $I$ and $0$
+- [ ] All invertible matrices
+H: Test with $A = E_{11} = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ and $A = E_{12} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$.
+S: Let $X = \begin{bmatrix} p & q \\ r & s \end{bmatrix}$.
+
+- With $A = E_{11}$: $E_{11}X = \begin{bmatrix} p & q \\ 0 & 0 \end{bmatrix}$ and $XE_{11} = \begin{bmatrix} p & 0 \\ r & 0 \end{bmatrix}$. Equality forces $q = r = 0$.
+- With $A = E_{12}$: $E_{12}X = \begin{bmatrix} 0 & s \\ 0 & 0 \end{bmatrix}$ and $XE_{12} = \begin{bmatrix} 0 & p \\ 0 & 0 \end{bmatrix}$. Equality forces $p = s$.
+
+So $X = pI$. Conversely, $(pI)A = pA = A(pI)$ for every $A$. Other diagonal matrices fail, e.g. $\operatorname{diag}(1, 2)$ does not commute with $E_{12}$.
+
+=== q3-131 3.2.3 fill 3
+Q: How many $2 \times 2$ matrices with every entry in $\{0, 1\}$ satisfy $A^2 = 0$?
+A: 3
+H: Write $A = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$ and compute $A^2$. With entries in $\{0,1\}$, a sum of nonnegative terms is 0 only if each term is 0.
+S: $$A^2 = \begin{bmatrix} a^2 + bc & b(a + d) \\ c(a + d) & d^2 + bc \end{bmatrix}.$$
+All entries are nonnegative, so $a^2 + bc = 0$ forces $a = 0$ and $bc = 0$, and $d^2 + bc = 0$ forces $d = 0$. Then the off-diagonal entries are automatically 0. So $a = d = 0$ and $(b, c) \in \{(0,0), (1,0), (0,1)\}$, giving **3** matrices: $0$, $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ and $\begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix}$. The answer is `003`.
+
+=== q3-132 3.3.2 fill 3
+Q: Let $R$ be the matrix of counterclockwise rotation by $60^\circ$. What is the **top-left entry** of $R + R^2 + R^3 + R^4 + R^5 + R^6$?
+A: 0
+H: $R^k$ is rotation by $60k^\circ$. What is $\sum_{k=1}^{6} \cos(60k^\circ)$?
+S: $R^k = R_{60k^\circ}$, whose top-left entry is $\cos(60k^\circ)$. The sum is
+$$\cos 60^\circ + \cos 120^\circ + \cos 180^\circ + \cos 240^\circ + \cos 300^\circ + \cos 360^\circ = \tfrac12 - \tfrac12 - 1 - \tfrac12 + \tfrac12 + 1 = 0.$$
+In fact the whole sum is the zero matrix. Apply it to any $\mathbf{x}$: you add six copies of $\mathbf{x}$ rotated evenly around a full circle, the vertices of a regular hexagon centred at the origin, and they cancel. The answer is `000`.
+
+=== q3-133 3.3.1 multi 3
+Q: View $\mathbb{R}^{n \times n}$ (with $n \ge 2$) as a vector space. Which of these functions $\mathbb{R}^{n \times n} \to \mathbb{R}$ are **linear**? Select all that apply.
+- [x] $A \mapsto \operatorname{tr}(A)$
+- [x] $A \mapsto a_{11}$
+- [x] $A \mapsto$ the sum of all entries of $A$
+- [ ] $A \mapsto \det(A)$
+- [ ] $A \mapsto \|A\|_F$
+- [ ] $A \mapsto \operatorname{tr}(A^2)$
+H: Check $T(A + B) = T(A) + T(B)$ and $T(cA) = cT(A)$. Scaling is the quickest test.
+S: - The trace is linear (§3.2.4).
+- Reading off one entry is linear.
+- The sum of entries equals $\mathbf{1}^\top A\mathbf{1}$, which is linear in $A$.
+- $\det(cA) = c^n\det A \ne c\det A$ for $n \ge 2$, so the determinant is not linear.
+- $\|{-A}\|_F = \|A\|_F \ne -\|A\|_F$ for $A \ne 0$, so the Frobenius norm is not linear.
+- $\operatorname{tr}((cA)^2) = c^2\operatorname{tr}(A^2)$, so this is quadratic, not linear.
+
+=== q3-134 3.1.4 fill 2
+Q: How many vectors $\mathbf{v} \in \{-1, 1\}^4$ (every entry $\pm 1$) are orthogonal to $(1, 1, 1, 1)$?
+A: 6
+H: $(1,1,1,1)\cdot\mathbf{v}$ is the sum of the entries of $\mathbf{v}$.
+S: $(1,1,1,1)\cdot\mathbf{v} = v_1 + v_2 + v_3 + v_4$, which is zero iff exactly two entries are $+1$ and two are $-1$. Choosing the positions of the $+1$s gives $\binom42 = 6$ vectors, entered as `006`.
+
+=== q3-135 3.3.3 fill 3
+Q: Let $f(\mathbf{x}) = 2\mathbf{x} + (1, 1)$ on $\mathbb{R}^2$. Composing $f$ with itself 9 times gives a single affine map $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$. What is the first component of $\mathbf{b}$?
+A: 511
+H: Work out $f \circ f$ and $f \circ f \circ f$, and look for a pattern in the bias.
+S: Composing $f$ with $g(\mathbf{x}) = W\mathbf{x} + \mathbf{b}$ gives $f(g(\mathbf{x})) = 2W\mathbf{x} + (2\mathbf{b} + \mathbf{1})$, by Proposition 3.52. So after $k$ compositions, $W = 2^kI$ and the bias component satisfies $b_k = 2b_{k-1} + 1$ with $b_1 = 1$. That gives $1, 3, 7, 15, \ldots$, i.e. $b_k = 2^k - 1$.
+
+For $k = 9$: $b = 2^9 - 1 = 511$. However many affine layers you stack, you still get one affine map (Corollary 3.53), here with a large bias.
+
+=== q3-136 3.1.4 mcq 3
+Q: $\mathbf{u}$ and $\mathbf{v}$ are unit vectors with $\mathbf{u}\cdot\mathbf{v} = \tfrac13$. What is $\|\mathbf{u} - 3\mathbf{v}\|$?
+- [x] $2\sqrt2$
+- [ ] $\sqrt{10}$
+- [ ] $2$
+- [ ] $\sqrt{8/3}$
+- [ ] $4$
+H: Expand $\|\mathbf{u} - 3\mathbf{v}\|^2$.
+S: $$\|\mathbf{u} - 3\mathbf{v}\|^2 = \|\mathbf{u}\|^2 - 6\,\mathbf{u}\cdot\mathbf{v} + 9\|\mathbf{v}\|^2 = 1 - 2 + 9 = 8,$$
+so $\|\mathbf{u} - 3\mathbf{v}\| = \sqrt8 = 2\sqrt2$. $\sqrt{10}$ would be the answer if they were orthogonal.
+
+=== q5-121 5.1.6 fill 3
+Q: What number does this print?
+```python
+x = np.arange(4)
+print((x[:, None] < x).sum())
+```
+A: 6
+H: The comparison builds a $4 \times 4$ table with entry $(i, j)$ equal to `x[i] < x[j]`.
+S: `x[:, None]` has shape `(4, 1)` and `x` has shape `(4,)`, so the comparison broadcasts to a $4 \times 4$ boolean table with entry $(i, j)$ equal to $i < j$. The `True` entries are the strictly upper triangle: $3 + 2 + 1 + 0 = 6$ pairs. Summing booleans counts them, entered as `006`.
+
+=== q5-122 5.1.3 fill 2
+Q: What number does this print?
+```python
+x = np.arange(1, 101)
+print(((x % 3 == 0) | (x % 5 == 0)).sum())
+```
+A: 47
+H: Inclusion–exclusion: multiples of 3, plus multiples of 5, minus multiples of 15.
+S: The mask is `True` for numbers divisible by 3 or by 5. Among $1, \ldots, 100$ there are $\lfloor 100/3 \rfloor = 33$ multiples of 3 and $20$ multiples of 5, and $\lfloor 100/15 \rfloor = 6$ multiples of both, counted twice. Summing the mask counts the `True`s: $33 + 20 - 6 = 47$.
+
+=== q5-123 5.1.3 mcq 3
+Q: What does this print?
+```python
+A = np.arange(6).reshape(2, 3)
+B = A.T
+B[0, 1] = 100
+print(A)
+```
+- [x] `[[  0   1   2] [100   4   5]]`
+- [ ] `[[  0 100   2] [  3   4   5]]`
+- [ ] `[[0 1 2] [3 4 5]]`
+- [ ] `[[  0   1 100] [  3   4   5]]`
+- [ ] An error, because `A.T` is read-only
+H: Is `A.T` a copy or a view? Which entry of `A` is `B[0, 1]`?
+S: Like basic slicing and `reshape`, `.T` returns a **view**: no data is copied, only the indexing is swapped. `B[0, 1]` is `A[1, 0]`, so the assignment sets `A[1, 0] = 100`. `A` becomes $\begin{bmatrix} 0 & 1 & 2 \\ 100 & 4 & 5 \end{bmatrix}$.
+
+=== q5-124 5.1.5 mcq 2
+Q: What does this print?
+```python
+S = np.array([[1., 2.], [3., 5.]])
+print((S - S.max(axis=1, keepdims=True)).tolist())
+```
+- [x] `[[-1.0, 0.0], [-2.0, 0.0]]`
+- [ ] `[[-2.0, -3.0], [0.0, 0.0]]`
+- [ ] `[[-4.0, -3.0], [-2.0, 0.0]]`
+- [ ] `[[0.0, 1.0], [2.0, 4.0]]`
+- [ ] An error
+H: Row maxima, kept as a column of shape `(2, 1)`.
+S: `S.max(axis=1, keepdims=True)` is the column $\begin{bmatrix} 2 \\ 5 \end{bmatrix}$ of row maxima. Subtracting it broadcasts across each row, giving $\begin{bmatrix} -1 & 0 \\ -2 & 0 \end{bmatrix}$. Every row's maximum becomes 0. This is the standard trick for a numerically stable softmax, which you will meet in classification.
+
+- Column maxima (`axis=0`) would give `[[-2, -3], [0, 0]]`.
+- The global maximum would give `[[-4, -3], [-2, 0]]`.
+
+=== q5-125 5.2.1 mcq 3
+Q: Points are the rows of `X` (shape `(n, d)`). What does `D = ((X[:, None, :] - X[None, :, :]) ** 2).sum(axis=-1)` followed by `np.fill_diagonal(D, np.inf); D.argmin(axis=1)` compute?
+- [x] For each point, the index of its nearest *other* point
+- [ ] For each point, its own index
+- [ ] For each point, the index of the farthest point
+- [ ] The index of the closest pair overall
+- [ ] For each feature, the index of the smallest value
+H: Without the diagonal fix, what would each row's minimum be?
+S: `D` is the $n \times n$ table of squared distances, and its diagonal is 0 (each point to itself). Setting the diagonal to $\infty$ removes the trivial self-match, so `argmin(axis=1)` finds, for each row, the column of the nearest **other** point: a 1-nearest-neighbour search. Without the fix, every point would be its own nearest neighbour.

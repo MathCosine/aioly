@@ -437,7 +437,7 @@
             <div style="display:flex;gap:4px"><button class="btn btn-sm btn-ghost" data-act="sel-all">Select all</button><button class="btn btn-sm btn-ghost" data-act="sel-none">Clear</button></div>
           </div>
           ${treeHTML(sel)}
-          <div class="legend" style="margin-top:14px"><span><i style="background:var(--ok)"></i>Mastered (two correct in a row)</span><span class="mono">n</span><span style="margin-left:-10px">= questions available</span></div>
+          <p class="muted small" style="margin:14px 0 0">Green bar: share mastered (two correct in a row). Number: questions available.</p>
         </section>
         <aside class="card glass sticky${A()}">
           <div class="card-head"><h2>Session</h2></div>
