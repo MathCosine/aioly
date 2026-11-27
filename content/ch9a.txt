@@ -1,0 +1,508 @@
+# Chapter 9 — Convex Optimization (9.1–9.2)
+
+=== q9-001 9.1 mcq 1
+Q: Which of these subsets of $\mathbb{R}^2$ is **convex**?
+- [x] The closed unit disc $\{\mathbf{x} : \|\mathbf{x}\| \le 1\}$
+- [ ] The annulus $\{\mathbf{x} : 1 \le \|\mathbf{x}\| \le 2\}$
+- [ ] The unit circle $\{\mathbf{x} : \|\mathbf{x}\| = 1\}$
+- [ ] $\{\mathbf{x} : |x_1| \ge 1\}$
+- [ ] The union of two disjoint discs
+H: Convex means the whole segment between any two points stays inside.
+S: The disc is a norm ball, and norm balls are convex: $\|t\mathbf{x} + (1-t)\mathbf{y}\| \le t\|\mathbf{x}\| + (1-t)\|\mathbf{y}\| \le 1$.
+
+- In the annulus and the circle, the segment between two opposite points passes through the hole.
+- For $|x_1| \ge 1$, the points $(-1, 0)$ and $(1, 0)$ are in the set but their midpoint $\mathbf{0}$ is not.
+- In a union of disjoint discs, segments between the two discs leave the set.
+
+=== q9-002 9.1 multi 2
+Q: Which of these sets are **always** convex? Select all that apply.
+- [x] A subspace
+- [x] A half-space $\{\mathbf{x} : \mathbf{a}^\top\mathbf{x} \le b\}$
+- [x] The solution set $\{\mathbf{x} : A\mathbf{x} = \mathbf{b}\}$
+- [x] The intersection of two convex sets
+- [ ] The union of two convex sets
+- [ ] The sphere $\{\mathbf{x} : \|\mathbf{x}\| = 1\}$
+H: Check the segment condition, or recall the book's list of examples.
+S: Subspaces, affine subspaces, half-spaces and intersections of convex sets are convex. For an intersection, a segment between two points lies in each set, hence in both.
+
+- A union can fail: two separate points $\{0\}\cup\{1\}$ on the line are each convex, but the union is not.
+- A sphere has a "hole", so it is not convex either.
+
+=== q9-003 9.1 mcq 1
+Q: For $f(x) = x^2$ with $x = 0$, $y = 4$ and $t = \tfrac12$, compare $f$ at the midpoint with the chord's value there.
+- [x] $f(2) = 4$, and the chord's value is $8$
+- [ ] $f(2) = 8$, and the chord's value is $4$
+- [ ] Both equal $4$
+- [ ] Both equal $8$
+- [ ] $f(2) = 2$, and the chord's value is $4$
+H: The chord's value is $t f(x) + (1 - t)f(y)$.
+S: The chord between $(0, 0)$ and $(4, 16)$ has value $\tfrac12(0) + \tfrac12(16) = 8$ at $x = 2$, while $f(2) = 4$. Since $4 \le 8$, the graph lies below the chord there, as convexity requires.
+
+=== q9-004 9.1 mcq 2
+Q: Jensen's inequality $f(\mathbb{E}[X]) \le \mathbb{E}[f(X)]$ applied to the convex function $f(x) = x^2$ says:
+- [x] $(\mathbb{E}X)^2 \le \mathbb{E}[X^2]$, i.e. $\operatorname{Var}(X) \ge 0$
+- [ ] $\mathbb{E}[X^2] \le (\mathbb{E}X)^2$
+- [ ] $\mathbb{E}[X] \le \mathbb{E}[X]^2$
+- [ ] $\operatorname{Var}(X) \le 0$
+- [ ] $\mathbb{E}[X^2] = (\mathbb{E}X)^2$
+H: Plug $f(x) = x^2$ into Jensen.
+S: Jensen gives $(\mathbb{E}X)^2 \le \mathbb{E}[X^2]$, so $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}X)^2 \ge 0$. Equality holds only for a constant $X$.
+
+=== q9-005 9.1 mcq 1
+Q: Which function is convex on all of $\mathbb{R}$?
+- [x] $x^4$
+- [ ] $\sin x$
+- [ ] $-x^2$
+- [ ] $x^3$
+- [ ] $\sqrt{|x|}$
+H: Check $f'' \ge 0$ everywhere.
+S: $(x^4)'' = 12x^2 \ge 0$ everywhere, so $x^4$ is convex (Theorem 9.3(b)).
+
+- $\sin x$ changes concavity.
+- $-x^2$ is concave.
+- $x^3$ has $f'' = 6x < 0$ for $x < 0$.
+- $\sqrt{|x|}$ is concave on each side of 0, so the graph bulges above its chords.
+
+=== q9-006 9.1 mcq 2
+Q: Which of these convex functions is **strictly** convex?
+- [x] $x^2$
+- [ ] $|x|$
+- [ ] $\max(0, x)$
+- [ ] $3x + 1$
+- [ ] The constant $5$
+H: Strict convexity forbids straight pieces on the graph.
+S: $x^2$ has $f'' = 2 > 0$, so it is strictly convex. The others have straight pieces where the chord lies **on** the graph, not strictly above it. $|x|$ and $\max(0, x)$ are linear on each half-line, and linear and constant functions are convex but not strictly so.
+
+=== q9-007 9.1 mcq 3
+Q: $f(x) = e^x$ is strictly convex on $\mathbb{R}$. How many minimisers does it have?
+- [x] None
+- [ ] Exactly one, at $x = 0$
+- [ ] Exactly one, at $x \to -\infty$
+- [ ] Infinitely many
+- [ ] Two
+H: Theorem 9.2 says "at most one". Is the infimum attained?
+S: $e^x > 0$ and $e^x \to 0$ as $x \to -\infty$, but no real $x$ gives $e^x = 0$. So the infimum 0 is never attained, and there is no minimiser. Strict convexity guarantees **at most** one minimiser; existence needs more, such as strong convexity or a compact domain.
+
+=== q9-008 9.1 mcq 2
+Q: $f$ is convex and differentiable with $f(1) = 1$ and $f'(1) = 2$. Which value is **impossible** for $f(3)$?
+- [x] $4$
+- [ ] $5$
+- [ ] $9$
+- [ ] $6$
+- [ ] $100$
+H: First-order condition: the tangent line lies below the graph.
+S: Theorem 9.3(a) gives $f(3) \ge f(1) + f'(1)(3 - 1) = 1 + 4 = 5$, so $f(3) = 4$ would put the graph below its tangent. Any value $\ge 5$ is possible; for example $f(x) = x^2$ gives $9$.
+
+=== q9-009 9.1 mcq 2
+Q: Which of these functions on $\mathbb{R}^2$ is convex?
+- [x] $x^2 + xy + y^2$
+- [ ] $x^2 + 3xy + y^2$
+- [ ] $x^2 - y^2$
+- [ ] $xy$
+- [ ] $-x^2 - y^2$
+H: Check whether the (constant) Hessian is PSD.
+S: Each is a quadratic with a constant Hessian.
+
+- $x^2 + xy + y^2$ has Hessian $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $\det = 3 > 0$ and positive diagonal, so it is PD: convex, in fact strictly.
+- $x^2 + 3xy + y^2$ has Hessian $\begin{bmatrix} 2 & 3 \\ 3 & 2 \end{bmatrix}$ with $\det = -5$: indefinite.
+- $x^2 - y^2$ and $xy$ are indefinite (saddles).
+- $-x^2 - y^2$ is concave.
+
+=== q9-010 9.1 mcq 2
+Q: Is $f(\mathbf{x}) = \mathbf{x}^\top Q\mathbf{x}$ with $Q = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ convex?
+- [x] No: $Q$ has a negative eigenvalue, so the Hessian $2Q$ is not PSD.
+- [ ] Yes, because all entries of $Q$ are positive.
+- [ ] Yes, because $Q$ is symmetric.
+- [ ] Yes, because $f(\mathbf{0}) = 0$.
+- [ ] Only on the positive quadrant.
+H: $\det Q = -3$.
+S: $Q$ has eigenvalues 3 and $-1$. Along $\mathbf{x} = (1, -1)$, $f = 1 - 4 + 1 = -2$, and $f(t\mathbf{x}) = -2t^2$ is concave in $t$. A quadratic form is convex iff its matrix is PSD. Positive entries and symmetry are not enough.
+
+=== q9-011 9.1 mcq 2
+Q: Why is $f(\mathbf{w}) = \|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|_1$ (with $\lambda \ge 0$) convex?
+- [x] It is a nonnegative combination of convex functions: a squared norm of an affine map, and a norm.
+- [ ] Because $\lambda \ge 0$ makes every function convex.
+- [ ] Because it is differentiable everywhere.
+- [ ] Because $X^\top X$ is invertible.
+- [ ] It isn't convex.
+H: Proposition 9.5(a) and (b).
+S: $\|X\mathbf{w} - \mathbf{y}\|^2$ is a convex function composed with an affine map (Proposition 9.5(b)), and $\|\mathbf{w}\|_1$ is a norm, hence convex. A nonnegative combination of convex functions is convex. The $\ell_1$ term is not differentiable at 0, and convexity doesn't need differentiability. This is the lasso objective.
+
+=== q9-012 9.1 mcq 3
+Q: $f_1$ and $f_2$ are convex. Which of these is **not** necessarily convex?
+- [x] $\min(f_1, f_2)$
+- [ ] $\max(f_1, f_2)$
+- [ ] $f_1 + f_2$
+- [ ] $3f_1$
+- [ ] $f_1(A\mathbf{x} + \mathbf{b})$
+H: Try $f_1 = x^2$ and $f_2 = (x - 2)^2$.
+S: $\min(x^2, (x - 2)^2)$ has two valleys, at 0 and 2, with a bump at $x = 1$. The chord from 0 to 2 lies at height 0, below the graph's value 1 at $x = 1$, so it is not convex. The maximum, sums, nonnegative multiples and affine compositions all preserve convexity (Proposition 9.5).
+
+=== q9-013 9.1 mcq 1
+Q: On $(0, \infty)$, the function $-\log x$ is:
+- [x] Convex
+- [ ] Concave
+- [ ] Neither convex nor concave
+- [ ] Linear
+- [ ] Undefined
+H: $\frac{d^2}{dx^2}(-\log x) = 1/x^2$.
+S: $(-\log x)'' = 1/x^2 > 0$, so it is (strictly) convex, as the table lists. Equivalently, $\log x$ is concave. This is why negative log-likelihoods often make convex losses.
+
+=== q9-014 9.1 mcq 3
+Q: Which loss is **not** convex in the weights $\mathbf{w}$?
+- [x] $(\sigma(\mathbf{w}^\top\mathbf{x}) - y)^2$, the squared error through a sigmoid
+- [ ] $\log(1 + e^{-y\mathbf{w}^\top\mathbf{x}})$, the logistic loss
+- [ ] $\max(0, 1 - y\mathbf{w}^\top\mathbf{x})$, the hinge loss
+- [ ] $(\mathbf{w}^\top\mathbf{x} - y)^2$, the squared error of a linear model
+- [ ] $\|\mathbf{w}\|^2$
+H: Composing a convex function with a non-affine map can destroy convexity.
+S: The table lists the logistic loss, the hinge loss and the linear squared error as convex, and $\|\mathbf{w}\|^2$ is obviously convex.
+
+Pushing $\mathbf{w}^\top\mathbf{x}$ through the S-shaped sigmoid before squaring breaks convexity. Take one example with $\mathbf{x} = 1$ and $y = 1$: $(\sigma(w) - 1)^2$ flattens out toward a plateau as $w \to -\infty$, so it is non-convex. This is one reason logistic regression uses the log-loss rather than squared error.
+
+=== q9-015 9.1 mcq 1
+Q: According to the book's Big Idea, which of these training problems is **not** convex in its parameters?
+- [x] A neural network with hidden layers
+- [ ] Linear regression
+- [ ] Ridge regression
+- [ ] Logistic regression
+- [ ] A linear SVM
+H: Which model composes several nonlinear layers?
+S: Linear, ridge, logistic, softmax regression and SVMs all minimise convex objectives, so every critical point is global. Neural networks are non-convex in their weights. Different initialisations reach different solutions, and saddle points abound, which makes training delicate.
+
+=== q9-016 9.1 mcq 3
+Q: A convex function $f$ on $\mathbb{R}^2$ has two distinct minimisers $\mathbf{x}_1 \ne \mathbf{x}_2$. What can you say about their midpoint?
+- [x] It is also a minimiser.
+- [ ] It is a local maximum.
+- [ ] It is a saddle point.
+- [ ] $f$ is larger there.
+- [ ] This situation is impossible for convex functions.
+H: Apply the convexity inequality with $t = \tfrac12$.
+S: With minimum value $m$, convexity gives $f\big(\tfrac12\mathbf{x}_1 + \tfrac12\mathbf{x}_2\big) \le \tfrac12m + \tfrac12m = m$, and nothing is below $m$. So the midpoint is also a minimiser, and in fact the whole segment is. The set of minimisers of a convex function is convex. It is impossible only for **strictly** convex $f$.
+
+=== q9-017 9.1 fill 2
+Q: $X$ is $1$ or $5$ with probability $\tfrac12$ each, and $f(x) = x^2$. What is the Jensen gap $\mathbb{E}[f(X)] - f(\mathbb{E}[X])$?
+A: 4
+H: Compute $\mathbb{E}[X^2]$ and $(\mathbb{E}X)^2$.
+S: $\mathbb{E}X = 3$, so $f(\mathbb{E}X) = 9$, and $\mathbb{E}[X^2] = \tfrac12(1 + 25) = 13$. The gap is $13 - 9 = 4 = \operatorname{Var}(X)$, entered as `004`.
+
+=== q9-018 9.1 mcq 3
+Q: Where is $f(x) = |x - 3| + 2|x + 1|$ minimised?
+- [x] At $x = -1$
+- [ ] At $x = 3$
+- [ ] At $x = 1$
+- [ ] At $x = 0$
+- [ ] It has no minimiser.
+H: $f$ is convex and piecewise linear. Find where its slope changes sign.
+S: $f$ is a nonnegative combination of convex functions, so it is convex, and piecewise linear.
+
+- For $x < -1$, the slope is $-1 - 2 = -3$.
+- For $-1 < x < 3$, the slope is $-1 + 2 = +1$.
+- For $x > 3$, the slope is $+3$.
+
+The slope changes from negative to positive at $x = -1$, so that is the global minimum, with $f(-1) = 4$. The heavier weight pulls the minimiser to its kink (a weighted median).
+
+=== q9-019 9.1 mcq 2
+Q: Why is every norm $\|\mathbf{x}\|$ a convex function?
+- [x] The triangle inequality and homogeneity give $\|t\mathbf{x} + (1-t)\mathbf{y}\| \le t\|\mathbf{x}\| + (1-t)\|\mathbf{y}\|$.
+- [ ] Because norms are differentiable.
+- [ ] Because norms are always quadratic.
+- [ ] Because $\|\mathbf{x}\| \ge 0$.
+- [ ] Because norms are linear.
+H: Apply the triangle inequality to $t\mathbf{x}$ and $(1-t)\mathbf{y}$.
+S: $\|t\mathbf{x} + (1-t)\mathbf{y}\| \le \|t\mathbf{x}\| + \|(1-t)\mathbf{y}\| = t\|\mathbf{x}\| + (1-t)\|\mathbf{y}\|$, which is the definition of convexity. Norms need not be differentiable ($\ell_1$ at 0), and nonnegativity alone does not imply convexity.
+
+=== q9-020 9.1 mcq 1
+Q: Why is the hinge loss $\max(0,\; 1 - y\,\mathbf{w}^\top\mathbf{x})$ convex in $\mathbf{w}$?
+- [x] It is the maximum of two affine functions of $\mathbf{w}$.
+- [ ] Its Hessian is positive definite.
+- [ ] It is differentiable everywhere.
+- [ ] It is a norm.
+- [ ] It isn't convex.
+H: Proposition 9.5(c).
+S: $0$ and $1 - y\,\mathbf{w}^\top\mathbf{x}$ are both affine, hence convex, in $\mathbf{w}$, and a pointwise maximum of convex functions is convex. It is not differentiable at the kink, and its Hessian is zero wherever it exists, so the Hessian test is the wrong tool.
+
+=== q9-021 9.1 mcq 2
+Q: Is $f(x) = x^2 + e^{-x}$ convex on $\mathbb{R}$?
+- [x] Yes, strictly: $f''(x) = 2 + e^{-x} > 0$.
+- [ ] No, because $e^{-x}$ is decreasing.
+- [ ] Only for $x > 0$.
+- [ ] Convex but not strictly.
+- [ ] It is concave.
+H: Second-derivative test.
+S: $f''(x) = 2 + e^{-x} > 0$ for every $x$, so $f$ is strictly convex. A decreasing function can be convex; $e^{-x}$ itself is convex. Sums of convex functions are convex.
+
+=== q9-022 9.1 mcq 2
+Q: Is $f(x) = x^4 - x^2$ convex on $\mathbb{R}$?
+- [x] No: $f''(0) = -2 < 0$.
+- [ ] Yes, because the $x^4$ term dominates.
+- [ ] Yes, because $f''(x) \ge 0$ for large $|x|$.
+- [ ] Yes, because $f$ is even.
+- [ ] Only its minimum matters.
+H: $f''(x) = 12x^2 - 2$.
+S: $f''(x) = 12x^2 - 2$ is negative for $|x| < 1/\sqrt6$, so $f$ is not convex: near 0 the graph bulges above its chords. Indeed $f$ has a local maximum at 0 and two local minima, which is impossible for a convex function.
+
+=== q9-023 9.1 fill 2
+Q: How many **local minima** does $f(x) = x^4 - 2x^2$ have?
+A: 2
+H: Solve $f'(x) = 0$, then check $f''$.
+S: $f'(x) = 4x^3 - 4x = 4x(x - 1)(x + 1)$ vanishes at $0, \pm1$. With $f''(x) = 12x^2 - 4$:
+
+- $f''(\pm1) = 8 > 0$, so $\pm1$ are minima;
+- $f''(0) = -4 < 0$, so 0 is a maximum.
+
+That makes 2 local minima, both global, with $f = -1$. Non-convex functions can have several minima, which is what makes them harder to optimise. Entered as `002`.
+
+=== q9-024 9.1 mcq 2
+Q: Which statement is **false**?
+- [x] Every convex function on $\mathbb{R}$ has a minimiser.
+- [ ] Every local minimum of a convex function is global.
+- [ ] A strictly convex function has at most one minimiser.
+- [ ] A convex differentiable function with $\nabla f(\mathbf{x}^*) = \mathbf{0}$ is minimised at $\mathbf{x}^*$.
+- [ ] Nonnegative sums of convex functions are convex.
+H: Think of $e^x$ or $f(x) = x$.
+S: $e^x$ and $f(x) = x$ are convex but have no minimiser on $\mathbb{R}$, since they decrease forever toward the left. The other statements are Theorem 9.2, Corollary 9.4 and Proposition 9.5(a).
+
+=== q9-025 9.1 mcq 1
+Q: Which of these functions is **concave** on its domain?
+- [x] $\log x$ on $(0, \infty)$
+- [ ] $e^x$
+- [ ] $|x|$
+- [ ] $x^2$
+- [ ] $\max(0, x)$
+H: $f$ is concave iff $-f$ is convex.
+S: $(\log x)'' = -1/x^2 < 0$, so $\log$ is concave, equivalently $-\log x$ is convex. The others are convex. Jensen reverses for concave functions, which is how AM–GM follows from $\log$.
+
+=== q9-026 9.1 mcq 2
+Q: Why is $\operatorname{LSE}(\mathbf{z}) = \log\sum_i e^{z_i}$ convex?
+- [x] Its Hessian $\operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$ (with $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$) is PSD everywhere.
+- [ ] Because $\log$ is convex.
+- [ ] Because it is a norm.
+- [ ] Because $e^{z_i}$ is concave.
+- [ ] Because it equals $\max_i z_i$.
+H: See the table in §9.1 and Problem 7.5.
+S: The Hessian of log-sum-exp is $\operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$, which is PSD: $\mathbf{v}^\top(\cdot)\mathbf{v}$ is the variance of a variable taking value $v_i$ with probability $p_i$. So softmax regression's loss is convex. $\log$ itself is concave, and LSE is only a smooth approximation of the max.
+
+=== q9-027 9.2 mcq 1
+Q: Gradient descent on $f(x) = x^2$ from $x = 3$ with $\eta = 0.25$. What is the next iterate?
+- [x] $1.5$
+- [ ] $2.25$
+- [ ] $0$
+- [ ] $-3$
+- [ ] $4.5$
+H: $f'(x) = 2x$.
+S: $x \leftarrow 3 - 0.25 \cdot 6 = 1.5$. In general, $x_{k+1} = (1 - 2\eta)x_k = 0.5x_k$ here, so the error halves every step.
+
+=== q9-028 9.2 fill 2
+Q: Gradient descent on $f(x) = 2x^2$ starts at $x_0 = 10$ with $\eta = 0.1$. Enter $100x_3$.
+A: 216
+H: $x_{k+1} = x_k - \eta f'(x_k) = (1 - 4\eta)x_k$.
+S: $f'(x) = 4x$, so each step multiplies $x$ by $1 - 0.4 = 0.6$. Then $x_3 = 10 \times 0.6^3 = 2.16$ and $100x_3 = 216$. This is linear convergence: a constant factor per step.
+
+=== q9-029 9.2 mcq 2
+Q: $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top A\mathbf{x}$ with $A = \operatorname{diag}(2, 8)$. What are the smoothness constant $L$, the strong-convexity constant $\mu$, and the condition number $\kappa$?
+- [x] $L = 8$, $\mu = 2$, $\kappa = 4$
+- [ ] $L = 2$, $\mu = 8$, $\kappa = 0.25$
+- [ ] $L = 10$, $\mu = 2$, $\kappa = 5$
+- [ ] $L = 8$, $\mu = 0$, $\kappa = \infty$
+- [ ] $L = 16$, $\mu = 4$, $\kappa = 4$
+H: The Hessian is $A$; $L$ and $\mu$ are its largest and smallest eigenvalues.
+S: $\nabla^2 f = A$ has eigenvalues 2 and 8, so $L = 8$, $\mu = 2$ and $\kappa = L/\mu = 4$ (Definition 9.7).
+
+=== q9-030 9.2 mcq 2
+Q: For the same $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top\operatorname{diag}(2, 8)\,\mathbf{x}$, which learning rates make gradient descent converge from every starting point?
+- [x] $0 < \eta < 0.25$
+- [ ] $0 < \eta < 1$
+- [ ] $0 < \eta < 0.125$
+- [ ] $0 < \eta < 0.5$
+- [ ] Any $\eta > 0$
+H: Theorem 9.10: $\eta < 2/\lambda_{\max}$.
+S: Each eigen-direction is multiplied by $1 - \eta\lambda_i$ per step, and we need $|1 - \eta\lambda_i| < 1$ for both. The binding constraint is $\lambda_{\max} = 8$: $\eta < 2/8 = 0.25$. $0.125 = 1/L$ is the "safe" descent-lemma step, but larger steps up to $0.25$ still converge.
+
+=== q9-031 9.2 mcq 2
+Q: For $A = \operatorname{diag}(2, 8)$, what is the best fixed step size, and what factor does it shrink the error by per step?
+- [x] $\eta = 0.2$, factor $0.6$
+- [ ] $\eta = 0.25$, factor $0$
+- [ ] $\eta = 0.125$, factor $0.75$
+- [ ] $\eta = 0.5$, factor $0.6$
+- [ ] $\eta = 0.2$, factor $0.25$
+H: $\eta^* = 2/(\lambda_{\min} + \lambda_{\max})$, factor $(\kappa - 1)/(\kappa + 1)$.
+S: $\eta^* = 2/(2 + 8) = 0.2$. Then $1 - 0.2 \cdot 2 = 0.6$ and $1 - 0.2 \cdot 8 = -0.6$, balanced in absolute value. The factor $(\kappa - 1)/(\kappa + 1) = 3/5 = 0.6$ agrees. With $\eta = 0.125$ the slow direction's factor is $1 - 0.25 = 0.75$.
+
+=== q9-032 9.2 fill 2
+Q: For $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top\operatorname{diag}(1, 9)\,\mathbf{x}$ with the best fixed step, the error shrinks by a factor $r$ per step. Enter $100r$.
+A: 80
+H: $r = (\kappa - 1)/(\kappa + 1)$.
+S: $\kappa = 9$, so $r = 8/10 = 0.8$ and $100r = 80$, entered as `080`. The step is $\eta = 2/(1 + 9) = 0.2$, giving factors $0.8$ and $-0.8$ in the two directions. Larger $\kappa$ pushes $r$ toward 1, i.e. slower convergence.
+
+=== q9-033 9.2 mcq 2
+Q: $f$ is $L$-smooth with $L = 4$, and at the current point $\|\nabla f\| = 2$. By the descent lemma, one step with $\eta = 1/L$ decreases $f$ by at least:
+- [x] $0.5$
+- [ ] $1$
+- [ ] $2$
+- [ ] $0.25$
+- [ ] $8$
+H: Decrease $\ge \frac{1}{2L}\|\nabla f\|^2$.
+S: $\frac{1}{2L}\|\nabla f\|^2 = \frac{1}{8} \times 4 = 0.5$. With $\eta = 1/L$, gradient descent never increases $f$, and it makes progress whenever the gradient isn't small (Lemma 9.8).
+
+=== q9-034 9.2 mcq 2
+Q: For an $L$-smooth convex $f$, Theorem 9.9 bounds $f(\mathbf{x}_k) - f(\mathbf{x}^*) \le \dfrac{L\|\mathbf{x}_0 - \mathbf{x}^*\|^2}{2k}$. To make this bound 10 times smaller, you need about:
+- [x] 10 times as many steps
+- [ ] $\sqrt{10}$ times as many steps
+- [ ] 100 times as many steps
+- [ ] 1 more step
+- [ ] $\log 10$ more steps
+H: The bound is proportional to $1/k$.
+S: The bound decreases like $1/k$, so dividing it by 10 needs $10\times$ more steps: a *sublinear* rate. With strong convexity the error shrinks by a constant factor per step instead, so a fixed number of extra steps gives each extra factor of 10.
+
+=== q9-035 9.2 mcq 2
+Q: For a strongly convex $f$ with $\mu/L = 0.1$, Theorem 9.9 says $\|\mathbf{x}_k - \mathbf{x}^*\|^2 \le 0.9^k\|\mathbf{x}_0 - \mathbf{x}^*\|^2$. After 10 steps, about what fraction of the initial squared error can remain?
+- [x] About $0.35$
+- [ ] About $0.9$
+- [ ] About $0.1$
+- [ ] About $0.01$
+- [ ] Exactly $0$
+H: $0.9^{10}$.
+S: $0.9^{10} \approx 0.349$, so about a third remains. Each further 10 steps multiplies the error by about $0.35$ again. That is linear convergence, a straight line on a log plot.
+
+=== q9-036 9.2 mcq 3
+Q: Gradient descent on $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top\operatorname{diag}(1, 10)\,\mathbf{x}$ uses $\eta = 0.3$. What happens to the error component along the eigenvector with $\lambda = 10$?
+- [x] It is multiplied by $-2$ each step: it flips sign and doubles, so gradient descent diverges.
+- [ ] It is multiplied by $0.7$ each step.
+- [ ] It is multiplied by $-0.3$ each step.
+- [ ] It converges in one step.
+- [ ] It is unchanged.
+H: The factor is $1 - \eta\lambda$.
+S: $1 - 0.3 \times 10 = -2$, so $|{-2}| > 1$. That component oscillates in sign and grows exponentially, so gradient descent diverges, as predicted by $\eta > 2/\lambda_{\max} = 0.2$. The other direction ($1 - 0.3 = 0.7$) would converge, but one bad direction is enough.
+
+=== q9-037 9.2 mcq 1
+Q: Features with very different scales create a long narrow valley in the loss (a large condition number). What does the book recommend?
+- [x] Standardise the features before training.
+- [ ] Use a much larger learning rate.
+- [ ] Remove the bias term.
+- [ ] Train for fewer steps.
+- [ ] Add more features.
+H: The ill-conditioning pitfall box.
+S: With $\kappa \gg 1$, the step must be small enough for the steepest direction, which makes it tiny for the flattest, and gradient descent crawls. Standardising features (Example 5.4) evens out the curvature. This is also part of why normalisation layers help neural networks.
+
+=== q9-038 9.2 mcq 2
+Q: On $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top\operatorname{diag}(1, 10)\,\mathbf{x}$ with the tiny step $\eta = 0.02$, which direction converges slowest, and by what factor per step?
+- [x] The $x_1$ direction ($\lambda = 1$), factor $0.98$
+- [ ] The $x_2$ direction ($\lambda = 10$), factor $0.8$
+- [ ] Both, factor $0.98$
+- [ ] The $x_1$ direction, factor $0.02$
+- [ ] Neither; both converge in one step
+H: Factor $1 - \eta\lambda$ for each eigenvalue.
+S: The factors are $1 - 0.02 = 0.98$ for $\lambda = 1$ and $1 - 0.2 = 0.8$ for $\lambda = 10$. The flat $x_1$ direction crawls at $0.98$ per step, which is why the left panel of Figure 9.1 shows slow progress along $x_1$.
+
+=== q9-039 9.2 fill 2
+Q: Gradient descent on $f(x) = (x - 4)^2$ starts at $x_0 = 0$ with $\eta = 0.5$. What is $x_1$?
+A: 4
+H: $f'(x) = 2(x - 4)$.
+S: $x_1 = 0 - 0.5 \cdot 2(0 - 4) = 4$, the minimiser, in one step. Here $L = 2$ and $\eta = 1/L$, and for a 1-D quadratic that step size jumps straight to the minimum. Entered as `004`.
+
+=== q9-040 9.2 mcq 2
+Q: You only know that $f$ is $L$-smooth. Which step size **guarantees** that gradient descent never increases $f$?
+- [x] $\eta = 1/L$
+- [ ] $\eta = 2/L$
+- [ ] $\eta = L$
+- [ ] $\eta = 1$
+- [ ] $\eta = 10/L$
+H: The descent lemma.
+S: Lemma 9.8 shows a step with $\eta = 1/L$ decreases $f$ by at least $\frac{1}{2L}\|\nabla f\|^2$. In fact any $\eta < 2/L$ gives a decrease, but $\eta = 2/L$ can fail to make progress, and larger steps can increase $f$.
+
+=== q9-041 9.2 mcq 2
+Q: For $A = \operatorname{diag}(1, 100)$, what is the per-step error factor with the best fixed step?
+- [x] $99/101 \approx 0.98$
+- [ ] $1/100$
+- [ ] $0.5$
+- [ ] $100$
+- [ ] $0.1$
+H: $(\kappa - 1)/(\kappa + 1)$ with $\kappa = 100$.
+S: $\kappa = 100$ gives the factor $99/101 \approx 0.980$. Even the *best* fixed step shrinks the error by only 2% per step. Badly conditioned problems are slow for plain gradient descent, which is what momentum and Adam try to address.
+
+=== q9-042 9.2 mcq 3
+Q: The error shrinks by a factor $0.98$ per step. About how many steps does it take to reduce it by a factor of $10^6$?
+- [x] About $680$
+- [ ] About $50$
+- [ ] About $6$
+- [ ] About $10^6$
+- [ ] About $20{,}000$
+H: Solve $0.98^k = 10^{-6}$ with logarithms.
+S: $k = \dfrac{\ln 10^{-6}}{\ln 0.98} = \dfrac{-13.82}{-0.0202} \approx 684$. Using $\ln(1 - x) \approx -x$, this is about $13.8/0.02 \approx 690$. A condition number near 100 costs hundreds of steps per few digits of accuracy.
+
+=== q9-043 9.2 mcq 1
+Q: What is the minimiser of $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top A\mathbf{x} - \mathbf{b}^\top\mathbf{x}$ with $A = \operatorname{diag}(2, 4)$ and $\mathbf{b} = (4, 4)$?
+- [x] $(2, 1)$
+- [ ] $(8, 16)$
+- [ ] $(1, 2)$
+- [ ] $(4, 4)$
+- [ ] $(0.5, 1)$
+H: $\nabla f = A\mathbf{x} - \mathbf{b} = \mathbf{0}$.
+S: Solve $A\mathbf{x}^* = \mathbf{b}$: $2x_1 = 4$ and $4x_2 = 4$, so $\mathbf{x}^* = (2, 1)$. $A \succ 0$ makes this the unique global minimum.
+
+=== q9-044 9.2 mcq 2
+Q: For $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top A\mathbf{x} - \mathbf{b}^\top\mathbf{x}$, the error $\mathbf{e}_k = \mathbf{x}_k - \mathbf{x}^*$ of gradient descent satisfies $\mathbf{e}_{k+1} = M\mathbf{e}_k$. What is $M$?
+- [x] $I - \eta A$
+- [ ] $\eta A$
+- [ ] $A - \eta I$
+- [ ] $I + \eta A$
+- [ ] $A^{-1}$
+H: Substitute $\nabla f(\mathbf{x}_k) = A\mathbf{x}_k - \mathbf{b} = A\mathbf{e}_k$.
+S: $\mathbf{x}_{k+1} - \mathbf{x}^* = \mathbf{x}_k - \mathbf{x}^* - \eta A(\mathbf{x}_k - \mathbf{x}^*)$, so $\mathbf{e}_{k+1} = (I - \eta A)\mathbf{e}_k$ and $\mathbf{e}_k = (I - \eta A)^k\mathbf{e}_0$. In the eigenbasis each component is multiplied by $1 - \eta\lambda_i$. That is the whole story of step sizes for quadratics.
+
+=== q9-045 9.2 mcq 2
+Q: With $\eta = 0.19$ on $\operatorname{diag}(1, 10)$, the iterates zigzag across the steep $x_2$ direction. Why?
+- [x] The factor $1 - 0.19 \times 10 = -0.9$ is negative, so the $x_2$-error flips sign each step while slowly shrinking.
+- [ ] The learning rate is too small.
+- [ ] Gradient descent always zigzags.
+- [ ] The $x_1$ factor is negative.
+- [ ] Because the function is not convex.
+H: The sign of $1 - \eta\lambda$.
+S: A negative factor means overshooting: each step crosses the valley floor and lands on the other side. $|{-0.9}| < 1$, so it still converges, but slowly and with oscillation. Past $\eta = 0.2$ the factor drops below $-1$ and the zigzag diverges.
+
+=== q9-046 9.2 fill 2
+Q: Gradient descent halves the error each step. What is the smallest number of steps that reduces the error by a factor of **more than** 1000?
+A: 10
+H: $2^{10} = 1024$.
+S: You need $0.5^k < 10^{-3}$, i.e. $2^k > 1000$. $2^9 = 512$ is not enough and $2^{10} = 1024$ is, so the answer is 10, entered as `010`. With linear convergence, each extra digit of accuracy costs a fixed number of steps.
+
+=== q9-047 9.2 mcq 1
+Q: You plot the training loss on a log scale and it rises along a straight line. What is the most likely cause?
+- [x] The learning rate is too large, so gradient descent is diverging.
+- [ ] The learning rate is too small.
+- [ ] The model has converged.
+- [ ] The loss is convex.
+- [ ] The log scale is hiding progress.
+H: Exponential growth looks like a straight line on a log plot.
+S: Divergence with $|1 - \eta\lambda| > 1$ makes the error grow geometrically, which shows as a rising straight line on a log scale, like the $\eta = 0.21$ curve in Figure 9.1. A falling straight line means linear convergence. Reduce the learning rate.
+
+=== q9-048 9.2 mcq 2
+Q: What is the smoothness constant $L$ of the least-squares loss $\tfrac12\|X\mathbf{w} - \mathbf{y}\|^2$?
+- [x] The largest eigenvalue of $X^\top X$
+- [ ] The smallest eigenvalue of $X^\top X$
+- [ ] $\|\mathbf{y}\|^2$
+- [ ] The number of data points
+- [ ] $\operatorname{tr}(X)$
+H: $L$ bounds the Hessian's eigenvalues.
+S: The Hessian is $X^\top X$, constant, so $L = \lambda_{\max}(X^\top X) = \sigma_1(X)^2$. A safe step is $\eta = 1/L$, and convergence requires $\eta < 2/L$.
+
+=== q9-049 9.2 mcq 2
+Q: You run gradient descent on a **non-convex** function and it converges to a point with $\nabla f = \mathbf{0}$. What can you conclude?
+- [x] Only that it is a critical point: it may be a local minimum or a saddle, not necessarily global.
+- [ ] It is the global minimum.
+- [ ] It is a local maximum.
+- [ ] The function must have been convex after all.
+- [ ] The learning rate was too large.
+H: Theorem 9.2 needs convexity.
+S: Without convexity, a zero gradient says nothing about globality. Gradient descent can stop at local minima, or near saddles if it starts exactly on a bad path. For convex functions (Corollary 9.4), $\nabla f = \mathbf{0}$ would guarantee a global minimum.
+
+=== q9-050 9.2 mcq 1
+Q: How does linear convergence appear on a plot of $f(\mathbf{x}_k)$ against the step $k$, with a **log-scale** $y$-axis?
+- [x] As a straight line sloping downward
+- [ ] As a curve that flattens like $1/k$
+- [ ] As a horizontal line
+- [ ] As a straight line sloping upward
+- [ ] As a parabola
+H: A constant factor per step is a constant drop in $\log f$.
+S: If $f_k - f^* \approx Cr^k$, then $\log(f_k - f^*) \approx \log C + k\log r$, which is linear in $k$ with negative slope $\log r$. Sublinear $1/k$ rates appear curved on a log-linear plot, and divergence slopes upward.

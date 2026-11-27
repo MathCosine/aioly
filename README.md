@@ -1,6 +1,6 @@
 # AIO Practice
 
-A practice site for *The AI Olympiad Book*, Chapters 1–5: 561 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions. It is a static site served from `docs/`.
+A practice site for *The AI Olympiad Book*, Chapters 1–9: 987 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions. It is a static site served from `docs/`.
 
 Features: topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, a timed Round 1 contest simulation (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring), a progress dashboard, and export/import of progress. Light and dark themes.
 

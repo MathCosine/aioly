@@ -495,8 +495,8 @@
       ${resumeBanner()}
       <div class="grid2" style="margin-top:18px">
         <section class="card glass${A()}">
-          <div class="card-head"><h2>Review up to</h2></div>
-          ${seg("reviewCh", U.reviewCh, CH_NUMS.map((k) => [k, "Ch. " + k]))}
+          <div class="card-head"><h2>Review up to chapter</h2></div>
+          ${seg("reviewCh", U.reviewCh, CH_NUMS.map((k) => [k, String(k)]))}
           <div class="breakdown" style="margin-top:20px">${rows}</div>
           <div class="legend" style="margin-top:16px"><span><i style="background:var(--ok)"></i>Mastered</span><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Seen</span></div>
           <div class="summary-line" style="margin-top:18px">
@@ -562,7 +562,7 @@
         </section>
         <aside class="card glass sticky${A()}">
           <div class="card-head"><h2>Session</h2></div>
-          ${field("Chapter", seg("mistCh", U.mistCh, [[0, "All"]].concat(chs.map((k) => [k, "Ch. " + k]))))}
+          ${field("Chapter", seg("mistCh", U.mistCh, [[0, "All"]].concat(chs.map((k) => [k, String(k)]))))}
           ${field("Questions", seg("mistCount", U.mistCount, countOpts))}
           ${field("Show answers", seg("mistFeedback", U.mistFeedback, feedbackOpts))}
           <div class="summary-line">

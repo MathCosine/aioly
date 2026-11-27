@@ -1,0 +1,555 @@
+# Chapter 9 — Convex Optimization (9.3–9.5). Snippets assume `import numpy as np`.
+
+=== q9-051 9.3 mcq 1
+Q: You quadruple the minibatch size in SGD. By about how much does the **standard deviation** of the minibatch gradient change?
+- [x] It halves.
+- [ ] It quarters.
+- [ ] It doubles.
+- [ ] It stays the same.
+- [ ] It becomes zero.
+H: The variance shrinks like $1/|B|$ (by (8.1)).
+S: The minibatch gradient is an average of $|B|$ independent per-example gradients, so its variance scales like $1/|B|$. Quadrupling $|B|$ divides the variance by 4 and the standard deviation by $\sqrt4 = 2$. Bigger batches give less noisy, but more expensive, steps.
+
+=== q9-052 9.3 fill 1
+Q: A dataset has $n = 1000$ examples and you use minibatches of size 32, reshuffling every epoch, as in the book's loop `for start in range(0, n, batch)`. How many gradient steps are there per epoch?
+A: 32
+H: Count the values of `start`: $0, 32, 64, \ldots$ below 1000.
+S: `range(0, 1000, 32)` has $\lceil 1000/32 \rceil = \lceil 31.25 \rceil = 32$ values, so there are 32 steps per epoch. The last batch is smaller. An epoch is one pass through the data. Entered as `032`.
+
+=== q9-053 9.3 fill 2
+Q: In the same setup ($n = 1000$, batch size 32), how many examples are in the **last** minibatch of each epoch?
+A: 8
+H: Subtract the 31 full batches.
+S: 31 full batches use $31 \times 32 = 992$ examples, leaving $1000 - 992 = 8$. The slice `perm[992:1024]` just stops at the end of the array. Dividing by `len(idx)` (not by 32) keeps that small batch's gradient correctly scaled. Entered as `008`.
+
+=== q9-054 9.3 mcq 2
+Q: Why does the book's SGD loop call `rng.permutation(n)` at the start of **every** epoch?
+- [x] To reshuffle the data, so that minibatches are random and differ between epochs
+- [ ] To normalise the features
+- [ ] To compute the full gradient
+- [ ] To reset the learning rate
+- [ ] To make the gradient exact
+H: Unbiasedness requires random minibatches.
+S: $\mathbb{E}[\mathbf{g}] = \nabla f$ needs randomly chosen minibatches. Reshuffling each epoch changes which examples are grouped together, so there is no systematic order effect. Without it, SGD would cycle through the same batches in the same order, and a sorted dataset could bias the steps badly.
+
+=== q9-055 9.3 mcq 2
+Q: In the book's experiment, SGD gets close to the optimal loss after one epoch but then hovers instead of converging exactly. Why?
+- [x] At a fixed learning rate, the gradient noise never vanishes, so the iterates keep bouncing around the minimum.
+- [ ] The loss is not convex.
+- [ ] The batch size is too large.
+- [ ] Reshuffling adds bias.
+- [ ] The learning rate is too small.
+H: What happens to the minibatch gradient at the exact minimiser?
+S: At $\mathbf{w}^*$ the **full** gradient is zero, but individual minibatch gradients are not, so each step still moves $\mathbf{w}$. With fixed $\eta$, SGD settles into a noisy neighbourhood whose size scales with $\eta$. Learning-rate schedules, which decrease $\eta$ over time, shrink that neighbourhood.
+
+=== q9-056 9.3 mcq 2
+Q: Momentum uses $\mathbf{v} \leftarrow \beta\mathbf{v} + \mathbf{g}$ and $\mathbf{w} \leftarrow \mathbf{w} - \eta\mathbf{v}$, starting from $\mathbf{v} = \mathbf{0}$. With $\beta = 0.9$ and the same gradient $g = 1$ at every step, what is $v$ after 3 steps?
+- [x] $2.71$
+- [ ] $3$
+- [ ] $2.7$
+- [ ] $0.729$
+- [ ] $1$
+H: $v_1 = 1$, $v_2 = 0.9 + 1$, …
+S: $v_1 = 1$, $v_2 = 0.9 + 1 = 1.9$ and $v_3 = 0.9 \times 1.9 + 1 = 2.71$. Along a consistent direction, the velocity builds up toward $g/(1 - \beta) = 10$.
+
+=== q9-057 9.3 fill 2
+Q: With momentum $\beta = 0.9$ and a constant gradient $g$, the velocity approaches $c\,g$ in the long run. What is $c$?
+A: 10
+H: Solve the fixed point $v = \beta v + g$.
+S: At a steady state $v = \beta v + g$, so $v = g/(1 - \beta) = 10g$. Momentum effectively multiplies the step by 10 along consistent directions, while oscillating components cancel. Entered as `010`.
+
+=== q9-058 9.3 mcq 2
+Q: Why does momentum help on an ill-conditioned valley like $\operatorname{diag}(1, 10)$?
+- [x] Steps in the consistent downhill direction accumulate, while the zigzag components across the valley alternate in sign and cancel.
+- [ ] It makes the learning rate smaller.
+- [ ] It computes the exact Hessian.
+- [ ] It removes the need for gradients.
+- [ ] It changes the minimiser.
+H: Think of $\mathbf{v}$ as a running sum of recent gradients.
+S: Along the flat valley floor the gradients point the same way every step, so $\mathbf{v}$ grows and progress speeds up. Across the steep walls the gradients flip sign each step, so their contributions to $\mathbf{v}$ largely cancel, damping the zigzag. The minimiser is unchanged.
+
+=== q9-059 9.3 mcq 2
+Q: In Adam, $\mathbf{m}$ starts at $\mathbf{0}$ and $\beta_1 = 0.9$. After the **first** step, $\mathbf{m} = 0.1\,\mathbf{g}_1$. What is the bias-corrected $\hat{\mathbf{m}} = \mathbf{m}/(1 - \beta_1^t)$ at $t = 1$?
+- [x] $\mathbf{g}_1$
+- [ ] $0.1\,\mathbf{g}_1$
+- [ ] $0.9\,\mathbf{g}_1$
+- [ ] $10\,\mathbf{g}_1$
+- [ ] $\mathbf{0}$
+H: $1 - \beta_1^1 = 0.1$.
+S: $\hat{\mathbf{m}} = 0.1\,\mathbf{g}_1/0.1 = \mathbf{g}_1$. Without correction, early averages are biased toward zero because they start from zero, which would make the first steps too small. The correction undoes exactly that.
+
+=== q9-060 9.3 mcq 3
+Q: On Adam's very first step (with bias correction and tiny $\epsilon$), what is the size of the update for each parameter?
+- [x] About $\eta$, in the direction $-\operatorname{sign}(g_i)$, regardless of the gradient's magnitude
+- [ ] $\eta|g_i|$
+- [ ] $\eta g_i^2$
+- [ ] $0$
+- [ ] $\eta/|g_i|$
+H: At $t = 1$, $\hat m_i = g_i$ and $\hat s_i = g_i^2$.
+S: At $t = 1$, $\hat m_i = g_i$ and $\hat s_i = g_i^2$, so the step is $\eta\,g_i/(\sqrt{g_i^2} + \epsilon) \approx \eta\operatorname{sign}(g_i)$. Every parameter moves by about $\eta$, whatever the gradient's scale. This per-parameter normalisation is what lets Adam cope with poorly scaled problems.
+
+=== q9-061 9.3 mcq 1
+Q: What are Adam's typical default hyperparameters?
+- [x] $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$
+- [ ] $\beta_1 = 0.999$, $\beta_2 = 0.9$, $\epsilon = 1$
+- [ ] $\beta_1 = 0.5$, $\beta_2 = 0.5$, $\epsilon = 0$
+- [ ] $\beta_1 = 0$, $\beta_2 = 1$, $\epsilon = 10^{-8}$
+- [ ] $\beta_1 = 0.9$, $\beta_2 = 0.9$, $\epsilon = 0.1$
+H: The second-moment average is slower (closer to 1).
+S: The defaults are $\beta_1 = 0.9$ for the gradient average, $\beta_2 = 0.999$ for the squared-gradient average, and $\epsilon = 10^{-8}$ to avoid division by zero.
+
+=== q9-062 9.3 mcq 2
+Q: Why does dividing by $\sqrt{\hat{\mathbf{s}}}$ in Adam help when parameters have very different gradient scales?
+- [x] It gives each parameter its own effective step size, normalising away the scale of its gradients.
+- [ ] It makes all gradients zero.
+- [ ] It increases the learning rate for parameters with large gradients.
+- [ ] It turns Adam into plain SGD.
+- [ ] It computes the Hessian exactly.
+H: $\hat s_i$ tracks the typical size of $g_i^2$.
+S: A parameter with consistently large gradients gets a large $\sqrt{\hat s_i}$ and so a smaller step; one with tiny gradients gets a larger step. This counteracts poor scaling and ill-conditioning, a cheap per-coordinate preconditioner.
+
+=== q9-063 9.3 mcq 2
+Q: In the book's loop, the minibatch gradient is `2 * X[idx].T @ (X[idx] @ w - y[idx]) / len(idx)`. Why divide by `len(idx)`?
+- [x] To average over the batch, so the gradient estimates the gradient of the **mean** loss, consistently across batch sizes
+- [ ] To make the gradient unit length
+- [ ] To normalise the features
+- [ ] Because `X[idx]` has `len(idx)` columns
+- [ ] To compute the full-data gradient exactly
+H: The loss is $\frac1n\sum_i\ell_i$.
+S: The objective is the mean squared error, and the matching minibatch estimate is $\frac{1}{|B|}\sum_{i\in B}\nabla\ell_i$. Dividing by the batch's own size keeps the expected gradient equal to the full gradient, including for the smaller last batch. It also means the learning rate doesn't need retuning when the batch size changes.
+
+=== q9-064 9.3 mcq 1
+Q: You want SGD to converge to the exact minimum rather than hover around it. What is the standard remedy?
+- [x] Decrease the learning rate over time (a learning-rate schedule)
+- [ ] Increase the learning rate over time
+- [ ] Stop reshuffling the data
+- [ ] Use a batch size of 1
+- [ ] Add momentum $\beta = 1$
+H: The noise neighbourhood scales with $\eta$.
+S: Shrinking $\eta$ shrinks the bouncing around the minimum. Schedules such as step decay or cosine decay are standard. Increasing $\eta$, using smaller batches, or $\beta = 1$ (no forgetting) all make things worse.
+
+=== q9-065 9.3 mcq 1
+Q: Which optimiser does the book call the default for transformers?
+- [x] Adam
+- [ ] Plain gradient descent
+- [ ] SGD without momentum
+- [ ] Newton's method
+- [ ] Coordinate descent
+H: Chapters 16 and 20.
+S: Adam, with its per-parameter adaptive steps, is the default optimiser for transformers and many other deep networks.
+
+=== q9-066 9.3 mcq 1
+Q: In the momentum update $\mathbf{v} \leftarrow \beta\mathbf{v} + \mathbf{g}$, $\mathbf{w} \leftarrow \mathbf{w} - \eta\mathbf{v}$, what does $\beta = 0$ give?
+- [x] Plain (stochastic) gradient descent
+- [ ] Adam
+- [ ] No movement at all
+- [ ] Gradient ascent
+- [ ] Newton's method
+H: Substitute $\beta = 0$.
+S: With $\beta = 0$, $\mathbf{v} = \mathbf{g}$ at every step, so $\mathbf{w} \leftarrow \mathbf{w} - \eta\mathbf{g}$: ordinary SGD with no memory of past gradients.
+
+=== q9-067 9.3 fill 2
+Q: A scalar parameter starts at $w_0 = 20$ with velocity $v = 0$. Momentum with $\beta = 0.5$ and $\eta = 1$ sees the gradients $g_1 = 4$, $g_2 = 2$, $g_3 = 0$. What is $w_3$?
+A: 10
+H: Update $v$ first, then $w \leftarrow w - \eta v$, at each step.
+S: Step by step:
+
+- $v_1 = 4$, so $w_1 = 16$;
+- $v_2 = 0.5 \cdot 4 + 2 = 4$, so $w_2 = 12$;
+- $v_3 = 0.5 \cdot 4 + 0 = 2$, so $w_3 = 10$.
+
+Even with a zero gradient at step 3, momentum keeps the parameter moving. Entered as `010`.
+
+=== q9-068 9.3 mcq 2
+Q: A buggy loop always takes the minibatch from the **first** 32 rows of a dataset sorted by label. What goes wrong?
+- [x] The "minibatch gradient" is no longer an unbiased estimate of the full gradient, so SGD optimises the wrong objective.
+- [ ] Nothing; any minibatch is unbiased.
+- [ ] The variance becomes zero, which is ideal.
+- [ ] The learning rate must be doubled.
+- [ ] Training becomes faster with no downside.
+H: $\mathbb{E}[\mathbf{g}] = \nabla f$ requires uniform random sampling.
+S: Unbiasedness relies on choosing the minibatch uniformly at random. Always using the same sorted rows gives the gradient of the loss on those 32 examples only, a biased estimate, so the model fits a tiny, unrepresentative subset. Shuffle the data.
+
+=== q9-069 9.3 mcq 3
+Q: Why does Adam need bias correction **at all**?
+- [x] The moving averages $\mathbf{m}$ and $\mathbf{s}$ start at zero, so early on they underestimate the true averages.
+- [ ] Because gradients are biased estimates of the loss.
+- [ ] Because $\beta_2 > \beta_1$.
+- [ ] To make $\mathbf{m}$ and $\mathbf{s}$ equal.
+- [ ] Because $\epsilon$ is not zero.
+H: What is $\mathbf{m}$ after one step if it started at $\mathbf{0}$?
+S: After $t$ steps of a constant gradient $\mathbf{g}$, $\mathbf{m} = (1 - \beta_1^t)\mathbf{g}$, which is much smaller than $\mathbf{g}$ for small $t$. Dividing by $1 - \beta_1^t$ removes this start-up bias. The effect is even bigger for $\mathbf{s}$, because $\beta_2 = 0.999$ makes it slow to warm up.
+
+=== q9-070 9.4 mcq 1
+Q: For the problem $\min f(\mathbf{x})$ subject to $g_i(\mathbf{x}) \le 0$ and $h_j(\mathbf{x}) = 0$, what is the Lagrangian?
+- [x] $f(\mathbf{x}) + \sum_i\lambda_ig_i(\mathbf{x}) + \sum_j\nu_jh_j(\mathbf{x})$, with $\lambda_i \ge 0$
+- [ ] $f(\mathbf{x}) - \sum_i\lambda_ig_i(\mathbf{x})$, with $\lambda_i \le 0$
+- [ ] $f(\mathbf{x})\prod_i g_i(\mathbf{x})$
+- [ ] $\sum_i\lambda_ig_i(\mathbf{x})$ only
+- [ ] $f(\mathbf{x}) + \sum_j\nu_jh_j(\mathbf{x})$, ignoring the inequalities
+H: One multiplier per constraint; the inequality multipliers are nonnegative.
+S: $L(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu) = f + \sum_i\lambda_ig_i + \sum_j\nu_jh_j$ with $\boldsymbol\lambda \ge 0$. The equality multipliers $\nu_j$ can have any sign. $\lambda_i \ge 0$ ensures $\lambda_ig_i \le 0$ at feasible points, which is what weak duality needs.
+
+=== q9-071 9.4 mcq 2
+Q: What point of the line $3x_1 + 4x_2 = 10$ is closest to the origin?
+- [x] $(1.2, 1.6)$
+- [ ] $(3, 4)$
+- [ ] $(2, 1)$
+- [ ] $(10/3, 0)$
+- [ ] $(0.3, 0.4)$
+H: Example 9.12: $\mathbf{x}^* = \dfrac{b}{\|\mathbf{a}\|^2}\mathbf{a}$.
+S: With $\mathbf{a} = (3, 4)$ and $b = 10$: $\mathbf{x}^* = \frac{10}{25}(3, 4) = (1.2, 1.6)$. Check: $3(1.2) + 4(1.6) = 10$. The distance is $|b|/\|\mathbf{a}\| = 2$. At the optimum, $\nabla\|\mathbf{x}\|^2 = 2\mathbf{x}$ is parallel to $\mathbf{a}$, which is the geometry of a Lagrange multiplier.
+
+=== q9-072 9.4 fill 2
+Q: What is the distance from the origin to the plane $x + 2y + 2z = 9$?
+A: 3
+H: $|b|/\|\mathbf{a}\|$.
+S: $\mathbf{a} = (1, 2, 2)$ has $\|\mathbf{a}\| = 3$, so the distance is $9/3 = 3$, attained at $\mathbf{x}^* = \frac{9}{9}(1, 2, 2) = (1, 2, 2)$. Entered as `003`.
+
+=== q9-073 9.4 mcq 1
+Q: At the solution of $\min f(\mathbf{x})$ subject to a single equality constraint $h(\mathbf{x}) = 0$, how are $\nabla f$ and $\nabla h$ related (for smooth problems)?
+- [x] They are parallel: $\nabla f(\mathbf{x}^*) = -\nu\nabla h(\mathbf{x}^*)$ for some $\nu$.
+- [ ] They are orthogonal.
+- [ ] $\nabla f(\mathbf{x}^*) = \mathbf{0}$ always.
+- [ ] $\nabla h(\mathbf{x}^*) = \mathbf{0}$.
+- [ ] They have equal length.
+H: Stationarity of the Lagrangian.
+S: Stationarity gives $\nabla f + \nu\nabla h = \mathbf{0}$. Geometrically, at the optimum you cannot decrease $f$ while moving along the constraint surface, so $\nabla f$ has no tangential component and points along the normal $\nabla h$. $\nabla f = \mathbf{0}$ only if the constraint happens to be inactive.
+
+=== q9-074 9.4 mcq 2
+Q: Minimise $x + y$ subject to $x^2 + y^2 = 2$. Where is the minimum?
+- [x] $(-1, -1)$
+- [ ] $(1, 1)$
+- [ ] $(0, 0)$
+- [ ] $(\sqrt2, 0)$
+- [ ] $(-\sqrt2, \sqrt2)$
+H: Stationarity: $(1, 1) + \nu(2x, 2y) = \mathbf{0}$, so $x = y$.
+S: $\nabla(x + y) = (1, 1)$ must be parallel to $\nabla(x^2 + y^2) = (2x, 2y)$, so $x = y$. Then $2x^2 = 2$ gives $x = \pm1$. $(-1, -1)$ gives $x + y = -2$, the minimum, and $(1, 1)$ gives the maximum $+2$. Lagrange conditions find both, so compare the values.
+
+=== q9-075 9.4 mcq 2
+Q: For $\min x^2$ subject to $x \ge 1$, the dual function is $q(\lambda) = \lambda - \lambda^2/4$. What is $q(1)$, and what does it tell you?
+- [x] $q(1) = 0.75$, a lower bound on the optimal value $p^* = 1$
+- [ ] $q(1) = 1$, the exact optimum
+- [ ] $q(1) = 1.25$, an upper bound
+- [ ] $q(1) = 0$
+- [ ] $q(1)$ is undefined because $\lambda$ must be 2
+H: Weak duality: $q(\lambda) \le p^*$ for every $\lambda \ge 0$.
+S: $q(1) = 1 - 0.25 = 0.75 \le p^* = 1$. Every dual value is a lower bound on the primal optimum (Theorem 9.14). The best one, at $\lambda^* = 2$, gives $q = 1 = p^*$: strong duality.
+
+=== q9-076 9.4 mcq 1
+Q: Which statement about the dual function $q(\boldsymbol\lambda, \boldsymbol\nu) = \inf_{\mathbf{x}}L(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu)$ is always true?
+- [x] It is concave, even when the primal problem is not convex.
+- [ ] It is convex.
+- [ ] It equals the primal objective.
+- [ ] It is linear.
+- [ ] It is only defined for convex problems.
+H: It is a pointwise infimum of functions that are affine in $(\boldsymbol\lambda, \boldsymbol\nu)$.
+S: For each fixed $\mathbf{x}$, $L$ is affine in the multipliers, and a pointwise infimum of affine functions is concave. So the dual problem, maximising a concave function, is always a convex problem, whatever the primal looks like.
+
+=== q9-077 9.4 mcq 2
+Q: Does Slater's condition hold for $\min x^2$ subject to $1 - x \le 0$?
+- [x] Yes: for example $x = 2$ gives $1 - x = -1 < 0$, a strictly feasible point.
+- [ ] No, because the constraint is active at the optimum.
+- [ ] No, because $x^2$ is not linear.
+- [ ] Only if $\lambda > 0$.
+- [ ] Slater's condition applies only to equality constraints.
+H: Slater: some point satisfies every inequality strictly.
+S: Slater's condition asks for a point with $g_i(\mathbf{x}) < 0$ for all $i$ and the equalities satisfied. $x = 2$ works. The problem is convex, so strong duality holds ($d^* = p^*$) and the KKT conditions characterise the optimum. Constraints being active at the optimum is irrelevant to Slater.
+
+=== q9-078 9.4 mcq 2
+Q: Minimise $(x - 3)^2$ subject to $x \le 5$. What are $x^*$ and the multiplier $\lambda^*$?
+- [x] $x^* = 3$, $\lambda^* = 0$
+- [ ] $x^* = 5$, $\lambda^* = 4$
+- [ ] $x^* = 5$, $\lambda^* = 0$
+- [ ] $x^* = 3$, $\lambda^* = 2$
+- [ ] $x^* = 4$, $\lambda^* = 1$
+H: Is the constraint binding at the unconstrained minimiser?
+S: The unconstrained minimiser $x = 3$ already satisfies $x \le 5$, so it is optimal and the constraint is **inactive**: $g(3) = 3 - 5 = -2 < 0$. Complementary slackness, $\lambda^*g(x^*) = 0$, then forces $\lambda^* = 0$. Non-binding constraints don't matter.
+
+=== q9-079 9.4 fill 3
+Q: Minimise $(x - 3)^2$ subject to $x \le 1$. Using the KKT conditions, find the multiplier $\lambda^*$.
+A: 4
+H: Here the constraint is active, so $x^* = 1$. Then use stationarity of $(x - 3)^2 + \lambda(x - 1)$.
+S: The unconstrained minimiser 3 violates $x \le 1$, so the constraint is active and $x^* = 1$. Stationarity: $2(x^* - 3) + \lambda^* = 0$, so $\lambda^* = 4 \ge 0$, which is dual feasible. Complementary slackness holds because $g(x^*) = 0$. The multiplier measures how hard the constraint pushes. Entered as `004`.
+
+=== q9-080 9.4 multi 2
+Q: Which of these are among the KKT conditions for a convex problem with inequality constraints $g_i \le 0$? Select all that apply.
+- [x] Stationarity: $\nabla f + \sum_i\lambda_i\nabla g_i + \sum_j\nu_j\nabla h_j = \mathbf{0}$
+- [x] Primal feasibility: $g_i(\mathbf{x}^*) \le 0$, $h_j(\mathbf{x}^*) = 0$
+- [x] Dual feasibility: $\lambda_i \ge 0$
+- [x] Complementary slackness: $\lambda_ig_i(\mathbf{x}^*) = 0$
+- [ ] $\lambda_i > 0$ for every $i$
+- [ ] $\nabla f(\mathbf{x}^*) = \mathbf{0}$
+H: Theorem 9.15 lists four conditions.
+S: The four KKT conditions are stationarity, primal feasibility, dual feasibility and complementary slackness.
+
+- Strict positivity of every $\lambda_i$ is wrong: inactive constraints have $\lambda_i = 0$.
+- $\nabla f = \mathbf{0}$ is only the unconstrained condition. With active constraints, $\nabla f$ is balanced by the constraint gradients instead.
+
+=== q9-081 9.4 fill 2
+Q: Minimise $x^2$ subject to $x \ge 3$. What is the optimal multiplier $\lambda^*$?
+A: 6
+H: Write the constraint as $3 - x \le 0$. The Lagrangian is $x^2 + \lambda(3 - x)$.
+S: The constraint is active, so $x^* = 3$. Stationarity: $2x^* - \lambda^* = 0$ gives $\lambda^* = 6$. Check with the dual: $q(\lambda) = \min_x[x^2 + \lambda(3 - x)] = 3\lambda - \lambda^2/4$, maximised at $\lambda = 6$ with $q = 18 - 9 = 9 = p^*$. Entered as `006`.
+
+=== q9-082 9.4 mcq 1
+Q: In the dual of the support vector machine, the training data appear only through dot products $\mathbf{x}_i\cdot\mathbf{x}_j$. Why does that matter?
+- [x] The dot products can be replaced by a kernel $k(\mathbf{x}_i, \mathbf{x}_j)$: the kernel trick
+- [ ] It makes the problem non-convex.
+- [ ] It removes the need for labels.
+- [ ] It makes the solution unique for any data.
+- [ ] It means only one training point matters.
+H: The Big Idea at the end of §9.4.
+S: Because only inner products enter, you can swap in any valid kernel and train a nonlinear classifier without computing feature vectors explicitly (Chapter 12).
+
+=== q9-083 9.4 mcq 2
+Q: In an SVM, complementary slackness implies which training points have **nonzero** multipliers?
+- [x] Only the points on the margin: the support vectors
+- [ ] All training points
+- [ ] Only misclassified points far from the boundary
+- [ ] Only the points farthest from the boundary
+- [ ] None of them
+H: $\lambda_ig_i = 0$: where is the constraint active?
+S: A point's multiplier can be nonzero only if its margin constraint is active, i.e. the point lies on (or inside) the margin. Points comfortably beyond the margin have $\lambda_i = 0$ and don't affect the solution. The support vectors determine the classifier.
+
+=== q9-084 9.4 mcq 2
+Q: The weak-duality proof shows $L(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu) \le f(\mathbf{x})$ for any feasible $\mathbf{x}$. Why does this hold?
+- [x] At a feasible point $g_i(\mathbf{x}) \le 0$ and $\lambda_i \ge 0$, so each $\lambda_ig_i \le 0$, and each $h_j(\mathbf{x}) = 0$.
+- [ ] Because $f$ is convex.
+- [ ] Because $\boldsymbol\nu \ge 0$.
+- [ ] Because Slater's condition holds.
+- [ ] Because $L$ is concave in $\mathbf{x}$.
+H: Look at the sign of each added term.
+S: For feasible $\mathbf{x}$, the inequality terms are $\le 0$ and the equality terms are exactly 0, so $L \le f$. No convexity or Slater condition is needed: weak duality holds for **every** problem. Strong duality is what needs those assumptions.
+
+=== q9-085 9.4 mcq 2
+Q: For a **non-convex** problem, how do the dual optimum $d^*$ and primal optimum $p^*$ compare?
+- [x] $d^* \le p^*$ still holds, but there may be a positive duality gap $p^* - d^*$.
+- [ ] $d^* = p^*$ always.
+- [ ] $d^* > p^*$.
+- [ ] The dual cannot be defined.
+- [ ] $d^* = -p^*$.
+H: Which duality theorem needs convexity?
+S: Weak duality ($d^* \le p^*$) holds for every problem. Strong duality ($d^* = p^*$) needs convexity plus a condition like Slater's. Without them the gap can be positive. The dual is still a convex problem, giving a lower bound.
+
+=== q9-086 9.4 mcq 1
+Q: How should the constraint $x_1 + x_2 \le 4$ be written in the standard form $g(\mathbf{x}) \le 0$?
+- [x] $g(\mathbf{x}) = x_1 + x_2 - 4$
+- [ ] $g(\mathbf{x}) = 4 - x_1 - x_2$
+- [ ] $g(\mathbf{x}) = x_1 + x_2 + 4$
+- [ ] $g(\mathbf{x}) = (x_1 + x_2)/4$
+- [ ] $h(\mathbf{x}) = x_1 + x_2 - 4$, as an equality
+H: Move everything to the left so that "$\le 0$" means feasible.
+S: $x_1 + x_2 \le 4 \iff x_1 + x_2 - 4 \le 0$. The reversed $4 - x_1 - x_2$ would encode $x_1 + x_2 \ge 4$, the opposite constraint. Getting the sign right matters because it decides the sign of the multiplier.
+
+=== q9-087 9.4 fill 2
+Q: Minimise $x^2 + y^2$ subject to $x + y = 4$. What is the optimal value $p^*$?
+A: 8
+H: By symmetry, or by stationarity, $x = y$.
+S: Stationarity of $x^2 + y^2 + \nu(x + y - 4)$ gives $2x + \nu = 0 = 2y + \nu$, so $x = y = 2$ and $p^* = 4 + 4 = 8$. Geometrically, this is the squared distance from the origin to the line, $(4/\sqrt2)^2 = 8$. Entered as `008`.
+
+=== q9-088 9.4 mcq 2
+Q: Why must the multipliers of **inequality** constraints satisfy $\lambda_i \ge 0$, while equality multipliers $\nu_j$ can have any sign?
+- [x] So that $\lambda_ig_i(\mathbf{x}) \le 0$ at every feasible point, making the Lagrangian a lower bound on $f$; for equalities $h_j = 0$, so any sign works.
+- [ ] Because inequality constraints are always active.
+- [ ] Because $g_i$ is always positive.
+- [ ] To make the Lagrangian convex in $\boldsymbol\lambda$.
+- [ ] It is an arbitrary convention.
+H: Look at the weak-duality argument.
+S: Feasible points have $g_i \le 0$. A positive $\lambda_i$ makes $\lambda_ig_i \le 0$, and a negative one could make it positive and break $L \le f$. Equality constraints vanish at feasible points, so the sign of $\nu_j$ doesn't matter there.
+
+=== q9-089 9.4 mcq 3
+Q: Project the point $(3, 3)$ onto the half-plane $x_1 + x_2 \le 2$, i.e. minimise $\|\mathbf{x} - (3, 3)\|^2$ subject to $x_1 + x_2 \le 2$. What is the solution?
+- [x] $(1, 1)$
+- [ ] $(3, 3)$
+- [ ] $(2, 0)$
+- [ ] $(0, 2)$
+- [ ] $(1.5, 1.5)$
+H: The point is infeasible ($6 > 2$), so the constraint is active. Move along the normal $(1, 1)$.
+S: $(3, 3)$ violates the constraint, so the projection lies on the line $x_1 + x_2 = 2$, reached by moving along the normal $(1, 1)$:
+$$\mathbf{x}^* = (3, 3) - t(1, 1), \qquad 6 - 2t = 2 \;\Rightarrow\; t = 2,$$
+giving $\mathbf{x}^* = (1, 1)$. KKT: stationarity $2(\mathbf{x}^* - (3,3)) + \lambda(1, 1) = \mathbf{0}$ gives $\lambda = 4 > 0$, consistent with an active constraint.
+
+=== q9-090 9.4 mcq 1
+Q: What does it mean for an inequality constraint $g_i(\mathbf{x}) \le 0$ to be **active** at $\mathbf{x}^*$?
+- [x] $g_i(\mathbf{x}^*) = 0$: the solution lies on the boundary of that constraint.
+- [ ] $g_i(\mathbf{x}^*) < 0$.
+- [ ] $\lambda_i^* = 0$.
+- [ ] The constraint is violated.
+- [ ] The constraint is an equality.
+H: Complementary slackness talks about active versus inactive constraints.
+S: Active means $g_i(\mathbf{x}^*) = 0$, holding with equality. Inactive constraints ($g_i < 0$) must have $\lambda_i^* = 0$ by complementary slackness. Active constraints may have $\lambda_i^* > 0$.
+
+=== q9-091 9.5 mcq 1
+Q: With matplotlib's axes interface, which call draws a histogram of `data` with 30 bins?
+- [x] `ax.hist(data, bins=30)`
+- [ ] `ax.plot(data, 30)`
+- [ ] `ax.scatter(data, bins=30)`
+- [ ] `plt.histogram(data, 30)`
+- [ ] `ax.bar(30, data)`
+H: §9.5's list of everyday calls.
+S: `ax.hist(data, bins=30)` draws a histogram. `ax.plot` draws lines and markers, and `ax.scatter` draws point clouds. The function is called `hist`, not `histogram`.
+
+=== q9-092 9.5 mcq 1
+Q: A training loss spans values from $10^3$ down to $10^{-3}$. How should you set the $y$-axis?
+- [x] Logarithmic, with `ax.set_yscale("log")` or `ax.semilogy(...)`
+- [ ] Linear, from 0 to 1000
+- [ ] Inverted
+- [ ] Remove the $y$-axis labels
+- [ ] Use `ax.hist` instead
+H: The contest tip on losses that span orders of magnitude.
+S: A log scale shows each order of magnitude equally, so linear convergence appears as a straight line, and divergence is obvious. On a linear axis, everything below about 1 would be squashed onto the $x$-axis.
+
+=== q9-093 9.5 mcq 2
+Q: What does this print?
+```python
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+fig, axes = plt.subplots(2, 3)
+print(axes.shape)
+```
+- [x] `(2, 3)`
+- [ ] `(3, 2)`
+- [ ] `6`
+- [ ] `(6,)`
+- [ ] `2`
+H: `plt.subplots(nrows, ncols)` returns a NumPy array of axes.
+S: `plt.subplots(2, 3)` returns a figure and a $2 \times 3$ array of axes objects, so `axes[i, j]` is the panel in row $i$, column $j$. (With a single row, as in `plt.subplots(1, 2)`, the array is 1-D.)
+
+=== q9-094 9.5 mcq 3
+Q: What does this print?
+```python
+g1, g2 = np.meshgrid(np.linspace(0, 1, 4), np.linspace(0, 1, 3))
+print(g1.shape)
+```
+- [x] `(3, 4)`
+- [ ] `(4, 3)`
+- [ ] `(4,)`
+- [ ] `(12,)`
+- [ ] `(4, 4)`
+H: `meshgrid(x, y)` makes arrays with one row per $y$-value and one column per $x$-value.
+S: With $x$ of length 4 and $y$ of length 3, `np.meshgrid` returns arrays of shape `(len(y), len(x)) = (3, 4)`. Rows correspond to $y$ and columns to $x$, which is the layout `ax.contour(X, Y, Z)` expects. The swap of order is a classic source of confusion.
+
+=== q9-095 9.5 mcq 1
+Q: What does `ax.contour(X, Y, Z)` draw?
+- [x] Level curves of the function whose values on the grid $(X, Y)$ are $Z$
+- [ ] A scatter plot of $X$ against $Y$
+- [ ] A histogram of $Z$
+- [ ] A 3-D surface
+- [ ] A bar chart
+H: Figure 9.1's left panel.
+S: `contour` draws lines of constant $Z$ (level sets) over the grid built with `np.meshgrid`. Overlaying a gradient-descent path on these contours shows the path cutting across level curves, perpendicular to them.
+
+=== q9-096 9.5 mcq 1
+Q: How do you put the label $x_1$, typeset as math, on an axis in matplotlib?
+- [x] `ax.set_xlabel("$x_1$")`
+- [ ] `ax.set_xlabel("x_1")`
+- [ ] `ax.xlabel = x_1`
+- [ ] `ax.set_xlabel(x_1)`
+- [ ] `ax.label("$$x_1$$")`
+H: Matplotlib accepts LaTeX math between dollar signs.
+S: Strings containing `$...$` are typeset as math by matplotlib's mathtext, so `"$x_1$"` renders as $x_1$. Without the dollar signs, the underscore shows literally.
+
+=== q9-097 9.5 mcq 1
+Q: Which matplotlib call is meant for a cloud of 2-D points?
+- [x] `ax.scatter(x, y)`
+- [ ] `ax.hist(x)`
+- [ ] `ax.contour(x, y)`
+- [ ] `ax.semilogy(y)`
+- [ ] `ax.legend(x, y)`
+H: One marker per point, no connecting lines.
+S: `ax.scatter(x, y)` draws a marker at each $(x_i, y_i)$. `ax.plot(x, y, "o")` also works, but `plot` connects points with lines by default, which is meaningless for unordered data.
+
+=== q9-098 9.5 mcq 2
+Q: What does `sns.heatmap(df.corr(), annot=True)` show?
+- [x] The correlation matrix of the numeric columns as a coloured grid, with each correlation written in its cell
+- [ ] A histogram of each column
+- [ ] A scatter plot of every pair of columns
+- [ ] The raw data values
+- [ ] A line plot of the correlations over time
+H: Figure 9.2, right panel.
+S: `df.corr()` computes the pairwise correlations, and `sns.heatmap` colours each entry. `annot=True` writes the numbers into the cells. It gives a fast visual check of which features move together.
+
+=== q9-099 9.5 mcq 2
+Q: In `sns.scatterplot(data=df, x="hours", y="score", hue="school")`, what does `hue="school"` do?
+- [x] It colours each point according to its value in the `school` column.
+- [ ] It sets the plot's background colour.
+- [ ] It filters to one school.
+- [ ] It adds a regression line per school.
+- [ ] It sorts the points by school.
+H: seaborn works directly with DataFrame columns.
+S: `hue` maps a categorical column to colours, so points from different schools are distinguished and a legend is added automatically. It is the easiest way to compare groups in one scatter plot.
+
+=== q9-100 9.5 mcq 1
+Q: You want to compare the **distribution** of scores across several schools. Which seaborn functions are designed for that?
+- [x] `sns.boxplot` or `sns.violinplot`
+- [ ] `sns.heatmap`
+- [ ] `sns.lineplot`
+- [ ] `sns.pairplot` of a single column
+- [ ] `plt.subplots`
+H: The book's list after Figure 9.2.
+S: Box plots (median, quartiles, outliers) and violin plots (full density shape) compare distributions across categorical groups. Heatmaps show matrices, and line plots show trends such as training curves.
+
+=== q9-101 9.5 mcq 1
+Q: How do you save a matplotlib figure `fig` to a PDF file?
+- [x] `fig.savefig("plot.pdf")`
+- [ ] `plt.show("plot.pdf")`
+- [ ] `fig.export("plot.pdf")`
+- [ ] `ax.save("plot.pdf")`
+- [ ] `fig.write_pdf()`
+H: The book's last line in the gradient-descent plotting code.
+S: `fig.savefig(filename)` writes the figure, and the format is inferred from the extension (pdf, png, svg). `plt.show()` only displays it.
+
+=== q9-102 9.5 multi 1
+Q: According to the book's contest tip, which practices make a plot "finished"? Select all that apply.
+- [x] Label every axis, with units
+- [x] Use a log scale for losses that span orders of magnitude
+- [x] Add a legend when there is more than one line
+- [ ] Remove axis labels to reduce clutter
+- [ ] Use as many colours as possible
+H: "A plot that cannot be read without the code is not finished."
+S: Labelled axes with units, log scales where values span orders of magnitude, and legends for multiple lines make a plot readable on its own. Removing labels or adding gratuitous colours does the opposite.
+
+=== q9-103 9.5 mcq 2
+Q: You call `ax.plot(steps, train_loss)` and `ax.plot(steps, val_loss)`, then `ax.legend()`, but the legend is empty. What is missing?
+- [x] A `label=` argument in each `ax.plot` call, e.g. `label="train"`
+- [ ] A call to `plt.show()` before `ax.legend()`
+- [ ] A log scale
+- [ ] `ax.set_title`
+- [ ] A second figure
+H: The legend collects the labels attached to each line.
+S: `ax.legend()` lists the lines that have a `label`. Without labels it has nothing to show. The book's code writes `label=f"lr = {lr}"` in each `plot` call for exactly this reason.
+
+=== q9-104 9.5 mcq 1
+Q: What does `sns.pairplot(df)` produce?
+- [x] A grid of scatter plots for every pair of numeric columns, with each column's distribution on the diagonal
+- [ ] One scatter plot of the first two columns
+- [ ] A correlation heatmap
+- [ ] A box plot per column
+- [ ] A 3-D plot
+H: It shows "all pairwise scatter plots".
+S: `pairplot` builds a matrix of panels: off-diagonal panels plot column $i$ against column $j$, and diagonal panels show each column's distribution. It is a quick exploratory overview of a small dataset.
+
+=== q9-105 9.5 fill 2
+Q: What number does this print?
+```python
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+fig, axes = plt.subplots(3, 4)
+print(axes.size)
+```
+A: 12
+H: `axes` is a NumPy array of shape `(3, 4)`.
+S: A $3 \times 4$ grid has 12 axes objects, so `axes.size` is 12. Loop over them with `for ax in axes.ravel():`. Entered as `012`.
+
+=== q9-106 9.5 mcq 2
+Q: After `fig, axes = plt.subplots(2, 2)`, which expression is the **bottom-left** panel?
+- [x] `axes[1, 0]`
+- [ ] `axes[0, 1]`
+- [ ] `axes[1, 1]`
+- [ ] `axes[2, 1]`
+- [ ] `axes[0][0]`
+H: `axes[row, column]`, with rows counted from the top.
+S: Row 1 is the bottom row and column 0 is the left column, so it is `axes[1, 0]`. `axes[0, 1]` is top-right, `axes[1, 1]` is bottom-right, and `axes[0][0]` is top-left.
