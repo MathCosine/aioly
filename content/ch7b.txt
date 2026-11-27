@@ -1,0 +1,501 @@
+# Chapter 7 — Multivariable and Matrix Calculus (7.4–7.6). Snippets assume `import numpy as np`.
+
+=== q7-051 7.4 mcq 1
+Q: For $\mathbf{a} = (3, -1, 2)$, what is $\nabla_{\mathbf{x}}(\mathbf{a}^\top\mathbf{x})$?
+- [x] $(3, -1, 2)$
+- [ ] $\mathbf{x}$
+- [ ] $(3, -1, 2)^\top\mathbf{x}$
+- [ ] $(6, -2, 4)$
+- [ ] $4$
+H: $\mathbf{a}^\top\mathbf{x} = 3x_1 - x_2 + 2x_3$.
+S: Each partial derivative picks out a coefficient: $\partial/\partial x_k(\sum_i a_ix_i) = a_k$. So $\nabla(\mathbf{a}^\top\mathbf{x}) = \mathbf{a} = (3, -1, 2)$, independent of $\mathbf{x}$. This is the vector analogue of $\frac{d}{dx}(ax) = a$.
+
+=== q7-052 7.4 mcq 2
+Q: For the symmetric $A = \begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}$, what is $\nabla_{\mathbf{x}}(\mathbf{x}^\top A\mathbf{x})$ at $\mathbf{x} = (1, 1)$?
+- [x] $(6, 8)$
+- [ ] $(3, 4)$
+- [ ] $(4, 6)$
+- [ ] $7$
+- [ ] $(12, 16)$
+H: For symmetric $A$, $\nabla(\mathbf{x}^\top A\mathbf{x}) = 2A\mathbf{x}$.
+S: $A\mathbf{x} = (3, 4)$, so $\nabla = 2A\mathbf{x} = (6, 8)$. This mirrors $\frac{d}{dx}(ax^2) = 2ax$. $(3, 4)$ forgets the factor 2, and $7$ is the value $\mathbf{x}^\top A\mathbf{x}$, not its gradient.
+
+=== q7-053 7.4 mcq 2
+Q: For the **non-symmetric** $A = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$, what is $\nabla_{\mathbf{x}}(\mathbf{x}^\top A\mathbf{x})$ at $\mathbf{x} = (1, 1)$?
+- [x] $(4, 4)$
+- [ ] $(6, 2)$
+- [ ] $(3, 1)$
+- [ ] $(2, 2)$
+- [ ] $(1, 3)$
+H: In general, $\nabla(\mathbf{x}^\top A\mathbf{x}) = (A + A^\top)\mathbf{x}$.
+S: $A + A^\top = \begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$, so $\nabla = (4, 4)$. Check directly: $\mathbf{x}^\top A\mathbf{x} = x_1^2 + 2x_1x_2 + x_2^2$ has gradient $(2x_1 + 2x_2,\; 2x_1 + 2x_2) = (4, 4)$.
+
+The wrong formula $2A\mathbf{x}$ would give $(6, 2)$. Only the symmetric part of $A$ matters in a quadratic form.
+
+=== q7-054 7.4 fill 1
+Q: What is the sum of the entries of $\nabla_{\mathbf{x}}\|\mathbf{x}\|^2$ at $\mathbf{x} = (1, 2, 3)$?
+A: 12
+H: $\nabla\|\mathbf{x}\|^2 = 2\mathbf{x}$.
+S: $\|\mathbf{x}\|^2 = \sum_i x_i^2$ has $\partial/\partial x_k = 2x_k$, so $\nabla = 2\mathbf{x} = (2, 4, 6)$, with sum 12. Entered as `012`.
+
+=== q7-055 7.4 mcq 2
+Q: What is $\nabla_{\mathbf{x}}\|B\mathbf{x} - \mathbf{b}\|^2$ at $\mathbf{x} = (3, 0)$, for $B = I_2$ and $\mathbf{b} = (1, 1)$?
+- [x] $(4, -2)$
+- [ ] $(2, -1)$
+- [ ] $(5, 1)$
+- [ ] $(6, 0)$
+- [ ] $(-4, 2)$
+H: $\nabla\|B\mathbf{x} - \mathbf{b}\|^2 = 2B^\top(B\mathbf{x} - \mathbf{b})$.
+S: The residual is $B\mathbf{x} - \mathbf{b} = (3, 0) - (1, 1) = (2, -1)$, so $\nabla = 2I^\top(2, -1) = (4, -2)$. Following it downhill moves $\mathbf{x}$ toward $\mathbf{b}$, where the gradient vanishes.
+
+=== q7-056 7.4 mcq 2
+Q: For $f(W) = \mathbf{a}^\top W\mathbf{b}$ with $\mathbf{a} = (1, 2)$ and $\mathbf{b} = (3, 0, 1)$, what is $\nabla_W f$?
+- [x] $\begin{bmatrix} 3 & 0 & 1 \\ 6 & 0 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 6 \\ 0 & 0 \\ 1 & 2 \end{bmatrix}$
+- [ ] $5$
+- [ ] $\begin{bmatrix} 1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 3 & 0 & 1 \\ 3 & 0 & 1 \end{bmatrix}$
+H: Example 7.12(a): $\nabla_W\,\mathbf{a}^\top W\mathbf{b} = \mathbf{a}\mathbf{b}^\top$.
+S: $f = \sum_{i,j}a_iw_{ij}b_j$, so $\partial f/\partial w_{ij} = a_ib_j$, which makes $\nabla_W f = \mathbf{a}\mathbf{b}^\top$:
+$$\begin{bmatrix} 1 \\ 2 \end{bmatrix}\begin{bmatrix} 3 & 0 & 1 \end{bmatrix} = \begin{bmatrix} 3 & 0 & 1 \\ 6 & 0 & 2 \end{bmatrix}.$$
+It has the shape of $W$, $2 \times 3$. The $3 \times 2$ option is the transpose.
+
+=== q7-057 7.4 mcq 1
+Q: $X \in \mathbb{R}^{n \times d}$, $W \in \mathbb{R}^{d \times k}$ and $Y \in \mathbb{R}^{n \times k}$. What is $\nabla_W\|XW - Y\|_F^2$?
+- [x] $2X^\top(XW - Y)$, of shape $d \times k$
+- [ ] $2(XW - Y)X^\top$, of shape $n \times n$
+- [ ] $2X(XW - Y)$
+- [ ] $2(XW - Y)$, of shape $n \times k$
+- [ ] $2X^\top X$, of shape $d \times d$
+H: Example 7.12(b). Check the shape.
+S: The differential method gives $\nabla_W f = 2X^\top(XW - Y)$, of shape $(d \times n)(n \times k) = d \times k$, the shape of $W$. It is the matrix version of $\nabla\|B\mathbf{x} - \mathbf{b}\|^2 = 2B^\top(B\mathbf{x} - \mathbf{b})$. Matching shapes rules out every other option.
+
+=== q7-058 7.4 mcq 3
+Q: Use the differential method on $f(W) = \operatorname{tr}(AW)$ for a fixed square $A$. What is $\nabla_W f$?
+- [x] $A^\top$
+- [ ] $A$
+- [ ] $W$
+- [ ] $\operatorname{tr}(A)I$
+- [ ] $AW$
+H: $f(W + dW) - f(W) = \operatorname{tr}(A\,dW)$. Match it to $\operatorname{tr}(G^\top dW)$.
+S: $f$ is linear, so $f(W + dW) - f(W) = \operatorname{tr}(A\,dW)$ exactly. Theorem 7.11 wants the form $\operatorname{tr}(G^\top dW)$, so $G^\top = A$, i.e. $G = A^\top$.
+
+Check entrywise: $\operatorname{tr}(AW) = \sum_{i,j}a_{ji}w_{ij}$, so $\partial f/\partial w_{ij} = a_{ji} = (A^\top)_{ij}$.
+
+=== q7-059 7.4 mcq 2
+Q: What is $\nabla_W\operatorname{tr}(W^\top W)$?
+- [x] $2W$
+- [ ] $W$
+- [ ] $2W^\top$
+- [ ] $W^\top W$
+- [ ] $\operatorname{tr}(W)I$
+H: $\operatorname{tr}(W^\top W) = \|W\|_F^2 = \sum_{i,j}w_{ij}^2$.
+S: $\operatorname{tr}(W^\top W) = \sum_{i,j}w_{ij}^2$, so $\partial/\partial w_{ij} = 2w_{ij}$ and $\nabla = 2W$. This is the matrix version of $\nabla\|\mathbf{x}\|^2 = 2\mathbf{x}$: weight decay adds $2\lambda W$ to the gradient.
+
+=== q7-060 7.4 mcq 2
+Q: What is $\nabla\operatorname{LSE}(\mathbf{z})$ at $\mathbf{z} = (0, 0, \ln 2)$, where $\operatorname{LSE}(\mathbf{z}) = \log\sum_j e^{z_j}$?
+- [x] $(0.25,\; 0.25,\; 0.5)$
+- [ ] $(1, 1, 2)$
+- [ ] $(0, 0, \ln 2)$
+- [ ] $(\tfrac13, \tfrac13, \tfrac13)$
+- [ ] $(0.5,\; 0.5,\; 1)$
+H: Proposition 7.13(a): the gradient of log-sum-exp is the softmax.
+S: $\nabla\operatorname{LSE} = \operatorname{softmax}(\mathbf{z})$. Here $e^{\mathbf{z}} = (1, 1, 2)$, which sums to 4, so the softmax is $(0.25, 0.25, 0.5)$. A softmax always sums to 1, which rules out the unnormalised options.
+
+=== q7-061 7.4 fill 2
+Q: A classifier outputs softmax probabilities $\mathbf{p} = (0.2, 0.7, 0.1)$, and the correct class is the **second** one. Let $\mathbf{g} = \nabla_{\mathbf{z}}\ell$ be the gradient of the cross-entropy loss with respect to the scores. Enter $100\sum_i|g_i|$.
+A: 60
+H: Softmax plus cross-entropy gives prediction minus truth.
+S: $\mathbf{g} = \mathbf{p} - \mathbf{y} = (0.2, 0.7, 0.1) - (0, 1, 0) = (0.2, -0.3, 0.1)$. So $\sum|g_i| = 0.6$, and $100 \times 0.6 = 60$, entered as `060`.
+
+Gradient descent will push the correct score up (its gradient is negative) and the others down. The components of $\mathbf{p} - \mathbf{y}$ always sum to 0.
+
+=== q7-062 7.4 mcq 1
+Q: What is $\operatorname{softmax}(1000, 1000)$, mathematically?
+- [x] $(0.5, 0.5)$
+- [ ] $(1, 1)$
+- [ ] `nan`, because $e^{1000}$ overflows
+- [ ] $(1000, 1000)$
+- [ ] $(0, 0)$
+H: Softmax is unchanged by subtracting a constant from every score.
+S: $\operatorname{softmax}(\mathbf{z} - c\mathbf{1}) = \operatorname{softmax}(\mathbf{z})$, so this equals $\operatorname{softmax}(0, 0) = (0.5, 0.5)$. A naive implementation computes $e^{1000} = \infty$ and returns `nan`. That is why stable code subtracts $\max_i z_i$ first. The mathematical value is perfectly fine.
+
+=== q7-063 7.4 mcq 2
+Q: What is the softmax Jacobian $J = \operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$ when $\mathbf{p} = (0.5, 0.5)$?
+- [x] $\begin{bmatrix} 0.25 & -0.25 \\ -0.25 & 0.25 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.5 & 0 \\ 0 & 0.5 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.25 & 0.25 \\ 0.25 & 0.25 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.5 & -0.5 \\ -0.5 & 0.5 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 0.25 & 0 \\ 0 & 0.25 \end{bmatrix}$
+H: $\partial p_i/\partial z_j = p_i(\delta_{ij} - p_j)$.
+S: The diagonal entries are $p_i(1 - p_i) = 0.25$, and the off-diagonal entries are $-p_ip_j = -0.25$. So
+$$J = \begin{bmatrix} 0.25 & -0.25 \\ -0.25 & 0.25 \end{bmatrix}.$$
+Raising one score raises its own probability and lowers the other by the same amount, because the probabilities must still sum to 1.
+
+=== q7-064 7.4 mcq 3
+Q: For the softmax Jacobian $J = \operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$ (with $\sum_i p_i = 1$), what does each **column** sum to?
+- [x] $0$
+- [ ] $1$
+- [ ] $p_j$
+- [ ] $1 - p_j$
+- [ ] It depends on $\mathbf{p}$.
+H: Differentiate $\sum_i p_i = 1$ with respect to $z_j$.
+S: Since $\sum_i p_i(\mathbf{z}) = 1$ for all $\mathbf{z}$, differentiating gives $\sum_i\partial p_i/\partial z_j = 0$: every column sums to 0. Directly, $\sum_i p_i(\delta_{ij} - p_j) = p_j - p_j\sum_ip_i = 0$. Since $J$ is symmetric, its rows also sum to 0, so $J\mathbf{1} = \mathbf{0}$.
+
+=== q7-065 7.4 mcq 2
+Q: Using the stable formula $\operatorname{LSE}(\mathbf{z}) = m + \log\sum_j e^{z_j - m}$ with $m = \max_j z_j$, what is $\operatorname{LSE}(1000, 1000)$?
+- [x] $1000 + \ln 2 \approx 1000.693$
+- [ ] $1000$
+- [ ] $2000$
+- [ ] $\infty$
+- [ ] $\ln 2000$
+H: Subtract $m = 1000$ from both scores.
+S: With $m = 1000$: $\operatorname{LSE} = 1000 + \log(e^0 + e^0) = 1000 + \ln 2 \approx 1000.693$. The naive formula would overflow to $\infty$. In general, LSE is a "soft maximum": slightly above $\max_j z_j$.
+
+=== q7-066 7.4 mcq 1
+Q: A classifier gives the correct class probability $p_c = 0.25$. What is the cross-entropy loss $\ell = -\log p_c$?
+- [x] $\ln 4 \approx 1.386$
+- [ ] $0.25$
+- [ ] $0.75$
+- [ ] $-1.386$
+- [ ] $4$
+H: Natural logarithm.
+S: $\ell = -\ln 0.25 = \ln 4 \approx 1.386$. The loss is 0 when $p_c = 1$ and grows without bound as $p_c \to 0$, which punishes confident wrong predictions heavily.
+
+=== q7-067 7.4 mcq 3
+Q: Let $f(W) = \|W\|_F^2 + \operatorname{tr}(C^\top W)$ for a fixed matrix $C$ of the same shape as $W$. Where is $\nabla_W f = 0$?
+- [x] $W = -\tfrac12 C$
+- [ ] $W = C$
+- [ ] $W = -C$
+- [ ] $W = \tfrac12 C^\top$
+- [ ] $W = 0$
+H: $\nabla\|W\|_F^2 = 2W$ and $\nabla\operatorname{tr}(C^\top W) = C$.
+S: Using $\operatorname{tr}(C^\top(W + dW)) = \operatorname{tr}(C^\top W) + \operatorname{tr}(C^\top dW)$, the differential method gives $\nabla\operatorname{tr}(C^\top W) = C$. Together with $\nabla\|W\|_F^2 = 2W$:
+$$\nabla f = 2W + C = 0 \;\Longrightarrow\; W = -\tfrac12 C.$$
+This is just completing the square entrywise: $w^2 + cw$ is minimised at $w = -c/2$.
+
+=== q7-068 7.4 multi 2
+Q: Which gradient identities are correct for vectors $\mathbf{x}, \mathbf{a} \in \mathbb{R}^n$? Select all that apply.
+- [x] $\nabla(\mathbf{x}^\top\mathbf{x}) = 2\mathbf{x}$
+- [x] $\nabla(\mathbf{a}^\top\mathbf{x}) = \mathbf{a}$
+- [x] $\nabla(\mathbf{x}^\top A\mathbf{x}) = 2A\mathbf{x}$ when $A$ is symmetric
+- [ ] $\nabla(\mathbf{x}^\top A\mathbf{x}) = 2A\mathbf{x}$ for every square $A$
+- [ ] $\nabla\|\mathbf{x}\| = \mathbf{x}$ for $\mathbf{x} \ne \mathbf{0}$
+H: For $\|\mathbf{x}\| = (\mathbf{x}^\top\mathbf{x})^{1/2}$, use the chain rule.
+S: The first three are Proposition 7.10.
+
+- For general $A$ the gradient is $(A + A^\top)\mathbf{x}$, which equals $2A\mathbf{x}$ only when $A$ is symmetric.
+- $\nabla\|\mathbf{x}\| = \frac{1}{2\|\mathbf{x}\|}\cdot 2\mathbf{x} = \mathbf{x}/\|\mathbf{x}\|$, a unit vector, not $\mathbf{x}$.
+
+=== q7-069 7.4 fill 2
+Q: Let $f(\mathbf{x}) = (\mathbf{a}^\top\mathbf{x})^2$ with $\mathbf{a} = (1, 2)$. Compute $\nabla f$ at $\mathbf{x} = (3, 1)$ and enter the sum of its two entries.
+A: 30
+H: Chain rule: the outer function $u^2$, the inner $u = \mathbf{a}^\top\mathbf{x}$.
+S: $\nabla f = 2(\mathbf{a}^\top\mathbf{x})\,\mathbf{a}$. At $(3, 1)$, $\mathbf{a}^\top\mathbf{x} = 3 + 2 = 5$, so $\nabla f = 10\,(1, 2) = (10, 20)$, with sum $30$. Equivalently, $f = \mathbf{x}^\top(\mathbf{a}\mathbf{a}^\top)\mathbf{x}$, whose gradient is $2\mathbf{a}\mathbf{a}^\top\mathbf{x}$. Entered as `030`.
+
+=== q7-070 7.4 mcq 2
+Q: Let $f(\mathbf{x}) = \tfrac12\mathbf{x}^\top A\mathbf{x} + \mathbf{b}^\top\mathbf{x}$ with $A = \begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$ and $\mathbf{b} = (-2, -8)$. Where is $\nabla f = \mathbf{0}$?
+- [x] $(1, 2)$
+- [ ] $(-1, -2)$
+- [ ] $(2, 8)$
+- [ ] $(4, 32)$
+- [ ] $(0, 0)$
+H: $\nabla f = A\mathbf{x} + \mathbf{b}$ for symmetric $A$.
+S: $\nabla f = A\mathbf{x} + \mathbf{b} = (2x_1 - 2,\; 4x_2 - 8) = \mathbf{0}$ gives $\mathbf{x} = (1, 2)$, i.e. $\mathbf{x}^* = -A^{-1}\mathbf{b}$. $A$ is PD, so this is the global minimum. The factor $\tfrac12$ cancels the 2 from $\nabla(\mathbf{x}^\top A\mathbf{x}) = 2A\mathbf{x}$.
+
+=== q7-071 7.5 mcq 1
+Q: What is the Hessian of $f(x, y) = x^2y$ at $(1, 2)$?
+- [x] $\begin{bmatrix} 4 & 2 \\ 2 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2 & 2 \\ 2 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & 1 \\ 1 & 0 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 2y & 2x \\ 2x & 0 \end{bmatrix}$
+- [ ] $(4, 1)$
+H: $f_{xx} = 2y$, $f_{xy} = 2x$, $f_{yy} = 0$.
+S: $\nabla f = (2xy,\; x^2)$. Differentiating again gives $f_{xx} = 2y$, $f_{xy} = f_{yx} = 2x$ and $f_{yy} = 0$. At $(1, 2)$, $\nabla^2 f = \begin{bmatrix} 4 & 2 \\ 2 & 0 \end{bmatrix}$. The symbolic option was not evaluated at the point, and $(4, 1)$ is the gradient there.
+
+=== q7-072 7.5 mcq 1
+Q: Why is the Hessian of a function with continuous second partial derivatives symmetric?
+- [x] The order of differentiation doesn't matter: $\partial^2 f/\partial x_i\partial x_j = \partial^2 f/\partial x_j\partial x_i$ (Clairaut's theorem).
+- [ ] Because every gradient is symmetric.
+- [ ] Because the Hessian is a Gram matrix.
+- [ ] Because $f$ must be convex.
+- [ ] It isn't; Hessians are usually non-symmetric.
+H: Definition 7.14.
+S: Clairaut's (Schwarz's) theorem says mixed partial derivatives commute when they are continuous, so $(\nabla^2 f)_{ij} = (\nabla^2 f)_{ji}$. That symmetry is what lets us use the spectral theorem and eigenvalue tests on Hessians. Convexity is a separate property.
+
+=== q7-073 7.5 mcq 2
+Q: $f(x, y) = x^2 + 4xy + y^2$ has a critical point at the origin. What kind?
+- [x] A saddle point
+- [ ] A strict local minimum
+- [ ] A strict local maximum
+- [ ] The test is inconclusive.
+- [ ] It is not a critical point.
+H: The Hessian is $\begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}$. Look at its determinant.
+S: $\nabla f = (2x + 4y,\; 4x + 2y)$ vanishes at 0. The Hessian $\begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}$ has $\det = 4 - 16 = -12 < 0$, so its eigenvalues have opposite signs (6 and $-2$): a **saddle**. Along $y = -x$, $f = x^2 - 4x^2 + x^2 = -2x^2$ decreases, while along $y = x$ it increases.
+
+=== q7-074 7.5 mcq 2
+Q: Classify the critical point at the origin of $f(x, y) = 3x^2 + 2xy + y^2$.
+- [x] A strict local minimum
+- [ ] A strict local maximum
+- [ ] A saddle point
+- [ ] The test is inconclusive.
+- [ ] There is no critical point.
+H: Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$.
+S: The Hessian has $\operatorname{tr} = 8 > 0$ and $\det = 12 - 4 = 8 > 0$, so both eigenvalues are positive: PD, hence a strict local minimum (Theorem 7.15). Since $f$ is a quadratic with PD Hessian, it is in fact the global minimum.
+
+=== q7-075 7.5 mcq 2
+Q: Classify the critical point at the origin of $f(x, y) = -x^2 - y^2 + xy$.
+- [x] A strict local maximum
+- [ ] A strict local minimum
+- [ ] A saddle point
+- [ ] The test is inconclusive.
+- [ ] Not a critical point
+H: Hessian $\begin{bmatrix} -2 & 1 \\ 1 & -2 \end{bmatrix}$.
+S: The Hessian has $\operatorname{tr} = -4$ and $\det = 4 - 1 = 3 > 0$, so both eigenvalues are negative ($-1$ and $-3$). It is negative definite, so the origin is a strict local maximum.
+
+=== q7-076 7.5 mcq 3
+Q: $f(x, y) = x^2 + y^3$ has a critical point at the origin. What is true?
+- [x] The Hessian test is inconclusive, and the origin is **not** a local minimum.
+- [ ] The Hessian is PD, so the origin is a local minimum.
+- [ ] The Hessian has eigenvalues of both signs, so it is a saddle by the test.
+- [ ] The origin is a local maximum.
+- [ ] The origin is not a critical point.
+H: The Hessian at 0 is $\operatorname{diag}(2, 0)$. Then look along the $y$-axis.
+S: $\nabla f = (2x, 3y^2)$ vanishes at 0, and $\nabla^2 f(0) = \operatorname{diag}(2, 0)$ is only PSD. Theorem 7.15 says the test is then **inconclusive**.
+
+Settle it directly: along the $y$-axis, $f(0, y) = y^3$ is negative for $y < 0$. So points arbitrarily close to the origin have $f < f(0) = 0$, and it is not a local minimum. (It is not a maximum either, since $f(x, 0) = x^2 > 0$.)
+
+=== q7-077 7.5 fill 2
+Q: $f(x, y) = x^3 + y^3 - 3xy$ has a critical point at $(1, 1)$. What is $\det\nabla^2 f(1, 1)$?
+A: 27
+H: $f_{xx} = 6x$, $f_{yy} = 6y$, $f_{xy} = -3$.
+S: The Hessian is $\begin{bmatrix} 6x & -3 \\ -3 & 6y \end{bmatrix} = \begin{bmatrix} 6 & -3 \\ -3 & 6 \end{bmatrix}$ at $(1, 1)$, with $\det = 36 - 9 = 27$, entered as `027`. Since $\det > 0$ and $f_{xx} > 0$, it is PD, so $(1, 1)$ is a strict local minimum. (Check that it is critical: $\nabla f = (3x^2 - 3y,\; 3y^2 - 3x) = \mathbf{0}$ there.)
+
+=== q7-078 7.5 mcq 3
+Q: The same $f(x, y) = x^3 + y^3 - 3xy$ also has a critical point at $(0, 0)$. Classify it.
+- [x] A saddle point
+- [ ] A strict local minimum
+- [ ] A strict local maximum
+- [ ] The test is inconclusive.
+- [ ] It is a global minimum.
+H: Hessian at the origin: $\begin{bmatrix} 0 & -3 \\ -3 & 0 \end{bmatrix}$.
+S: At $(0,0)$ the Hessian $\begin{bmatrix} 0 & -3 \\ -3 & 0 \end{bmatrix}$ has $\det = -9 < 0$, i.e. eigenvalues $\pm 3$: a saddle. Along $y = x$, $f = 2x^3 - 3x^2 < 0$ for small $x \ne 0$, while along $y = -x$, $f = 3x^2 > 0$. The function has no global minimum, since $f \to -\infty$ as $x = y \to -\infty$.
+
+=== q7-079 7.5 mcq 1
+Q: What is the Hessian of the least-squares loss $L(\mathbf{w}) = \tfrac12\|X\mathbf{w} - \mathbf{y}\|^2$, and what does it imply?
+- [x] $X^\top X$, which is PSD everywhere, so $L$ is convex and has no bad local minima
+- [ ] $X X^\top$, which can be indefinite
+- [ ] $2X^\top X$, which makes $L$ concave
+- [ ] $X^\top\mathbf{y}$, a vector
+- [ ] It depends on $\mathbf{w}$.
+H: Differentiate the gradient $X^\top(X\mathbf{w} - \mathbf{y})$ once more.
+S: $\nabla L = X^\top X\mathbf{w} - X^\top\mathbf{y}$, so $\nabla^2 L = X^\top X$, a constant Gram matrix and hence PSD. A function whose Hessian is PSD everywhere is convex, so every critical point (every solution of the normal equations) is a global minimum (Remark 7.17).
+
+=== q7-080 7.5 mcq 2
+Q: At a point, $f = 1$, $\nabla f = (1, 0)$ and $\nabla^2 f = \begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$. Use the second-order Taylor expansion to estimate $f$ after the step $\mathbf{h} = (0.1, 0.1)$.
+- [x] $1.13$
+- [ ] $1.1$
+- [ ] $1.16$
+- [ ] $1.06$
+- [ ] $1.3$
+H: $f + \nabla f^\top\mathbf{h} + \tfrac12\mathbf{h}^\top H\mathbf{h}$.
+S: $\nabla f^\top\mathbf{h} = 0.1$ and $\mathbf{h}^\top H\mathbf{h} = 2(0.01) + 4(0.01) = 0.06$. So
+$$f(\mathbf{x} + \mathbf{h}) \approx 1 + 0.1 + \tfrac12(0.06) = 1.13.$$
+Forgetting the $\tfrac12$ gives $1.16$, and first order alone gives $1.1$.
+
+=== q7-081 7.5 mcq 1
+Q: The Hessian of $f$ is the Jacobian of which function?
+- [x] The gradient $\nabla f$
+- [ ] $f$ itself
+- [ ] The directional derivative
+- [ ] The level-set function
+- [ ] $f^2$
+H: Differentiate twice.
+S: $(\nabla^2 f)_{ij} = \partial/\partial x_j(\partial f/\partial x_i)$: differentiate each component of the gradient with respect to each variable. That is exactly the Jacobian of the map $\mathbf{x} \mapsto \nabla f(\mathbf{x})$.
+
+=== q7-082 7.5 mcq 1
+Q: According to Remark 7.17, what kind of critical point is most common in high-dimensional deep-learning losses?
+- [x] Saddle points
+- [ ] Strict local minima
+- [ ] Strict local maxima
+- [ ] Global minima
+- [ ] Points where the Hessian is PD
+H: A minimum needs **all** Hessian eigenvalues positive.
+S: With millions of parameters, a critical point is a minimum only if every one of millions of Hessian eigenvalues is positive. Typically some are positive and some negative, which makes most critical points saddles. Least squares is different: its loss is convex, so there are no bad critical points at all.
+
+=== q7-083 7.5 mcq 2
+Q: For which functions is the second-order Taylor expansion $f(\mathbf{x} + \mathbf{h}) = f(\mathbf{x}) + \nabla f^\top\mathbf{h} + \tfrac12\mathbf{h}^\top\nabla^2 f\,\mathbf{h}$ **exact** for every $\mathbf{h}$?
+- [x] Quadratic functions $\tfrac12\mathbf{x}^\top A\mathbf{x} + \mathbf{b}^\top\mathbf{x} + c$
+- [ ] All convex functions
+- [ ] All functions with a PD Hessian
+- [ ] Exponential functions
+- [ ] Only linear functions
+H: For which $f$ are all third and higher derivatives zero?
+S: A quadratic has gradient $A\mathbf{x} + \mathbf{b}$ (for symmetric $A$) and constant Hessian $A$, with no higher-order terms, so the expansion holds exactly. Linear functions are a special case ($A = 0$), so "only linear" is too narrow. Convexity does not make the expansion exact.
+
+=== q7-084 7.5 fill 3
+Q: $f(x, y) = x^3 - 3x + y^3 - 12y$. How many of its critical points are **saddle points**?
+A: 2
+H: Solve $\nabla f = \mathbf{0}$, then use $\nabla^2 f = \operatorname{diag}(6x, 6y)$.
+S: $\nabla f = (3x^2 - 3,\; 3y^2 - 12) = \mathbf{0}$ gives $x = \pm1$ and $y = \pm2$: four critical points. The Hessian is $\operatorname{diag}(6x, 6y)$.
+
+- $(1, 2)$: both entries positive, a local minimum.
+- $(-1, -2)$: both negative, a local maximum.
+- $(1, -2)$ and $(-1, 2)$: mixed signs, **saddles**.
+
+So there are 2 saddles, entered as `002`.
+
+=== q7-085 7.5 mcq 1
+Q: What is the Hessian of $f(\mathbf{x}) = \|\mathbf{x}\|^2$ on $\mathbb{R}^n$?
+- [x] $2I_n$
+- [ ] $I_n$
+- [ ] $2\mathbf{x}$
+- [ ] $\mathbf{x}\mathbf{x}^\top$
+- [ ] $0$
+H: The gradient is $2\mathbf{x}$.
+S: $\nabla f = 2\mathbf{x}$, and its Jacobian is $2I_n$. This is PD, so $\mathbf{0}$ is the strict global minimum.
+
+=== q7-086 7.5 mcq 2
+Q: At a saddle point $\mathbf{x}^*$, the Hessian has an eigenvector $\mathbf{q}$ with eigenvalue $-3$. What happens to $f$ as you move from $\mathbf{x}^*$ a small distance along $\mathbf{q}$?
+- [x] $f$ decreases, by about $\tfrac12(-3)t^2\|\mathbf{q}\|^2$ for a step $t\mathbf{q}$.
+- [ ] $f$ increases.
+- [ ] $f$ stays exactly constant.
+- [ ] $f$ decreases linearly in $t$.
+- [ ] Nothing can be said.
+H: At a critical point the gradient term vanishes, leaving the quadratic term.
+S: At a critical point, $f(\mathbf{x}^* + t\mathbf{q}) - f(\mathbf{x}^*) \approx \tfrac12t^2\mathbf{q}^\top H\mathbf{q} = \tfrac12(-3)t^2\|\mathbf{q}\|^2 < 0$. So $f$ decreases quadratically (not linearly) along negative-curvature directions. Escaping saddles along such directions is what optimizers must do.
+
+=== q7-087 7.6 mcq 1
+Q: How does the error of the **forward** difference $\frac{f(x + h) - f(x)}{h}$ scale with $h$ (ignoring rounding)?
+- [x] $O(h)$
+- [ ] $O(h^2)$
+- [ ] $O(h^3)$
+- [ ] $O(1/h)$
+- [ ] It is exact.
+H: Expand $f(x + h)$ by Taylor to second order.
+S: $f(x + h) = f(x) + f'(x)h + \tfrac12f''(x)h^2 + \ldots$, so the forward difference equals $f'(x) + \tfrac12f''(x)h + O(h^2)$, an $O(h)$ error. The central difference cancels the $h^2$ terms and achieves $O(h^2)$.
+
+=== q7-088 7.6 mcq 2
+Q: Compute the central difference $\frac{f(x + h) - f(x - h)}{2h}$ for $f(x) = x^2$ at $x = 3$ with $h = 0.1$.
+- [x] $6$, exactly
+- [ ] $6.1$
+- [ ] $5.9$
+- [ ] $6.01$
+- [ ] $9$
+H: $(3.1)^2 = 9.61$ and $(2.9)^2 = 8.41$.
+S: $(9.61 - 8.41)/0.2 = 1.2/0.2 = 6 = f'(3)$, exactly. The central difference's error is $\tfrac16f'''(x)h^2$, and $f''' = 0$ for a quadratic. The forward difference would give $(9.61 - 9)/0.1 = 6.1$.
+
+=== q7-089 7.6 fill 2
+Q: Compute the **forward** difference $\frac{f(x + h) - f(x)}{h}$ for $f(x) = x^2$ at $x = 3$ with $h = 0.1$, and enter $10$ times the result.
+A: 61
+H: $(3.1)^2 = 9.61$.
+S: $(9.61 - 9)/0.1 = 6.1$, so $10 \times 6.1 = 61$, entered as `061`. The error $0.1 = \tfrac12f''(3)h = \tfrac12 \cdot 2 \cdot 0.1$ matches the $O(h)$ prediction exactly.
+
+=== q7-090 7.6 mcq 2
+Q: In the book's experiment, the central-difference error gets **worse** when $h$ shrinks below about $10^{-5}$. Why?
+- [x] $f(x + h)$ and $f(x - h)$ agree in almost all their digits, so subtracting them loses precision (cancellation).
+- [ ] The Taylor expansion stops being valid for small $h$.
+- [ ] The derivative changes when $h$ is small.
+- [ ] NumPy rounds $h$ to zero below $10^{-5}$.
+- [ ] Central differences only work for $h > 10^{-5}$.
+H: Floating-point numbers carry about 16 significant digits.
+S: The truncation error shrinks like $h^2$, but the rounding error behaves like $\epsilon/h$, with $\epsilon \approx 10^{-16}$. Subtracting two nearly equal numbers leaves only a few correct digits, and dividing by the tiny $2h$ amplifies the error. The best $h$ balances the two, around $10^{-5}$ for central differences.
+
+=== q7-091 7.6 mcq 1
+Q: What step size does the book recommend as a good default for central-difference gradient checks?
+- [x] $h \approx 10^{-5}$
+- [ ] $h = 10^{-15}$
+- [ ] $h = 0.1$
+- [ ] $h = 1$
+- [ ] The smallest positive float
+H: It balances truncation error against rounding error.
+S: Around $h = 10^{-5}$, the central difference's truncation error ($\sim h^2 = 10^{-10}$) and rounding error ($\sim 10^{-16}/h = 10^{-11}$) are both tiny. Much smaller $h$ suffers cancellation, and much larger $h$ suffers truncation.
+
+=== q7-092 7.6 mcq 1
+Q: You compare an analytic gradient with a numerical one and get a relative error of about $10^{-9}$. What should you conclude?
+- [x] The analytic gradient is almost certainly correct.
+- [ ] The analytic gradient is wrong.
+- [ ] Use a larger $h$ and try again.
+- [ ] The function is not differentiable.
+- [ ] The numerical gradient is wrong.
+H: The book's rule of thumb: about $10^{-7}$ or smaller is good; near 1 is wrong.
+S: Relative errors around $10^{-7}$ or below mean the two gradients agree to many digits, so the derivation is almost certainly right. Errors near 1 mean it is wrong. Values in between deserve a closer look, e.g. at a kink of ReLU or with a poor choice of $h$.
+
+=== q7-093 7.6 mcq 2
+Q: A model has $10^6$ parameters. Why should you never run `numerical_gradient` inside the training loop?
+- [x] It needs two loss evaluations per parameter, i.e. $2 \times 10^6$ forward passes per gradient.
+- [ ] It gives the wrong sign.
+- [ ] It only works for scalar parameters.
+- [ ] It changes the parameters.
+- [ ] It is less accurate than finite differences of the gradient.
+H: Count the function evaluations.
+S: Each parameter needs $f(\mathbf{x} + h\mathbf{e}_i)$ and $f(\mathbf{x} - h\mathbf{e}_i)$, so one gradient costs $2 \times 10^6$ full loss evaluations. Backpropagation gets the exact gradient for about the cost of one forward pass. Use gradient checking only on small test inputs, to validate a derivation once.
+
+=== q7-094 7.6 mcq 2
+Q: If you halve $h$ in a central difference (staying well above the rounding-error regime), roughly how does the error change?
+- [x] It is divided by about 4.
+- [ ] It is divided by about 2.
+- [ ] It is divided by about 8.
+- [ ] It doubles.
+- [ ] It stays the same.
+H: The error is $O(h^2)$.
+S: The central-difference error is $\tfrac16f'''(x)h^2 + O(h^4)$, so halving $h$ divides it by about $2^2 = 4$. The book's table shows the same law: dividing $h$ by 100 divides the error by $10^4$. A forward difference would only halve.
+
+=== q7-095 7.6 mcq 2
+Q: What does this print?
+```python
+f = lambda x: x ** 3
+h = 0.1
+print(round((f(1 + h) - f(1)) / h, 3), round((f(1 + h) - f(1 - h)) / (2 * h), 3))
+```
+- [x] `3.31 3.01`
+- [ ] `3.01 3.31`
+- [ ] `3.0 3.0`
+- [ ] `3.31 3.31`
+- [ ] `3.1 3.01`
+H: $1.1^3 = 1.331$ and $0.9^3 = 0.729$.
+S: The forward difference is $(1.331 - 1)/0.1 = 3.31$ (error $0.31$). The central difference is $(1.331 - 0.729)/0.2 = 3.01$ (error $0.01 = \tfrac16 \cdot 6 \cdot 0.01$, exactly the $\tfrac16f'''h^2$ term). The true derivative is $f'(1) = 3$. The central difference is 31 times more accurate here.
+
+=== q7-096 7.6 mcq 2
+Q: The book's `numerical_gradient` loops `for i in range(x.size)` and sets `e.flat[i] = h`. Why `.size` and `.flat` instead of `len(x)` and `e[i]`?
+- [x] So that the same code works when `x` is a matrix (or any shape), perturbing one entry at a time
+- [ ] Because `.flat` is faster than ordinary indexing
+- [ ] To avoid modifying `x`
+- [ ] Because `len` does not work on NumPy arrays
+- [ ] To compute all partial derivatives at once
+H: What does `len` return for a 2-D array?
+S: For a matrix, `len(x)` is the number of rows, and `e[i] = h` would set a whole row. `x.size` counts every entry, and `.flat[i]` indexes entry $i$ in flattened (row-major) order. So one entry is perturbed at a time, for arrays of any shape, and `grad` gets the shape of `x`.
+
+=== q7-097 7.6 mcq 3
+Q: The book defines `rel_error(a, b)` $= \|\mathbf{a} - \mathbf{b}\|/\max(\|\mathbf{a}\|, \|\mathbf{b}\|)$. Your analytic gradient is $(3, 4)$ and the numerical one is $(3, 4.5)$. About what is the relative error, and what does it suggest?
+- [x] About $0.09$: the analytic gradient is probably wrong
+- [ ] About $10^{-8}$: it is correct
+- [ ] About $0.5$: it is correct
+- [ ] About $0.1$: it is correct, since anything below 1 is fine
+- [ ] Exactly 0
+H: $\|\mathbf{a} - \mathbf{b}\| = 0.5$, and $\|\mathbf{b}\| = \sqrt{9 + 20.25}$.
+S: $\|\mathbf{a} - \mathbf{b}\| = 0.5$ and $\max(\|\mathbf{a}\|, \|\mathbf{b}\|) = \max(5, 5.408) = 5.408$, so the relative error is about $0.092$. A correct gradient gives $10^{-7}$ or less with central differences. $0.09$ means something in the derivation is off, here in the second component.
+
+=== q7-098 7.6 mcq 1
+Q: According to the book's contest tip, when should you use numerical gradient checking?
+- [x] On small test inputs, once, to confirm a hand-derived gradient before building on it
+- [ ] At every training step, instead of backpropagation
+- [ ] Only after training finishes
+- [ ] Never in the contest
+- [ ] Only for functions of one variable
+H: It is cheap only for small problems.
+S: Gradient checking costs two function evaluations per parameter. Run it on a small example to confirm that your analytic gradient is right, then use the analytic gradient for training. In the contest, this is a quick safety net for a derivation.
+
+=== q7-099 7.6 multi 2
+Q: Which statements about numerical gradient checking are true? Select all that apply.
+- [x] For the same $h$, the central difference is usually far more accurate than the forward difference.
+- [x] It costs two function evaluations per parameter (central difference).
+- [x] Making $h$ extremely small (e.g. $10^{-13}$) can make the estimate *worse*.
+- [ ] A correct gradient must match the numerical one to $10^{-16}$.
+- [ ] It is a good replacement for backpropagation during training.
+H: Think about truncation error, rounding error and cost.
+S: - The central error is $O(h^2)$ versus $O(h)$ for forward differences.
+- Each parameter needs $f(\mathbf{x} \pm h\mathbf{e}_i)$, two evaluations.
+- Tiny $h$ triggers cancellation.
+- Even a correct gradient only matches to about $10^{-7}$–$10^{-11}$, because the numerical estimate itself has error.
+- It is far too expensive for training; backprop does the job exactly and cheaply.
