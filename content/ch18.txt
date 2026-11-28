@@ -1,0 +1,340 @@
+# Chapter 18 — Contest Day: Format, Strategy, and Workflow
+# Format details follow the book's description of the 2027 rules; always check the official page.
+
+=== q18-001 18.1 fill 1
+Q: In Round 1 Part 1 (20 problems; $7.5$ for correct, $0$ for wrong, $1.5$ for blank), how many points does a contestant get for leaving **every** problem blank?
+A: 30
+H: Twenty blanks.
+S: $20\times1.5 = 30$ out of $150$. This is the floor that any answering strategy should beat.
+
+=== q18-002 18.1 mcq 1
+Q: How long are the two parts of Round 1?
+- [x] Part 1 (non-coding): 60 minutes. Part 2 (coding): 75 minutes.
+- [ ] Both 60 minutes
+- [ ] Part 1: 75 minutes. Part 2: 60 minutes.
+- [ ] Part 1: 90 minutes. Part 2: 120 minutes.
+- [ ] A single 3-hour session
+H: The book's format table.
+S: Part 1 has a 12:00–12:15 start window and closes at 1:15 p.m. sharp; Part 2 starts 1:30–1:45 and closes at 3:00 p.m. sharp (Eastern Time).
+
+=== q18-003 18.1 mcq 1
+Q: Where do you write and run code in Round 1 Part 2?
+- [x] In Google Colab, with tasks shown and answers or files submitted on contest.usaaio.org
+- [ ] Only inside the contest app, with no notebook
+- [ ] On your own installed Python, offline
+- [ ] On a GPU server provided by the contest
+- [ ] On paper
+H: Two websites are involved.
+S: The tasks and the submission box are on contest.usaaio.org; the work happens in Colab, on CPU only in Round 1.
+
+=== q18-004 18.1 mcq 2
+Q: According to the book, how does Round 2 differ from Round 1?
+- [x] It is by invitation, covers all syllabus topics (including the book's Parts IV and V), and some problems may need a GPU (Colab's L4)
+- [ ] It has no coding part
+- [ ] It is open to everyone and covers only Part I
+- [ ] It is a written proof exam only
+- [ ] It uses the same topics but no time limit
+H: "Same format, wider syllabus".
+S: Round 2 keeps the two-part format but tests the whole syllabus, including transformers and other later topics, and may allow GPU work.
+
+=== q18-005 18.1 mcq 2
+Q: In Part 1, what happens if you leave the contest app?
+- [x] App lockdown can lock you out, and only the proctor can remove a temporary lock
+- [ ] Nothing; you can switch freely
+- [ ] Your score is reset to zero immediately
+- [ ] You lose 1.5 points
+- [ ] The timer pauses
+H: Lockdown is enabled during Part 1.
+S: Stay in the app for the whole of Part 1. Losing minutes to a lock costs far more than anything you might look up.
+
+=== q18-006 18.1 mcq 2
+Q: During Part 2, two official documents are available: a guideline for submitting trained models and a cheat sheet on handling files. How should you treat them?
+- [x] Read both at the start; their instructions take precedence over general advice, including the book's
+- [ ] Ignore them if you know Colab well
+- [ ] Read them only if a submission fails
+- [ ] They apply only to Round 2
+- [ ] Follow the book's advice where they differ
+H: Official contest documents outrank textbooks.
+S: Formats, file names and upload procedures are set by the organizers and can change. A few minutes of reading at the start avoids a rejected submission at the end.
+
+=== q18-007 18.2 fill 2
+Q: You are $80\%$ sure of $15$ answers, have narrowed $2$ multiple-choice problems to two choices each (and will answer them), and leave $3$ blank. What is your expected Part 1 score?
+A: 102
+H: Expected points per answered problem: $7.5p$. Blank: $1.5$.
+S: $15\cdot0.8\cdot7.5 = 90$; $2\cdot0.5\cdot7.5 = 7.5$; $3\cdot1.5 = 4.5$. Total $102$.
+
+=== q18-008 18.2 mcq 1
+Q: On a five-choice problem you can confidently rule out **one** choice and have no preference among the other four. What should you do?
+- [x] Answer: expected $7.5\times0.25 = 1.875 > 1.5$
+- [ ] Leave it blank: $1.875 < 1.5$
+- [ ] It makes no difference
+- [ ] Answer only if you can rule out three
+- [ ] Leave it blank unless you are at least $50\%$ sure
+H: Compare $7.5p$ with $1.5$.
+S: With four equally likely choices, $p = 0.25 > 0.2$, so answering has the higher expected score. Ruling out even one choice makes a guess worthwhile.
+
+=== q18-009 18.2 fill 2
+Q: For a fill-in problem you have a rough estimate you believe is right with probability $0.3$. By how much does answering beat leaving it blank, in expected points? Give $100\times$ the difference.
+A: 75
+H: $7.5p - 1.5$.
+S: $7.5\cdot0.3 = 2.25$, minus $1.5$, gives $0.75$, so $75$. An estimate with a real chance is worth entering; a random three-digit number ($p = 0.001$) is not.
+
+=== q18-010 18.2 mcq 3
+Q: Suppose the rules were changed so that a correct answer earned $6$ points (blank still $1.5$, wrong still $0$). Above what probability $p$ of being right should you answer?
+- [x] $0.25$
+- [ ] $0.2$
+- [ ] $0.15$
+- [ ] $0.5$
+- [ ] $0.3$
+H: Solve $6p > 1.5$.
+S: $p > 1.5/6 = 0.25$. Then a blind guess among five ($p = 0.2$) would be worse than a blank, and you would need to rule out at least one choice. Always derive the threshold from the actual scoring rule.
+
+=== q18-011 18.2 mcq 3
+Q: In a hypothetical variant, a wrong answer **costs** $2$ points (correct $7.5$, blank $1.5$). Above what probability $p$ should you answer?
+- [x] About $0.37$
+- [ ] $0.2$
+- [ ] $0.27$
+- [ ] $0.5$
+- [ ] $0.15$
+H: Expected score of answering: $7.5p - 2(1 - p)$.
+S: $7.5p - 2 + 2p > 1.5 \iff 9.5p > 3.5 \iff p > 0.368$. Penalties for wrong answers raise the bar substantially. (The real Round 1 rule has no penalty, so the threshold is $0.2$.)
+
+=== q18-012 18.2 mcq 1
+Q: With 20 problems in 60 minutes, what time budget per problem does the book recommend?
+- [x] About three minutes, with a first pass for quick problems and a return to the hard ones
+- [ ] One minute each, strictly in order
+- [ ] Ten minutes each
+- [ ] Spend as long as needed on problem 1 before moving on
+- [ ] No budget; answer in order
+H: $60/20$.
+S: Three minutes each on average. A first pass collects the easy points; the remaining time goes to problems you can still make progress on.
+
+=== q18-013 18.2 mcq 2
+Q: A fill-in problem says "round to the nearest integer", and you compute $12.6$. What do you enter?
+- [x] `013`
+- [ ] `12.6`
+- [ ] `012`
+- [ ] `13`
+- [ ] `126`
+H: Fill-in answers are integers entered with exactly three digits.
+S: $12.6$ rounds to $13$, entered as `013`. In Python, `f"{n:03d}"` gives the three-digit form.
+
+=== q18-014 18.2 mcq 2
+Q: Your answer to a problem asking for a probability comes out as $1.4$. What should you do?
+- [x] Treat it as a sign of an error and recheck the work: probabilities lie in $[0, 1]$
+- [ ] Enter it; the grader accepts any number
+- [ ] Round it to $1$
+- [ ] Leave it blank immediately without checking
+- [ ] Divide by $2$
+H: The book's sanity checks.
+S: Impossible values (probabilities outside $[0, 1]$, negative variances, mismatched shapes, a loss that rises after a sensible gradient step) mean a mistake somewhere. A quick recheck is usually cheaper than a wrong answer.
+
+=== q18-015 18.2 mcq 2
+Q: Why does the book say never to guess a fill-in-the-blank answer at random?
+- [x] A random three-digit guess is right with probability $0.001$, worth $0.0075$ points on average, far below the $1.5$ for a blank
+- [ ] Wrong fill-in answers cost points
+- [ ] Fill-in answers are graded by hand
+- [ ] Blanks are worth more on fill-in problems
+- [ ] Random guesses are not allowed by the rules
+H: $7.5\times\frac{1}{1000}$.
+S: The expected value of a blind fill-in guess is essentially zero, so a blank is $200$ times better. Answer only with a computed value or an estimate that has a real chance.
+
+=== q18-016 18.3 mcq 1
+Q: What is Step 1 of the book's Part 2 workflow?
+- [x] Read the task to find the target, the grading metric and the required submission format, then inspect the data
+- [ ] Train the largest network that fits in memory
+- [ ] Tune hyperparameters
+- [ ] Submit an empty file
+- [ ] Write the final report
+H: Know what you are being graded on before modelling.
+S: The metric decides which model is "best" and the format decides whether your file is accepted. Then `shape`, `head`, missing values and class balance tell you what preprocessing you need.
+
+=== q18-017 18.3 mcq 2
+Q: In the practice data, $67.85\%$ of the labels are $0$. What does this tell you before any modelling?
+- [x] A model must beat about $68\%$ accuracy to be better than always predicting $0$
+- [ ] The data are balanced
+- [ ] Accuracy is the only sensible metric
+- [ ] The test set must also be $68\%$ zeros
+- [ ] A model with $68\%$ accuracy is excellent
+H: What does the majority baseline score?
+S: The `DummyClassifier(strategy="most_frequent")` baseline gets about $0.68$. Logistic regression ($0.716$) and gradient boosting ($0.733$) are only meaningful relative to that.
+
+=== q18-018 18.3 mcq 2
+Q: Why does the book use `StratifiedKFold` for the practice classification task?
+- [x] It keeps the class proportions the same in every fold, which matters when classes are imbalanced
+- [ ] It is faster than `KFold`
+- [ ] It removes the need for a pipeline
+- [ ] It balances the classes by duplicating examples
+- [ ] It is required for regression
+H: With $68\%$ zeros, a random fold could have noticeably more or fewer.
+S: Stratification gives each fold the same class balance as the whole set, so fold scores are comparable and less noisy.
+
+=== q18-019 18.3 mcq 2
+Q: What does the book's `ColumnTransformer` do?
+- [x] Applies median imputation + scaling to the numeric columns and most-frequent imputation + one-hot encoding to the categorical ones, then joins the results
+- [ ] Converts all columns to strings
+- [ ] Drops categorical columns
+- [ ] Scales every column, including categories
+- [ ] Splits the data into folds
+H: Different columns need different preprocessing.
+S: Numeric and categorical features need different treatments. Wrapping this in a pipeline means everything is refitted on each training fold, with no leakage.
+
+=== q18-020 18.3 mcq 2
+Q: What does `OneHotEncoder(handle_unknown="ignore")` do when the test set contains a category never seen in training?
+- [x] Encodes it as all zeros instead of raising an error
+- [ ] Raises an error
+- [ ] Assigns it to the most frequent category
+- [ ] Drops that row
+- [ ] Creates a new column at prediction time
+H: The encoder only knows the training categories.
+S: Without `"ignore"`, an unseen category crashes `predict`, possibly with minutes left. With it, the row simply gets no category indicator.
+
+=== q18-021 18.3 mcq 2
+Q: What does this print?
+```python
+import io
+import pandas as pd
+buf = io.StringIO()
+pd.DataFrame({"id": [10, 11], "label": [0, 1]}).to_csv(buf)
+buf.seek(0)
+list(pd.read_csv(buf).columns)
+```
+- [x] `['Unnamed: 0', 'id', 'label']`
+- [ ] `['id', 'label']`
+- [ ] `['index', 'id', 'label']`
+- [ ] `['0', 'id', 'label']`
+- [ ] `['label']`
+H: `to_csv` writes the index unless told not to.
+S: Without `index=False`, pandas writes the row index as an unnamed first column, which reads back as `Unnamed: 0`. A grader expecting exactly `id,label` would reject the file. The book's `check_submission` catches this with its column assertion.
+
+=== q18-022 18.3 mcq 2
+Q: After cross-validation picks the best model, what should you do before predicting the test set?
+- [x] Refit the chosen pipeline on **all** the training data
+- [ ] Use the model from the best fold
+- [ ] Average the five fold models' parameters
+- [ ] Fit it on the test set
+- [ ] Nothing; cross-validation already produced a final model
+H: Cross-validation only evaluates; it does not produce the final model.
+S: Each fold model saw only $80\%$ of the data. Refitting the chosen configuration on everything uses all available information for the final predictions.
+
+=== q18-023 18.3 mcq 2
+Q: A task asks you to submit a trained PyTorch model. You save it with `torch.save(net.state_dict(), "net.pt")`. What else is needed to use the file later?
+- [x] The model's class definition, to build an empty model and load the weights into it (then call `eval()`)
+- [ ] Nothing; the file contains the whole program
+- [ ] The training data
+- [ ] The optimizer only
+- [ ] A GPU
+H: A state dict is a dictionary of tensors.
+S: The file holds parameter values by name, not the architecture. Rebuild `Net(...)`, call `load_state_dict(torch.load(path))`, then `eval()`. For scikit-learn pipelines, `joblib.dump` saves the whole fitted object.
+
+=== q18-024 18.3 fill 2
+Q: Early stopping with `patience = 3` sees these validation accuracies after epochs 1, 2, 3, …: $0.70, 0.72, 0.71, 0.73, 0.72, 0.72, 0.71, 0.74$. After which epoch does training stop?
+A: 7
+H: Count epochs since the last improvement; stop when the count reaches 3.
+S: New bests at epochs 1, 2 and 4. Epochs 5, 6 and 7 do not improve, so the counter hits $3$ after epoch 7 and the loop breaks. The weights from epoch 4 ($0.73$) are restored. The $0.74$ at epoch 8 is never seen: patience trades a little potential gain for time.
+
+=== q18-025 18.3 mcq 3
+Q: The book stores the best weights with `copy.deepcopy(net.state_dict())`. Why not just `best_state = net.state_dict()`?
+- [x] `state_dict()` returns references to the live parameter tensors, so without a deep copy the "best" weights would keep changing as training continues
+- [ ] `state_dict()` cannot be stored in a variable
+- [ ] `deepcopy` makes training faster
+- [ ] To move the weights to the CPU
+- [ ] It makes no difference
+H: Are the tensors in the dictionary copies or the same objects?
+S: The dictionary's tensors share memory with the model's parameters, which the optimizer updates in place. Restoring that dictionary later would just reload the latest weights. A deep copy freezes the snapshot.
+
+=== q18-026 18.3 fill 2
+Q: One epoch takes $5$ seconds on the contest CPU. You have $10$ minutes before final checks and want to keep $20\%$ of that time for evaluation and file handling. How many epochs can you afford?
+A: 96
+H: Usable time $= 0.8\times600$ seconds.
+S: $480/5 = 96$ epochs. Always time one epoch before launching a long run; early stopping or a time budget in the loop guards against surprises.
+
+=== q18-027 18.3 mcq 2
+Q: Files saved in Colab's `/content` folder:
+- [x] Disappear when the runtime is recycled, so final files should be downloaded or uploaded as soon as they are ready
+- [ ] Are kept permanently in your Google Drive
+- [ ] Are automatically submitted to the contest
+- [ ] Cannot be downloaded
+- [ ] Survive restarts of the runtime type
+H: The runtime is a temporary virtual machine.
+S: `/content` is local to the session. Mounting Drive gives persistence; `files.download` sends a file to your computer. Follow the official file-handling cheat sheet for submission.
+
+=== q18-028 18.3 multi 2
+Q: Your classification task has a rare positive class and is graded on $F_1$. Which steps are appropriate? Select all that apply.
+- [x] Use stratified folds
+- [x] Use `scoring="f1"` in cross-validation
+- [x] Try `class_weight="balanced"` or tune the decision threshold
+- [ ] Select models by accuracy
+- [ ] Remove most negative examples from the test set
+H: Respect the imbalance and the grading metric.
+S: Stratified splits keep folds representative, the CV metric should match the grading metric, and class weights or threshold tuning shift the model toward the rare class. Accuracy would favour predicting the majority; the test set must never be altered.
+
+=== q18-029 18.3 mcq 2
+Q: You have three good models with similar CV scores. What simple combination does the book suggest?
+- [x] Average their predicted probabilities
+- [ ] Keep only the most complex one
+- [ ] Multiply their predictions
+- [ ] Use the one with the most parameters
+- [ ] Average their hyperparameters
+H: Averaging reduces variance (§13.2).
+S: Different models make partly independent errors, so averaging their probabilities often beats each of them. Check the combination with the same cross-validation protocol.
+
+=== q18-030 18.3 mcq 2
+Q: After trying $40$ small tweaks, each kept only if it raised the validation score slightly, your validation score is excellent but the leaderboard score is worse. What is the likely cause?
+- [x] The tweaks were chosen to fit the noise of the validation set, so its score became optimistic
+- [ ] The test set is mislabelled
+- [ ] The model has too few parameters
+- [ ] Cross-validation is never reliable
+- [ ] The learning rate was too small
+H: Selecting the best of many noisy scores.
+S: Each tiny "improvement" may just be luck on the validation data; keeping all of them overfits it, like choosing $\lambda$ by test error. Prefer changes with clear gains and keep the protocol fixed.
+
+=== q18-031 18.3 mcq 2
+Q: In the book's 75-minute plan for Part 2, what comes right after reading all tasks and official documents?
+- [x] Getting a first valid submission or answer for each task with a simple method
+- [ ] Tuning the best model for 60 minutes
+- [ ] Building a large neural network for every task
+- [ ] Submitting nothing until the end
+- [ ] Re-running the notebook from the top
+H: "A valid simple answer beats a brilliant one that misses the deadline."
+S: About 15–20 minutes go to simple, valid submissions for every task. Then improve the most valuable tasks, and keep the last 10 minutes to re-run from the top, check files and submit.
+
+=== q18-032 18.3 mcq 3
+Q: Which problem would the book's `check_submission` function **not** catch?
+- [x] Predictions that are valid labels but mostly wrong
+- [ ] An extra `Unnamed: 0` column
+- [ ] $499$ rows instead of $500$
+- [ ] Ids in a different order from the test file
+- [ ] A label value of $2$ when only $\{0, 1\}$ are allowed
+H: It checks format, not accuracy.
+S: It verifies columns, row count, id order, missing values and (optionally) allowed labels. Whether the predictions are good is a modelling question, answered by validation, not by a format check.
+
+=== q18-033 18.3 mcq 2
+Q: Why does the book refit the neural network's preprocessing with `clone(pre).fit(X_tr)` instead of calling `pre.fit(X_tr)`?
+- [x] `pre` is shared with the already-validated pipelines; refitting it in place would silently change them
+- [ ] `clone` is faster
+- [ ] `pre` cannot be refitted
+- [ ] `clone` adds standardization
+- [ ] To fit on the test set
+H: Python passes objects by reference.
+S: The same `ColumnTransformer` object lives inside every pipeline built from it. `clone` returns an independent, unfitted copy, so the network gets its own preprocessing without disturbing the models already validated and saved.
+
+=== q18-034 18.4 mcq 1
+Q: Which of these may you bring to Round 1, according to the book's checklist?
+- [x] Your computer and pens or pencils
+- [ ] A phone, switched off
+- [ ] Your own scratch paper
+- [ ] A smartwatch
+- [ ] A ruler and compass
+H: The proctor provides scratch paper.
+S: Only the computer and pens or pencils. Phones, smartwatches, smart glasses, earbuds, your own paper, rulers and compasses are not allowed. Rules can change, so read the official page.
+
+=== q18-035 18.4 mcq 2
+Q: Why re-run the whole notebook from the top before the deadline?
+- [x] Cells run out of order can leave hidden state, so a fresh top-to-bottom run confirms the submitted results really come from the code as written
+- [ ] It makes the model more accurate
+- [ ] Colab requires it before downloading files
+- [ ] It resets the random seed to a better value
+- [ ] It is not useful
+H: Recall the hidden-state pitfall from Chapter 1.
+S: A variable defined in a deleted or edited cell may still be in memory. Restart-and-run-all is the only way to know the notebook works as written; do it while there is still time to fix problems.

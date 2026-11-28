@@ -1,0 +1,148 @@
+@ref 18.1
+Book's description of the 2027 Round 1 (check usaaio.org for current rules):
+
+| | Part 1 (non-coding) | Part 2 (coding) |
+|---|---|---|
+| start window | 12:00–12:15 | 1:30–1:45 |
+| duration | 60 min | 75 min |
+| closes | 1:15 sharp | 3:00 sharp |
+| where | contest.usaaio.org, lockdown on | contest.usaaio.org + Colab, CPU only |
+
+- Part 1: 20 problems, 5-choice MC or fill-in `000`–`999` (three digits). Correct $7.5$, wrong $0$, blank $1.5$. Max $150$.
+- Leaving the app in Part 1 can lock you out (proctor unlocks).
+- Part 2: official model-submission guideline and file cheat sheet override everything else.
+- Round 2: invitation, all syllabus topics, possibly GPU (Colab L4).
+
+@ref 18.2
+- Answer iff $p > 0.2$ ($7.5p > 1.5$). Blind 5-way guess = blank on average; rule out one → answer.
+- Never random-guess a fill-in ($7.5\times0.001 \approx 0$).
+- ~3 min per problem; quick first pass, then hard ones.
+- Follow rounding instructions; enter `f"{n:03d}"`.
+- Sanity checks: probabilities in $[0, 1]$, variances $\ge 0$, shapes match, loss drops after a sane step.
+
+| situation | $p$ | E[points] |
+|---|---|---|
+| blind MC | 0.2 | 1.5 |
+| 1 ruled out | 0.25 | 1.875 |
+| 2 ruled out | 0.33 | 2.5 |
+| down to 2 | 0.5 | 3.75 |
+| random fill-in | 0.001 | 0.0075 |
+
+@ref 18.3
+- **Step 0.** Setup: CPU runtime; one import cell; seeds; `T0 = time.time()`.
+- **Step 1.** Read task (target, metric, format). Inspect: `shape`, `head`, `isna().sum()`, `value_counts()`.
+- **Step 2.** Baselines + honest CV: everything in a pipeline (`ColumnTransformer`: impute+scale numeric, impute+one-hot categorical); `StratifiedKFold`; `DummyClassifier` first; score with the grading metric.
+- **Step 3.** Refit best on **all** training data, predict, `to_csv(..., index=False)`, read back and check columns, rows, ids, values. Submit early.
+- **Step 4.** Save/reload: `joblib.dump(pipeline)`; `torch.save(net.state_dict())` + class definition + `eval()`. Confirm identical predictions.
+- **Step 5.** NN on CPU: small net, standardized inputs, Adam ~$10^{-3}$, mini-batches, early stopping (patience, `copy.deepcopy(state_dict)`, time budget), restore best.
+- **Step 6.** Colab files: `files.upload()`, `files.download()`, `drive.mount()`; `/content` is temporary.
+
+Improving honestly: fix data first; few strong model families; tune what matters; respect imbalance (stratify, metric, `class_weight="balanced"`, threshold); average 2–3 good models; don't overfit validation; watch the clock. Use `clone(pre)` for a fresh preprocessing copy.
+
+75-minute plan: read (5) → valid simple answers for all tasks (15–20) → improve (35–40) → re-run from top, check, submit (10).
+
+@ref 18.4
+- Before: register, proctor, sign-in works, required software and screen+face recording tested, sample problems practised.
+- Bring: computer, pens/pencils. Not: phone, watch, earbuds, own paper, rulers.
+- One monitor. No breaks; don't leave early. Part 1: never leave the app. Part 2: CPU only.
+- After: submit supplementary documents and recording links by the deadline. Zero tolerance for cheating.
+
+@ex 18-a 18.2 Planning Part 1 by expected value
+With $15$ minutes left you have answered $13$ problems ($90\%$ sure of each). Of the other $7$: three are multiple choice where you can rule out two options each, two are multiple choice where you can rule out nothing, and two are fill-in problems you have not worked out.
+@step
+Expected points from one of the three "two ruled out" problems if you answer it? (Two decimals.)
+?num 2.50
+@show
+$p = 1/3$, so $7.5/3 = 2.5 > 1.5$: answer.
+@step
+For the two "nothing ruled out" problems, which choice is better on average?
+?pick
+- [ ] Guess: it earns more on average
+- [ ] Blank: it earns more on average
+- [x] They tie at $1.5$, so spend the time elsewhere first
+@show
+$7.5\times0.2 = 1.5$, the same as a blank. Use the remaining minutes on problems where thinking can raise $p$.
+@step
+The fill-in problems: leave them blank or guess a random three-digit number?
+?pick
+- [x] Blank: $1.5$ beats $0.0075$
+- [ ] Guess: there is always a chance
+@show
+A random guess is right with probability $1/1000$. Only enter a fill-in answer you computed or estimated with a real chance.
+@step
+Total expected score if you answer the 13 + 3, and leave the other 4 blank? (Two decimals.)
+?num 101.25
+@show
+$13\cdot0.9\cdot7.5 = 87.75$; $3\cdot2.5 = 7.5$; $4\cdot1.5 = 6$. Total $101.25$.
+@wrap
+- Answer when $p > 0.2$; blank otherwise.
+- Use spare time to raise $p$ on problems that are close.
+
+@ex 18-b 18.3 Reading an early-stopping run
+Patience $3$, validation accuracy after each epoch:
+
+| epoch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| val acc | 0.61 | 0.66 | 0.69 | 0.68 | 0.70 | 0.69 | 0.70 | 0.69 |
+
+The loop saves a deep copy of the weights at each new best, increments `bad_epochs` otherwise, and stops when `bad_epochs >= 3`.
+
+```diagram
+acc = [0.61, 0.66, 0.69, 0.68, 0.70, 0.69, 0.70, 0.69]
+p = Plot(xlim=(0.5, 8.5), ylim=(0.6, 0.72), xlabel="epoch", ylabel="val acc", h=220, xticks=list(range(1, 9)), yticks=[0.6, 0.65, 0.7])
+p.path(list(zip(range(1, 9), acc)))
+p.points(list(zip(range(1, 9), acc)), r=3.5)
+p.points([(5, 0.70)], "pto", r=5.5)
+emit(p, "Validation accuracy per epoch. Ring: the best epoch.")
+```
+@step
+Which epoch's weights are the "best" at the end?
+?num 5
+@show
+Bests: epochs 1, 2, 3, then 5 ($0.70$). Epoch 7 also reaches $0.70$, but the test is `acc > best_acc`, strictly greater, so a tie does not replace epoch 5.
+@step
+After which epoch does training stop?
+?num 8
+@show
+Epochs 6, 7 and 8 are not improvements, so `bad_epochs` reaches $3$ after epoch 8 and the loop breaks.
+@step
+What should the code do right after the loop?
+?pick
+- [x] `net.load_state_dict(best_state)` to restore epoch 5's weights
+- [ ] Nothing; the epoch-8 weights are fine
+- [ ] Train for 3 more epochs
+@show
+The last weights are from epoch 8 ($0.69$). Restoring the saved checkpoint gives the best validated model.
+@wrap
+- Strict improvement resets the counter; ties do not.
+- Always restore the best checkpoint (a deep copy).
+
+@ex 18-c 18.3 Checking a submission before upload
+The test file has $500$ rows with ids $2000$ to $2499$. You wrote `pd.DataFrame({"id": test["id"], "label": pred}).to_csv("submission.csv")`.
+@step
+What columns will `pd.read_csv("submission.csv").columns` show?
+?pick
+- [ ] `id, label`
+- [x] `Unnamed: 0, id, label`
+- [ ] `index, label`
+@show
+Without `index=False`, pandas writes the row index as an extra first column. The book's check `list(sub.columns) == ["id", "label"]` fails, telling you to rewrite the file.
+@step
+After fixing it, you accidentally predicted on a version of the test set sorted by income. Which check fails?
+?pick
+- [ ] The column check
+- [ ] The row count
+- [x] `sub["id"].tolist() == test["id"].tolist()`
+@show
+The ids are all there but reordered. Many graders match rows by position, so this would silently ruin the score; the id check catches it.
+@step
+Your binary predictions contain a value $2$ because of a label-encoding slip. Which argument makes `check_submission` catch it?
+?pick
+- [x] `allowed={0, 1}`
+- [ ] `id_col="id"`
+- [ ] Nothing can catch it
+@show
+`set(sub["label"].unique()) <= {0, 1}` fails. Format checks take seconds and protect a good model from being rejected.
+@wrap
+- Always `index=False`; always read the file back and check columns, rows, ids, values.
+- Format checks do not measure accuracy: validation does that.
