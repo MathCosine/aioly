@@ -419,7 +419,7 @@ def parse_learn(path, sec_titles):
                 val, txt, tol = st["num"]
                 if tol is None:
                     dec = len(txt.split(".")[1]) if "." in txt else 0
-                    tol = 0.5 * 10 ** -dec if dec else 0
+                    tol = 0.499 * 10 ** -dec if dec else 0
                 rec.update(kind="num", ans=val, tol=tol, dp=(len(txt.split(".")[1]) if "." in txt else 0))
             elif st["pick"]:
                 ch_ = st["choices"]

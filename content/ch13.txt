@@ -1,0 +1,517 @@
+# Chapter 13 — Decision Trees and Ensembles
+
+=== q13-001 13.1 fill 1
+Q: A node holds equal numbers of examples from $8$ classes. What is its entropy, in bits?
+A: 3
+H: $H = -\sum_c p_c\log_2 p_c$ with every $p_c = 1/8$.
+S: $H = -8\cdot\tfrac18\log_2\tfrac18 = \log_2 8 = 3$ bits: three yes/no questions identify one of 8 equally likely labels.
+
+=== q13-002 13.1 fill 1
+Q: A node has class proportions $(0.2, 0.8)$. Give $100\times$ its Gini impurity.
+A: 32
+H: $G = 1 - \sum_c p_c^2$.
+S: $1 - 0.04 - 0.64 = 0.32$, so $100\times$ is $32$.
+
+=== q13-003 13.1 mcq 1
+Q: A node has class proportions $(0.7, 0.2, 0.1)$. What is its misclassification impurity $1 - \max_c p_c$?
+- [x] $0.3$
+- [ ] $0.7$
+- [ ] $0.46$
+- [ ] $0.1$
+- [ ] $0.9$
+H: The node predicts its majority class.
+S: The node predicts the class with proportion $0.7$, so it misclassifies a fraction $1 - 0.7 = 0.3$ of its training points.
+
+=== q13-004 13.1 mcq 2
+Q: Which statement describes the Gini impurity $1 - \sum_c p_c^2$?
+- [x] The probability that two labels drawn at random, with replacement, from the node are different
+- [ ] The expected number of bits needed to encode a label
+- [ ] The fraction of points the node misclassifies
+- [ ] The variance of the labels
+- [ ] The probability that the node is pure
+H: $\sum_c p_c^2$ is the probability that two random draws agree.
+S: Two independent draws have the same label $c$ with probability $p_c^2$, so they agree with probability $\sum_c p_c^2$ and differ with probability $1 - \sum_c p_c^2$. Entropy is the "bits" interpretation.
+
+=== q13-005 13.1 fill 3
+Q: A node has $5$ positives and $5$ negatives. A split sends $4$ positives left (and nothing else), and $1$ positive and $5$ negatives right. Give $1000\times$ the Gini impurity decrease $\Delta$, rounded to the nearest integer.
+A: 333
+H: Parent $G = 0.5$. Weight each child by its share of the points.
+S: Left $(4, 0)$: $G = 0$. Right $(1, 5)$: $G = 1 - \frac{1}{36} - \frac{25}{36} = \frac{10}{36}$. Weighted children: $\frac{4}{10}\cdot0 + \frac{6}{10}\cdot\frac{10}{36} = \frac16$. $\Delta = \tfrac12 - \tfrac16 = \tfrac13$, so the answer is $333$.
+
+=== q13-006 13.1 mcq 2
+Q: A node has $4$ positives and $4$ negatives (entropy $1$ bit). A split gives children $(3+, 1-)$ and $(1+, 3-)$. What is the information gain?
+- [x] About $0.189$ bits
+- [ ] About $0.811$ bits
+- [ ] $0.5$ bits
+- [ ] $0$ bits
+- [ ] $1$ bit
+H: $H(\tfrac34, \tfrac14) \approx 0.811$.
+S: Both children have entropy $H(\tfrac34, \tfrac14) = -\tfrac34\log_2\tfrac34 - \tfrac14\log_2\tfrac14 \approx 0.811$, and each holds half the points. Gain $= 1 - 0.811 \approx 0.189$ bits.
+
+=== q13-007 13.1 fill 1
+Q: At a node, a numerical feature takes the values $3, 1, 4, 1, 5, 9, 2, 6$. How many candidate thresholds does CART consider for it?
+A: 6
+H: Midpoints between consecutive **distinct** sorted values.
+S: Distinct sorted values: $1, 2, 3, 4, 5, 6, 9$, seven of them, so there are $6$ midpoints: $1.5, 2.5, 3.5, 4.5, 5.5, 7.5$.
+
+=== q13-008 13.1 mcq 1
+Q: Between the sorted feature values $4$ and $5$, which threshold does CART use?
+- [x] $4.5$
+- [ ] $4$
+- [ ] $5$
+- [ ] A random value in $(4, 5)$
+- [ ] $4.25$
+H: The book uses midpoints.
+S: The split $x_j \le 4.5$ sends the value $4$ left and $5$ right. Any threshold in $[4, 5)$ gives the same training split; the midpoint is a natural choice for new data.
+
+=== q13-009 13.1 mcq 2
+Q: In a **regression** tree, what impurity is used, and what does a leaf predict?
+- [x] The variance of the targets in the node; the leaf predicts their mean
+- [ ] The Gini impurity; the leaf predicts the median
+- [ ] The entropy; the leaf predicts the mode
+- [ ] The range of the targets; the leaf predicts the midrange
+- [ ] The number of points; the leaf predicts zero
+H: Predicting a constant, which one minimizes squared error?
+S: The node's mean minimizes the squared error of a constant prediction, and that minimal error (per point) is the variance. A split is chosen to reduce the weighted variance of the children.
+
+=== q13-010 13.1 fill 2
+Q: A regression-tree node has targets $1, 3, 10, 12, 14$. A split sends $\{1, 3\}$ left and $\{10, 12, 14\}$ right. Using variance (dividing by the number of points) as impurity, what is the impurity decrease?
+A: 24
+H: Parent mean $8$. Children variances: left $1$, right $8/3$.
+S: Parent: deviations $-7, -5, 2, 4, 6$; squares sum to $130$; variance $26$. Left $\{1, 3\}$: mean $2$, variance $1$. Right $\{10, 12, 14\}$: mean $12$, variance $8/3$. Weighted: $\frac25\cdot1 + \frac35\cdot\frac83 = 0.4 + 1.6 = 2$. Decrease $26 - 2 = 24$.
+
+=== q13-011 13.1 multi 2
+Q: Which of these limit how complex a decision tree becomes? Select all that apply.
+- [x] A maximum depth
+- [x] A minimum number of samples per leaf
+- [x] A minimum impurity decrease for a split
+- [x] Growing a full tree and pruning it back
+- [ ] Standardizing the features
+H: Which ones stop growth or remove branches?
+S: The first three stop growth early; cost-complexity pruning removes branches after growing a full tree. Standardizing changes nothing, because trees only use the order of each feature's values.
+
+=== q13-012 13.1 mcq 2
+Q: A tree with no depth limit reaches $100\%$ training accuracy and $91\%$ test accuracy, while depth $2$ gets $96\%$ and $95\%$. What should you conclude?
+- [x] The deep tree overfits; choose the depth by validation
+- [ ] The deep tree is better because its training accuracy is higher
+- [ ] The test set is too small to say anything
+- [ ] Trees always need unlimited depth
+- [ ] Depth only affects training time
+H: Compare test accuracy, not training accuracy.
+S: Training accuracy keeps rising with depth because a deep tree can isolate every point. Test accuracy drops, the signature of high variance. Choose the depth (or leaf size, or pruning strength) by cross-validation.
+
+=== q13-013 13.1 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+def gini(p):
+    return 1 - np.sum(p ** 2)
+def class_probs(y, k):
+    return np.bincount(y, minlength=k) / len(y)
+round(float(gini(class_probs(np.array([0, 0, 1, 2]), 3))), 4)
+```
+- [x] `0.625`
+- [ ] `0.5`
+- [ ] `0.375`
+- [ ] `0.6667`
+- [ ] `1.5`
+H: Proportions $(0.5, 0.25, 0.25)$.
+S: $1 - (0.25 + 0.0625 + 0.0625) = 0.625$.
+
+=== q13-014 13.1 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+np.bincount(np.array([0, 2, 2]), minlength=4)
+```
+- [x] `array([1, 0, 2, 0])`
+- [ ] `array([1, 2])`
+- [ ] `array([0, 2, 2, 0])`
+- [ ] `array([1, 0, 2])`
+- [ ] `array([2, 1, 0, 0])`
+H: Entry $c$ counts how often $c$ appears; `minlength` pads with zeros.
+S: $0$ appears once, $1$ never, $2$ twice, $3$ never. Without `minlength=4` the result would stop at index $2$; the padding guarantees one count per class even when some classes are absent from a node.
+
+=== q13-015 13.1 mcq 3
+Q: In `best_split`, labels sorted by feature value are `ys = [0, 1, 0]` with $k = 2$. What is `np.cumsum(np.eye(k)[ys], axis=0)[:-1]`, and what does row $i$ mean?
+- [x] `[[1, 0], [1, 1]]`: class counts in the left part when the first $i + 1$ points go left
+- [ ] `[[1, 0], [0, 1]]`: one-hot labels of the first two points
+- [ ] `[[1, 1], [2, 1]]`: counts in the right part
+- [ ] `[[0, 1], [1, 1]]`: counts excluding the current point
+- [ ] `[[1, 0], [1, 1], [2, 1]]`: counts for every split including the empty one
+H: `np.eye(k)[ys]` one-hot encodes the labels; `cumsum` adds them up row by row.
+S: One-hot rows: $(1, 0), (0, 1), (1, 0)$. Cumulative sums: $(1, 0), (1, 1), (2, 1)$. Dropping the last row (which would send every point left) leaves the left-class counts for the $n - 1 = 2$ possible splits. Right counts are the totals minus these.
+
+=== q13-016 13.1 fill 2
+Q: A binary decision tree has maximum depth $4$ (the root is at depth $0$). At most how many leaves can it have?
+A: 16
+H: Each level can at most double the number of nodes.
+S: Depth $d$ allows at most $2^d$ leaves: $2^4 = 16$. Each leaf is a box in feature space, so a depth-4 tree carves the space into at most 16 regions.
+
+=== q13-017 13.1 mcq 2
+Q: You replace a feature $x_j$ by $\log x_j$ (all values positive) and refit a decision tree. What happens?
+- [x] The same splits are found (with transformed thresholds), so predictions are unchanged
+- [ ] The tree changes completely
+- [ ] The tree must be retrained with a smaller depth
+- [ ] Only the leaf values change
+- [ ] The tree can no longer use $x_j$
+H: Does $\log$ change the order of the values?
+S: A strictly increasing transformation keeps the order of the values, so every candidate split partitions the points the same way and has the same impurity decrease. Only the threshold numbers change. This is why trees need no scaling.
+
+=== q13-018 13.1 mcq 2
+Q: The true class boundary is the diagonal line $x_1 = x_2$. Why does a single decision tree approximate it poorly?
+- [x] Its splits are axis-aligned, so it needs a staircase of many small steps to follow a diagonal
+- [ ] Trees cannot handle two features
+- [ ] Trees can only produce one split
+- [ ] Gini impurity is undefined on diagonals
+- [ ] The diagonal is not a valid decision boundary
+H: Each split is of the form $x_j \le t$.
+S: Every boundary piece is horizontal or vertical. A diagonal needs many alternating splits to approximate, and each step uses up data and depth. A linear model captures it with one weight vector.
+
+=== q13-019 13.1 mcq 3
+Q: Four points form an XOR pattern: $(0, 0)$ and $(1, 1)$ are class $0$, and $(0, 1)$ and $(1, 0)$ are class $1$. What does the book's `TreeScratch` (which stops when the best gain is $\le 0$) do at the root?
+- [x] It returns a single leaf, because every split on $x_1$ or $x_2$ leaves both children $50/50$, a gain of $0$
+- [ ] It splits on $x_1$, then on $x_2$, and classifies perfectly
+- [ ] It raises an error
+- [ ] It splits on $x_1 + x_2$
+- [ ] It creates four leaves at depth 1
+H: Compute the Gini decrease of the split $x_1 \le 0.5$.
+S: $x_1 \le 0.5$ gives left $\{(0,0), (0,1)\}$ with labels $\{0, 1\}$ and right $\{(1,0), (1,1)\}$ with $\{1, 0\}$: both children have Gini $0.5$, the same as the parent. The same holds for $x_2$. Greedy growth sees no immediate gain, even though two levels of splits would classify perfectly. This is the weakness of one-step-lookahead greedy construction.
+
+=== q13-020 13.1 multi 2
+Q: Which are **strengths** of a single decision tree? Select all that apply.
+- [x] It needs no feature scaling
+- [x] It handles mixed feature types and captures interactions between features
+- [x] It is easy to explain as a sequence of yes/no questions
+- [ ] It is stable: small changes in the data rarely change it
+- [ ] It approximates diagonal boundaries efficiently
+H: Remark 13.4 lists strengths and two weaknesses.
+S: Trees only use feature orderings, mix numerical and categorical inputs, model interactions through nested splits, and read like a flowchart. But they are unstable (a different top split changes everything below) and produce axis-aligned staircases.
+
+=== q13-021 13.1 fill 3
+Q: A node has class proportions $(\tfrac12, \tfrac14, \tfrac14)$. Give $10\times$ its entropy in bits.
+A: 15
+H: $-\log_2\tfrac12 = 1$ and $-\log_2\tfrac14 = 2$.
+S: $H = \tfrac12\cdot1 + \tfrac14\cdot2 + \tfrac14\cdot2 = 1.5$ bits, so $10\times$ is $15$.
+
+=== q13-022 13.1 mcq 2
+Q: How does a classification tree's leaf turn its training points into a prediction?
+- [x] It stores the class proportions of its training points and predicts the majority class
+- [ ] It fits a logistic regression on its points
+- [ ] It predicts the class of the nearest training point
+- [ ] It averages the feature vectors
+- [ ] It always predicts class $1$
+H: Look at `{"leaf": probs}` and `.argmax()`.
+S: The book's tree stores `probs`, the class proportions in the leaf; `predict` returns their argmax, and the proportions themselves serve as predicted probabilities.
+
+=== q13-023 13.1 mcq 2
+Q: Why are decision trees called **unstable**?
+- [x] A small change in the training data can change the top split, and then everything beneath it
+- [ ] Their training never converges
+- [ ] Their predictions change every time you call `predict`
+- [ ] They require random initialization
+- [ ] Their impurity can become negative
+H: Think about two features whose best splits have almost equal gain.
+S: If two candidate root splits are nearly tied, removing a few points can swap them, and the entire subtree is regrown differently. Such high variance is exactly what bagging and random forests average away.
+
+=== q13-024 13.2 mcq 1
+Q: A **bootstrap sample** of a training set of size $n$ is:
+- [x] $n$ points drawn uniformly **with** replacement
+- [ ] $n$ points drawn without replacement (a shuffle)
+- [ ] $n/2$ points drawn without replacement
+- [ ] The points with the largest errors
+- [ ] One random fold of $k$-fold cross-validation
+H: Some points appear several times; others not at all.
+S: Drawing with replacement gives a dataset of the same size whose composition varies: about $63\%$ of the distinct points appear, some repeated. Bagging trains one model on each such sample.
+
+=== q13-025 13.2 fill 2
+Q: With $n = 2$ training points, what is the probability (in percent) that a given point is missing from a bootstrap sample?
+A: 25
+H: Each of the $n$ draws misses it with probability $1 - 1/n$.
+S: $(1 - \tfrac12)^2 = \tfrac14 = 25\%$. As $n$ grows, $(1 - 1/n)^n$ increases toward $1/e \approx 36.8\%$.
+
+=== q13-026 13.2 mcq 2
+Q: How does a random forest compute its **out-of-bag** (OOB) score?
+- [x] Each training point is predicted using only the trees whose bootstrap sample did not contain it; the score is the accuracy of these predictions
+- [ ] It evaluates every tree on a held-out test set
+- [ ] It uses the training accuracy of the forest
+- [ ] It runs 5-fold cross-validation internally
+- [ ] It averages the impurity decreases
+H: Each point is absent from about $37\%$ of the bootstrap samples.
+S: For each point, the trees that never saw it act as an independent mini-ensemble, so their vote is an honest prediction. In the book, OOB accuracy $0.957$ closely matches test accuracy $0.959$, at no extra cost.
+
+=== q13-027 13.2 fill 2
+Q: $B = 10$ predictors each have variance $\sigma^2 = 4$, and every pair has correlation $\rho = 0.5$. Give $10\times$ the variance of their average.
+A: 22
+H: $\operatorname{Var}(\bar Z) = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2$.
+S: $0.5\cdot4 + \frac{0.5\cdot4}{10} = 2 + 0.2 = 2.2$, so $10\times$ is $22$. Even infinitely many such predictors would leave variance $\rho\sigma^2 = 2$.
+
+=== q13-028 13.2 mcq 2
+Q: In $\operatorname{Var}(\bar Z) = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2$, what happens as $B \to \infty$?
+- [x] The variance tends to $\rho\sigma^2$: correlation sets a floor that more trees cannot remove
+- [ ] The variance tends to $0$
+- [ ] The variance tends to $\sigma^2$
+- [ ] The variance grows without bound
+- [ ] The variance tends to $(1 - \rho)\sigma^2$
+H: Only one term depends on $B$.
+S: The second term vanishes and $\rho\sigma^2$ remains. To lower the floor you must lower $\rho$, which is exactly what random forests do with random feature subsets.
+
+=== q13-029 13.2 fill 1
+Q: A random-forest classifier with $d = 100$ features uses the typical rule for how many features to consider at each split. How many is that?
+A: 10
+H: About $\sqrt d$ for classification.
+S: $\sqrt{100} = 10$. Each split chooses its best feature from a fresh random subset of 10, so different trees use different strong features and disagree more.
+
+=== q13-030 13.2 mcq 2
+Q: Why are the trees in a random forest usually grown **deep** (little or no depth limit)?
+- [x] Deep trees have low bias; their high variance is what averaging removes
+- [ ] Deep trees have low variance
+- [ ] Shallow trees cannot be bootstrapped
+- [ ] Depth makes trees more correlated, which helps
+- [ ] Deep trees train faster
+H: Averaging reduces which term of the bias–variance decomposition?
+S: Averaging leaves bias unchanged and divides (part of) the variance. So the best ingredients are low-bias, high-variance models: deep trees. Boosting does the opposite, adding up high-bias shallow trees.
+
+=== q13-031 13.2 mcq 2
+Q: A random forest's `feature_importances_` sums each feature's impurity decreases over all splits and trees. Which caveat does the book give?
+- [x] They are biased toward features with many distinct values
+- [ ] They are always negative for irrelevant features
+- [ ] They require standardized features
+- [ ] They equal the regression coefficients
+- [ ] They are computed on the test set
+H: A feature with many possible thresholds has more chances to look useful.
+S: A continuous or high-cardinality feature offers many candidate splits, so by chance it often finds one with some impurity decrease, even if it is noise. Importances are a useful summary, not proof that a feature matters.
+
+=== q13-032 13.2 mcq 1
+Q: After `rf = RandomForestClassifier(n_estimators=200, oob_score=True).fit(X, y)`, where is the OOB accuracy stored?
+- [x] `rf.oob_score_`
+- [ ] `rf.score(X, y)`
+- [ ] `rf.oob_score`
+- [ ] `rf.feature_importances_`
+- [ ] `rf.estimators_`
+H: Learned attributes end with an underscore.
+S: `oob_score=True` is the setting; the fitted value lives in `oob_score_`. `rf.score(X, y)` would be training accuracy, which for deep forests is nearly $100\%$.
+
+=== q13-033 13.2 mcq 3
+Q: Why does bagging help a decision tree a lot but help ordinary least-squares linear regression very little?
+- [x] OLS is stable (low variance), so averaging bootstrap copies barely changes it; trees are unstable, so averaging removes much variance
+- [ ] Bootstrap samples cannot be used with linear models
+- [ ] OLS has no variance at all
+- [ ] Bagging increases the bias of trees
+- [ ] Linear regression uses all features
+H: Bagging reduces variance only.
+S: Fitting OLS to slightly different samples gives nearly the same line, so the bootstrap copies are highly correlated ($\rho \approx 1$) and their average is no better. Trees change drastically between samples, so their average is much more stable than any one tree.
+
+=== q13-034 13.2 multi 2
+Q: Which statements about random forests are true? Select all that apply.
+- [x] Each tree is trained on a bootstrap sample
+- [x] Each split considers only a random subset of the features
+- [x] Adding more trees does not cause overfitting; the benefit levels off
+- [ ] Each tree is fitted to the residuals of the previous trees
+- [ ] They require standardized features
+H: Bagging plus feature randomness.
+S: Random forests combine bootstrap sampling with random feature subsets, and their prediction is an average, so more trees only reduce variance toward its floor. Fitting residuals is boosting, and trees ignore feature scales.
+
+=== q13-035 13.2 mcq 2
+Q: If every pair of trees in an ensemble had correlation $\rho = 1$, averaging $B$ of them would:
+- [x] Not reduce the variance at all
+- [ ] Divide the variance by $B$
+- [ ] Reduce the variance to zero
+- [ ] Double the variance
+- [ ] Reduce the bias
+H: Plug $\rho = 1$ into the formula.
+S: $\rho\sigma^2 + 0 = \sigma^2$: perfectly correlated predictors are the same predictor, so averaging copies gains nothing.
+
+=== q13-036 13.2 fill 2
+Q: In a bootstrap sample of size $n$ from $n$ points, what is the **expected number of times** a given point appears?
+A: 1
+H: $n$ draws, each picking that point with probability $1/n$.
+S: By linearity of expectation, $n\cdot\frac1n = 1$. On average it appears once, but about $37\%$ of the time it does not appear at all, and other times two or more times.
+
+=== q13-037 13.3 mcq 2
+Q: An AdaBoost weak classifier has weighted error $\varepsilon = 0.2$. What vote $\alpha = \tfrac12\ln\frac{1 - \varepsilon}{\varepsilon}$ does it get?
+- [x] $\ln 2 \approx 0.693$
+- [ ] $\ln 4 \approx 1.386$
+- [ ] $0.4$
+- [ ] $0.8$
+- [ ] $\tfrac12$
+H: $\frac{1 - 0.2}{0.2} = 4$.
+S: $\alpha = \tfrac12\ln 4 = \ln 2$. More accurate weak learners get larger votes; one with $\varepsilon = 0.5$ (a coin flip) gets $0$.
+
+=== q13-038 13.3 fill 3
+Q: For which weighted error $\varepsilon$ does an AdaBoost classifier receive the vote $\alpha = \ln 3$? Give $100\varepsilon$.
+A: 10
+H: Solve $\tfrac12\ln\frac{1 - \varepsilon}{\varepsilon} = \ln 3$.
+S: $\ln\frac{1 - \varepsilon}{\varepsilon} = 2\ln 3 = \ln 9$, so $\frac{1 - \varepsilon}{\varepsilon} = 9$ and $\varepsilon = 0.1$. Answer $10$.
+
+=== q13-039 13.3 mcq 2
+Q: An AdaBoost weak classifier has weighted error $\varepsilon = 0.7$. What happens?
+- [x] Its vote $\alpha$ is negative, so its predictions are effectively flipped, which makes it useful
+- [ ] It is discarded automatically
+- [ ] Its vote is $0.7$
+- [ ] AdaBoost stops with an error
+- [ ] Its vote is very large and positive
+H: Compute $\tfrac12\ln\frac{0.3}{0.7}$.
+S: $\alpha = \tfrac12\ln\frac{0.3}{0.7} < 0$. Multiplying its $\pm1$ outputs by a negative vote means trusting the opposite of what it says, which is right $70\%$ of the (weighted) time.
+
+=== q13-040 13.3 mcq 3
+Q: In one AdaBoost round, after reweighting $w_i \leftarrow w_ie^{-\alpha_ty_ih_t(\mathbf{x}_i)}$ and normalizing, what is the total weight on the points that $h_t$ misclassified?
+- [x] Exactly $\tfrac12$, whatever $\varepsilon_t$ was
+- [ ] $\varepsilon_t$
+- [ ] $1 - \varepsilon_t$
+- [ ] $e^{\alpha_t}\varepsilon_t$
+- [ ] $0$
+H: Misclassified weights are multiplied by $e^{\alpha}$, correct ones by $e^{-\alpha}$, with $e^{2\alpha} = \frac{1 - \varepsilon}{\varepsilon}$.
+S: Before normalizing: errors total $\varepsilon e^{\alpha} = \varepsilon\sqrt{\tfrac{1 - \varepsilon}{\varepsilon}} = \sqrt{\varepsilon(1 - \varepsilon)}$, and correct points total $(1 - \varepsilon)e^{-\alpha} = \sqrt{\varepsilon(1 - \varepsilon)}$. They are equal, so after normalizing each side has weight $\tfrac12$: the just-added classifier now looks like a coin flip, forcing the next one to do something different.
+
+=== q13-041 13.3 fill 1
+Q: AdaBoost starts with $n = 8$ equal weights. The first stump misclassifies $2$ points. Give $100\times$ its weighted error.
+A: 25
+H: Initial weights are $1/n$.
+S: $\varepsilon_1 = 2\cdot\tfrac18 = 0.25$, so $100\times$ is $25$.
+
+=== q13-042 13.3 mcq 1
+Q: What is AdaBoost's final classifier?
+- [x] $\operatorname{sign}\big(\sum_t\alpha_th_t(\mathbf{x})\big)$
+- [ ] The weak classifier with the smallest error
+- [ ] The last weak classifier trained
+- [ ] An unweighted majority vote of the $h_t$
+- [ ] $\sum_t h_t(\mathbf{x})/T$
+H: Each weak learner votes with weight $\alpha_t$.
+S: The ensemble is $F(\mathbf{x}) = \sum_t\alpha_th_t(\mathbf{x})$ and the prediction is its sign. Accurate learners get bigger votes.
+
+=== q13-043 13.3 mcq 2
+Q: AdaBoost can be understood as greedy, stagewise minimization of which loss?
+- [x] The exponential loss $\sum_ie^{-y_iF(\mathbf{x}_i)}$
+- [ ] The hinge loss
+- [ ] The squared loss
+- [ ] The 0–1 loss
+- [ ] The cross-entropy
+H: Look at the weight update $w_i \propto e^{-y_iF(\mathbf{x}_i)}$.
+S: The weights are exactly the current exponential losses of each point, and the formula for $\alpha_t$ is the step that minimizes the exponential loss along the new classifier (Problem 13.6). Gradient boosting generalizes this idea to any differentiable loss.
+
+=== q13-044 13.3 fill 2
+Q: Gradient boosting with squared loss on targets $y = (3, 5, 10)$ starts from $F_0 = \bar y = 6$. Suppose the first tree predicts the residuals exactly, and the learning rate is $\eta = 0.1$. What is the new prediction for the third point? Give $10\times$ it.
+A: 64
+H: Residuals $y_i - F_i$; update $F \leftarrow F + \eta h$.
+S: Residuals: $-3, -1, 4$. Third point: $6 + 0.1\cdot4 = 6.4$, so $10\times$ is $64$. Shrinkage takes only a small step toward the targets each round.
+
+=== q13-045 13.3 mcq 2
+Q: Why does gradient boosting with squared loss start from $F_0 = \bar y$?
+- [x] The mean is the constant that minimizes the squared loss
+- [ ] The median minimizes the squared loss
+- [ ] Starting from $0$ is not allowed
+- [ ] It makes the first residuals all positive
+- [ ] It is required for the trees to have depth 2
+H: Which constant $c$ minimizes $\sum_i(y_i - c)^2$?
+S: The best constant model under squared loss is the mean, so it is the natural first "ensemble". With absolute loss one would start from the median.
+
+=== q13-046 13.3 mcq 2
+Q: How do the learning rate $\eta$ and the number of trees interact in gradient boosting?
+- [x] A smaller $\eta$ needs more trees, and usually generalizes better
+- [ ] A smaller $\eta$ needs fewer trees
+- [ ] They are unrelated
+- [ ] A larger $\eta$ always generalizes better
+- [ ] $\eta$ only matters for classification
+H: Each tree moves the predictions by $\eta$ times its output.
+S: With small steps it takes more trees to fit the data, but the path is smoother and less tied to any one tree's mistakes. The two are tuned together, typically with early stopping on validation data.
+
+=== q13-047 13.3 mcq 2
+Q: Unlike adding trees to a random forest, adding more and more trees to gradient boosting:
+- [x] Eventually overfits, so the number of trees is chosen by validation or early stopping
+- [ ] Never changes the predictions
+- [ ] Always lowers test error
+- [ ] Reduces the training error to its starting value
+- [ ] Decorrelates the trees
+H: Boosting keeps reducing training error.
+S: Each boosting round fits what remains of the training error, and eventually that remainder is noise. Forest trees are averaged, so more of them only stabilize the average.
+
+=== q13-048 13.3 mcq 1
+Q: Which weak learners does boosting typically use?
+- [x] Shallow trees of depth 1 to 3
+- [ ] Fully grown trees
+- [ ] $k$-nearest-neighbour models with $k = 1$
+- [ ] Deep neural networks
+- [ ] Random labels
+H: Boosting reduces bias by adding many simple models.
+S: Shallow trees (depth 1 is a "stump") have high bias and low variance. Boosting adds many of them, each fixing part of the remaining error.
+
+=== q13-049 13.3 mcq 3
+Q: In what sense is gradient boosting "gradient descent"?
+- [x] It treats the predictions $F_i$ on the training points as parameters and moves them along the negative gradient of the loss, using a small tree to approximate that step
+- [ ] It runs gradient descent on each tree's thresholds
+- [ ] It uses backpropagation through the trees
+- [ ] It minimizes the Gini impurity by gradient descent
+- [ ] It is not; the name is historical
+H: Pseudo-residuals $r_i = -\partial\ell/\partial F_i$.
+S: The negative gradient of $\sum_i\ell(y_i, F_i)$ with respect to the vector $(F_1, \dots, F_n)$ is the pseudo-residual vector. A regression tree fitted to it generalizes that step to new inputs, and $\eta$ is the step size.
+
+=== q13-050 13.3 multi 2
+Q: Which statements contrast bagging and boosting correctly? Select all that apply.
+- [x] Bagging trains its models independently; boosting trains them sequentially
+- [x] Bagging mainly reduces variance; boosting mainly reduces bias
+- [x] Bagging typically uses deep trees; boosting typically uses shallow ones
+- [ ] Both fit each new model to the residuals of the previous ones
+- [ ] Neither can be used for regression
+H: Parallel averaging versus sequential correction.
+S: Bagging averages strong, unstable models trained in parallel on bootstrap samples. Boosting adds weak models, each correcting what the ensemble still gets wrong. Both work for classification and regression.
+
+=== q13-051 13.3 mcq 2
+Q: In the book's gradient-boosting loop, training MSE drops from $0.42$ after 1 tree to $0.013$ after 100. The noise variance is $0.04$. What does a training MSE of $0.013$ suggest?
+- [x] The ensemble has started fitting noise; test error would need checking, and fewer trees may be better
+- [ ] The model is perfect
+- [ ] The learning rate is too small
+- [ ] The trees are too shallow
+- [ ] Boosting cannot overfit
+H: Compare training MSE with the noise floor.
+S: The best possible test MSE is about the noise variance $0.04$. A training MSE well below it means the model is matching noise in the training targets. The number of trees should be chosen on validation data.
+
+=== q13-052 13.4 mcq 2
+Q: Five-fold CV accuracies: bagging $0.960 \pm 0.025$, random forest $0.960 \pm 0.019$, AdaBoost $0.977 \pm 0.009$, gradient boosting $0.963 \pm 0.021$. What is the most defensible conclusion?
+- [x] The ensembles are roughly tied; their differences are within about one standard deviation
+- [ ] AdaBoost is clearly the best on all tabular data
+- [ ] Bagging is useless
+- [ ] Gradient boosting is worse than a single tree
+- [ ] The standard deviations show the models are broken
+H: Compare the gaps with the spreads.
+S: The ensembles differ by under two points while fold-to-fold spreads are one to two and a half points, so this experiment cannot separate them. They all clearly beat the single tree ($0.917$).
+
+=== q13-053 13.4 multi 2
+Q: Which models are **insensitive** to rescaling individual features? Select all that apply.
+- [x] A decision tree
+- [x] A random forest
+- [x] Gradient-boosted trees
+- [ ] $k$-nearest neighbours
+- [ ] An RBF-kernel SVM
+H: Which models use distances, and which only orderings?
+S: Tree-based models split on thresholds of single features, so only the order of values matters. kNN and kernel SVMs compute distances that mix features, so their scales matter.
+
+=== q13-054 13.4 mcq 2
+Q: According to the book's contest tip, what is a strong first model for a **tabular** dataset?
+- [x] A random forest or gradient-boosted trees
+- [ ] A 1-nearest-neighbour classifier
+- [ ] A convolutional network
+- [ ] A single unpruned decision tree
+- [ ] A hard-margin SVM
+H: Spreadsheet-like data.
+S: Tree ensembles handle mixed feature types, need no scaling, and are hard to beat on tabular data. Random forests are nearly tuning-free; gradient boosting usually wins slightly after tuning its learning rate, number of trees and depth.
+
+=== q13-055 13.4 mcq 2
+Q: In Figure 13.1 (moons data), a depth-3 tree, an unlimited tree and a 200-tree random forest score $0.893$, $0.925$ and $0.933$. Which description fits?
+- [x] Depth 3 underfits with a coarse staircase; the unlimited tree carves tiny regions around points; the forest averages them into a smoother boundary
+- [ ] The depth-3 tree overfits
+- [ ] The forest has the most jagged boundary
+- [ ] All three boundaries are identical
+- [ ] The unlimited tree has the smoothest boundary
+H: Bias, variance, and averaging.
+S: A shallow tree has high bias; an unlimited tree has high variance; averaging many randomized deep trees keeps low bias while smoothing out the variance.
+
+=== q13-056 13.4 mcq 1
+Q: Which hyperparameters matter most when tuning gradient boosting?
+- [x] The learning rate, the number of trees and the tree depth
+- [ ] Only the random seed
+- [ ] The feature scaling method
+- [ ] The kernel width $\gamma$
+- [ ] The number of bootstrap samples
+H: Step size, number of steps, and weak-learner size.
+S: These three interact: a smaller learning rate needs more trees, and deeper trees fit faster but risk overfitting. Random forests, by contrast, work well with defaults.
