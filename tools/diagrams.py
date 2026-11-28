@@ -136,17 +136,19 @@ class Plot:
         w, h = self.w, self.h
         out = []
         cx0, cx1, cy0, cy1 = self.X(self.x0), self.X(self.x1), self.Y(self.y0), self.Y(self.y1)
+        tick = lambda t: t if isinstance(t, tuple) else (t, _fmt_tick(t))
+        xt, yt = [tick(t) for t in self.xticks], [tick(t) for t in self.yticks]
         if self.grid:
-            for t in self.xticks:
+            for t, _ in xt:
                 out.append(f'<line class="gr" x1="{_f(self.X(t))}" y1="{_f(cy0)}" x2="{_f(self.X(t))}" y2="{_f(cy1)}"/>')
-            for t in self.yticks:
+            for t, _ in yt:
                 out.append(f'<line class="gr" x1="{_f(cx0)}" y1="{_f(self.Y(t))}" x2="{_f(cx1)}" y2="{_f(self.Y(t))}"/>')
         if self.axes:
             out.append(f'<path class="ax" d="M{_f(cx0)} {_f(cy1)}V{_f(cy0)}H{_f(cx1)}"/>')
-            for t in self.xticks:
-                out.append(f'<text class="tk" x="{_f(self.X(t))}" y="{_f(cy0 + 15)}" text-anchor="middle">{_fmt_tick(t)}</text>')
-            for t in self.yticks:
-                out.append(f'<text class="tk" x="{_f(cx0 - 6)}" y="{_f(self.Y(t) + 4)}" text-anchor="end">{_fmt_tick(t)}</text>')
+            for t, lab in xt:
+                out.append(f'<text class="tk" x="{_f(self.X(t))}" y="{_f(cy0 + 15)}" text-anchor="middle">{_t(lab)}</text>')
+            for t, lab in yt:
+                out.append(f'<text class="tk" x="{_f(cx0 - 6)}" y="{_f(self.Y(t) + 4)}" text-anchor="end">{_t(lab)}</text>')
             if self.xlabel:
                 out.append(f'<text class="lab" x="{_f(cx1)}" y="{_f(cy0 + 30)}" text-anchor="end">{_t(self.xlabel)}</text>')
             if self.ylabel:

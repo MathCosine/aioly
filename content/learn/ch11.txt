@@ -1,0 +1,311 @@
+@ref 11.1
+- Labels $y \in \{0, 1\}$ or $\{1, \dots, k\}$. 0–1 loss $\mathbb{1}[\hat y \ne y]$; its mean is the error rate.
+- 0–1 loss has zero gradient a.e., so train on a smooth convex surrogate; predict by thresholding a score.
+- Decision boundary: where the predicted label changes.
+
+@ref 11.2
+- $\Pr(y = 1 \mid \mathbf{x}) = \sigma(\mathbf{w}^\top\mathbf{x} + b)$, $\sigma(t) = \dfrac{1}{1 + e^{-t}}$. Log-odds $\ln\frac{p}{1-p} = \mathbf{w}^\top\mathbf{x} + b$.
+- $\sigma(-t) = 1 - \sigma(t)$, $\sigma' = \sigma(1 - \sigma) \le \tfrac14$, $\sigma(\ln r) = \frac{r}{1+r}$.
+- $p \ge \tfrac12 \iff z \ge 0$: boundary $\mathbf{w}^\top\mathbf{x} + b = 0$ (linear). Threshold $t$: $z \ge \ln\frac{t}{1-t}$.
+- $w_j$: +1 in $x_j$ multiplies the odds by $e^{w_j}$.
+- Loss (BCE): $L = -\sum_i [y_i\ln p_i + (1 - y_i)\ln(1 - p_i)]$. Convex; no closed form.
+- Gradient: $\nabla_\mathbf{w} L = X^\top(\mathbf{p} - \mathbf{y})$, $\partial L/\partial b = \sum_i (p_i - y_i)$. Per example, $d\ell/dz = p - y$.
+- Separable data: unregularized weights $\to \infty$. Regularize.
+- scikit-learn: `LogisticRegression(C=...)`, $C$ = inverse penalty (big $C$ = weak). `predict_proba(X)[:, 1]` = $\Pr(y = 1)$.
+- Softmax: $\Pr(y = c \mid \mathbf{x}) = \operatorname{softmax}(W^\top\mathbf{x} + \mathbf{b})_c$; loss $-\ln P_{i, y_i}$; gradient $X^\top(P - Y)$, shape of $W$.
+- Subtract the row max before `np.exp`. Predict = argmax of scores. $k = 2$ softmax = logistic with $\mathbf{w}_1 - \mathbf{w}_0$.
+
+```python
+def softmax_rows(Z):
+    Z = Z - Z.max(axis=1, keepdims=True)
+    E = np.exp(Z)
+    return E / E.sum(axis=1, keepdims=True)
+```
+
+@ref 11.3
+- kNN: vote among the $k$ nearest training points (regression: average). No training; $O(nd)$ per query.
+- Small $k$: jagged, high variance (1-NN training error $0$). Large $k$: high bias ($k = n$ predicts the majority).
+- Choose $k$ by CV; odd $k$ avoids binary ties.
+- Standardize features (inside a pipeline): unscaled big-unit features dominate distances.
+- Curse of dimensionality: distances concentrate, nearest ≈ farthest. Use PCA first if data are near a low-dim structure.
+- `KNeighborsClassifier(n_neighbors=k)`; `np.argpartition(D, k, axis=1)[:, :k]` = $k$ smallest per row (unsorted).
+
+@ref 11.4
+
+| | predicted 0 | predicted 1 |
+|---|---|---|
+| actual 0 | TN | FP |
+| actual 1 | FN | TP |
+
+- `confusion_matrix(y_true, y_pred)`: rows actual, columns predicted.
+- Accuracy $\frac{TP + TN}{n}$. Precision $\frac{TP}{TP + FP}$. Recall (TPR, sensitivity) $\frac{TP}{TP + FN}$. FPR $\frac{FP}{FP + TN}$ $= 1 -$ specificity.
+- $F_1 = \dfrac{2PR}{P + R}$ (harmonic mean; low if either is low).
+- Imbalanced classes: accuracy misleads. Report P, R, $F_1$, AUC, confusion matrix.
+- Lower threshold: recall up, precision usually down. Cost-based threshold $t = \frac{c_{FP}}{c_{FP} + c_{FN}}$.
+- ROC: TPR vs FPR over all thresholds, $(0,0) \to (1,1)$. AUC $= \Pr(\text{score}_+ > \text{score}_-)$, ties $\tfrac12$. $0.5$ random, $1$ perfect ranking. Unchanged by increasing transforms.
+
+@ex 11-a 11.2 Reading a logistic model
+An admissions model uses a test score $x_1$ (0 to 10) and an interview rating $x_2$ (0 to 5):
+$$\Pr(\text{admit} \mid \mathbf{x}) = \sigma(0.8x_1 + 1.2x_2 - 8).$$
+An applicant has $\mathbf{x} = (6, 3)$.
+@step
+Compute the applicant's admission probability.
+?num 0.60
+@show
+$z = 0.8 \cdot 6 + 1.2 \cdot 3 - 8 = 4.8 + 3.6 - 8 = 0.4$, so $p = \sigma(0.4) = 1/(1 + e^{-0.4}) \approx 0.599$.
+@step
+With the usual threshold $0.5$, what is the prediction?
+?pick
+- [x] Admit, because $z = 0.4 \ge 0$
+- [ ] Reject, because $0.6$ is close to $0.5$
+- [ ] Undecided
+@show
+$p \ge 0.5$ exactly when $z \ge 0$. Here $z = 0.4 > 0$: admit.
+@step
+The decision boundary is the line $0.8x_1 + 1.2x_2 - 8 = 0$. At $x_1 = 5$, what interview rating puts an applicant exactly on it?
+?num 3.33
+@show
+$1.2x_2 = 8 - 4 = 4$, so $x_2 = 4/1.2 \approx 3.33$. Above the line: admit; below: reject.
+
+```diagram
+p = Plot(xlim=(0, 10), ylim=(0, 5), xlabel="test score x₁", ylabel="interview x₂", h=260)
+f = lambda x: (8 - 0.8 * x) / 1.2
+p.region([(0, f(0)), (10, f(10)), (10, 5), (0, 5)], "hl")
+p.curve(f)
+p.points([(6, 3)], "pt2", r=5)
+p.points([(5, 4 / 1.2)], "pto", r=4.5)
+p.text(6, 3, "applicant", dx=8, dy=14)
+p.text(7, 4.4, "predict admit")
+p.text(0.4, 0.5, "predict reject")
+emit(p, "Boundary 0.8x₁ + 1.2x₂ = 8; shaded side has p ≥ 0.5.")
+```
+@step
+One more interview point (with $x_1$ fixed) multiplies the odds of admission by what factor?
+?num 3.32
+@show
+The log-odds $0.8x_1 + 1.2x_2 - 8$ rise by $1.2$, so the odds are multiplied by $e^{1.2} \approx 3.32$. The probability itself does not change by a fixed amount: the sigmoid is not linear.
+@step
+The school now admits only if $p \ge 0.8$. What happens to this applicant?
+?pick
+- [ ] Still admitted
+- [x] Rejected: they need $z \ge \ln 4 \approx 1.39$, but have $z = 0.4$
+- [ ] It depends on the training data
+@show
+$p \ge 0.8 \iff \frac{p}{1-p} \ge 4 \iff z \ge \ln 4 \approx 1.386$. The boundary moves to the parallel line $0.8x_1 + 1.2x_2 = 9.386$, and $(6, 3)$ falls below it.
+@wrap
+- Compute $z$ first; the label is just its sign (for threshold $0.5$).
+- Weights act on log-odds: $+1$ in $x_j$ multiplies odds by $e^{w_j}$.
+- Changing the threshold slides the boundary parallel to itself.
+
+@ex 11-b 11.2 One gradient step of logistic regression
+Two training examples with one feature: $x = 1$ with $y = 1$, and $x = 3$ with $y = 0$. Start from $w = 0$, $b = 0$ and take one gradient-descent step on the total cross-entropy with step size $\eta = 0.5$.
+@step
+What probability $p_i$ does the starting model give each example?
+?num 0.5
+@show
+$z = 0$ for both, so $p = \sigma(0) = 0.5$. A zero model has no opinion.
+@step
+What is the total loss $L = -\sum_i [y_i\ln p_i + (1 - y_i)\ln(1 - p_i)]$?
+?num 1.39
+@show
+Each example contributes $-\ln 0.5 = \ln 2$, so $L = 2\ln 2 \approx 1.386$.
+@step
+Compute $\partial L/\partial w = \sum_i (p_i - y_i)x_i$.
+?num 1
+@show
+$(0.5 - 1)\cdot 1 + (0.5 - 0)\cdot 3 = -0.5 + 1.5 = 1$. Also $\partial L/\partial b = (0.5 - 1) + (0.5 - 0) = 0$.
+@step
+Take the step $w \leftarrow w - \eta\,\partial L/\partial w$. What is the new $w$?
+?num -0.5
+@show
+$w = 0 - 0.5 \cdot 1 = -0.5$, and $b$ stays $0$. A negative slope makes sense: the positive example is at small $x$.
+@step
+Recompute the loss with $w = -0.5$, $b = 0$.
+?num 1.18
+@show
+$p_1 = \sigma(-0.5) \approx 0.378$ and $p_2 = \sigma(-1.5) \approx 0.182$.
+
+$L = -\ln 0.378 - \ln(1 - 0.182) \approx 0.973 + 0.201 = 1.175$, down from $1.386$.
+
+```diagram
+s = lambda t: 1 / (1 + math.exp(-t))
+p = Plot(xlim=(-1, 5), ylim=(0, 1), xlabel="x", ylabel="p", h=220, yticks=[0, 0.5, 1])
+p.curve(lambda x: 0.5, "lnd")
+p.curve(lambda x: s(-0.5 * x))
+p.points([(1, 1), (3, 0)], "pt2", r=5)
+p.text(4.2, 0.56, "w = 0")
+p.text(3.4, 0.26, "w = −0.5")
+emit(p, "p(x) before and after one step; the data are the orange dots.")
+```
+@wrap
+- Gradient = $\sum_i (p_i - y_i)\,x_i$: prediction minus truth, times input.
+- With more steps $w$ keeps decreasing. These two points are separable, so without a penalty $w \to -\infty$.
+
+@ex 11-c 11.2 Softmax probabilities and their gradient
+A 3-class model gives one example the scores $\mathbf{z} = (2, 1, 0)$. Its true class is class $0$, and its features are $\mathbf{x} = (1, 2)$.
+@step
+Compute the softmax probability of class $0$.
+?num 0.67
+@show
+$e^2 \approx 7.389$, $e^1 \approx 2.718$, $e^0 = 1$; sum $\approx 11.107$. So $\mathbf{p} \approx (0.665,\ 0.245,\ 0.090)$. (Subtracting the max first gives scores $(0, -1, -2)$ and the same answer.)
+@step
+What is the cross-entropy loss $-\ln p_{\text{true}}$?
+?num 0.41
+@show
+$-\ln 0.665 \approx 0.408$.
+@step
+The gradient of the loss with respect to the scores is $\mathbf{p} - \mathbf{y}$ with $\mathbf{y}$ one-hot. What is its entry for class $1$?
+?num 0.24
+@show
+$\mathbf{p} - \mathbf{y} \approx (0.665 - 1,\ 0.245,\ 0.090) = (-0.335,\ 0.245,\ 0.090)$. Class 1's entry is $0.245$: a gradient step lowers the wrong classes' scores and raises the true one.
+@step
+What do the entries of $\mathbf{p} - \mathbf{y}$ always sum to?
+?pick
+- [x] $0$
+- [ ] $1$
+- [ ] $-1$
+- [ ] The loss
+@show
+Both $\mathbf{p}$ and $\mathbf{y}$ sum to $1$. That matches the shift invariance of softmax: adding the same constant to every score changes nothing, so the gradient has no component along $(1, 1, 1)$.
+@step
+With $W$ of shape $(2, 3)$ and scores $W^\top\mathbf{x} + \mathbf{b}$, the gradient for this one example is $\mathbf{x}(\mathbf{p} - \mathbf{y})^\top$. What is the entry for feature $2$ (value $x_2 = 2$) and class $1$?
+?num 0.49
+@show
+Entry $(j, c) = x_j(p_c - y_c) = 2 \times 0.245 \approx 0.49$. Stacking all examples gives the book's $X^\top(P - Y)$, shape $(d, k)$.
+@wrap
+- Softmax gradient wrt scores: $\mathbf{p} - \mathbf{y}$. Wrt weights: input times that.
+- Same pattern as logistic and linear regression.
+
+@ex 11-d 11.3 kNN by hand, then change the units
+Class A: $(2, 3), (1, 1), (5, 5)$. Class B: $(4, 2), (3, 1), (4, 4)$. Classify the query $\mathbf{q} = (3, 3)$.
+
+```diagram
+p = Plot(xlim=(0, 6), ylim=(0, 6), equal=True, w=300, h=300, xlabel="x₁", ylabel="x₂")
+p.circle((3, 3), math.sqrt(2), "lnd")
+p.points([(2, 3), (1, 1), (5, 5)], r=5)
+p.marks([(4, 2), (3, 1), (4, 4)])
+p.points([(3, 3)], "pto", r=5)
+p.text(3, 3, "q", dx=8, dy=-6)
+emit(p, "A: dots. B: crosses. Dashed circle: radius √2 around q.")
+```
+@step
+What is the Euclidean distance from $\mathbf{q}$ to the nearest point?
+?num 1
+@show
+$(2, 3)$ is at distance $1$. Squared distances to all six: A: $1, 8, 8$; B: $2, 4, 2$.
+@step
+What does 1-NN predict?
+?pick
+- [x] A
+- [ ] B
+@show
+The single nearest point $(2, 3)$ is class A.
+@step
+What does 3-NN predict?
+?pick
+- [ ] A
+- [x] B
+@show
+The three nearest are $(2, 3)$ A at distance $1$, then $(4, 2)$ and $(4, 4)$, both B at $\sqrt 2$. Vote: B wins 2 to 1. One extra pair of neighbours flipped the answer.
+@step
+Now suppose $x_1$ was recorded in different units, so every $x_1$ is multiplied by $10$. The query is $(30, 3)$. What does 1-NN predict now?
+?pick
+- [ ] A
+- [x] B
+@show
+Squared distances: $(20, 3)$: $100$; $(40, 2)$: $101$; $(40, 4)$: $101$; $(30, 1)$: $0 + 4 = 4$. The nearest point is now $(30, 1)$, class B. Only $x_1$'s scale changed, yet the neighbours changed completely: $x_1$ now dominates every distance. Standardize before kNN.
+@wrap
+- Sort by distance, then vote; check how the answer moves with $k$.
+- Units decide neighbours unless you standardize.
+
+@ex 11-e 11.4 Metrics for a screening test
+$1000$ people are screened; $50$ have the condition. The classifier finds $40$ of them and also flags $90$ healthy people.
+@step
+Fill in the confusion matrix: $TP = 40$, $FN = 10$, $FP = 90$. How many true negatives?
+?num 860
+@show
+Healthy people: $950$. Of those, $90$ were flagged, so $TN = 860$.
+
+| | predicted 0 | predicted 1 |
+|---|---|---|
+| actual 0 | 860 | 90 |
+| actual 1 | 10 | 40 |
+@step
+Accuracy, as a decimal?
+?num 0.90
+@show
+$(40 + 860)/1000 = 0.90$.
+@step
+Precision?
+?num 0.31
+@show
+$40/(40 + 90) = 40/130 \approx 0.308$. Fewer than a third of flagged people actually have the condition.
+@step
+Recall?
+?num 0.80
+@show
+$40/(40 + 10) = 0.8$.
+@step
+$F_1$?
+?num 0.44
+@show
+$2(0.308)(0.8)/(0.308 + 0.8) \approx 0.444$. Low, because precision is low.
+@step
+A lazy model says "healthy" to everyone. Which is true?
+?pick
+- [ ] It is worse on every metric
+- [x] Its accuracy is higher ($95\%$), but its recall is $0$
+- [ ] Its precision is $1$
+@show
+It gets all $950$ healthy people right: accuracy $95\% > 90\%$. It finds none of the $50$ cases: recall $0$, and precision is undefined. Accuracy rewards it; any metric about positives exposes it.
+@wrap
+- Build the $2\times 2$ table first; every metric is a ratio of its cells.
+- With rare positives, accuracy is the wrong headline number.
+
+@ex 11-f 11.4 Drawing an ROC curve
+Scores from a classifier:
+
+| | scores |
+|---|---|
+| positives | 0.9, 0.7, 0.4 |
+| negatives | 0.8, 0.3, 0.2 |
+
+Predict positive when the score is at least a threshold $t$.
+@step
+At $t = 0.75$, what are $(FPR, TPR)$?
+?pick
+- [x] $(\tfrac13, \tfrac13)$
+- [ ] $(\tfrac13, \tfrac23)$
+- [ ] $(0, \tfrac13)$
+- [ ] $(\tfrac23, \tfrac13)$
+@show
+Positives with score $\ge 0.75$: only $0.9$, so $TPR = 1/3$. Negatives $\ge 0.75$: only $0.8$, so $FPR = 1/3$.
+@step
+At $t = 0.35$, what is $TPR$?
+?num 1
+@show
+All three positives ($0.9, 0.7, 0.4$) are $\ge 0.35$, so $TPR = 1$; one negative ($0.8$) is, so $FPR = 1/3$.
+@step
+Sweep $t$ from high to low: each positive moves the curve up by $\tfrac13$, each negative moves it right by $\tfrac13$. Sorted scores: $0.9^+, 0.8^-, 0.7^+, 0.4^+, 0.3^-, 0.2^-$. Draw the curve, then find the area under it.
+?num 0.78
+@show
+Path: up, right, up, up, right, right.
+
+```diagram
+p = Plot(xlim=(0, 1), ylim=(0, 1), equal=True, w=280, h=280, xlabel="FPR", ylabel="TPR", xticks=[0, (1/3, "1/3"), (2/3, "2/3"), 1], yticks=[0, (1/3, "1/3"), (2/3, "2/3"), 1])
+path = [(0, 0), (0, 1/3), (1/3, 1/3), (1/3, 2/3), (1/3, 1), (2/3, 1), (1, 1)]
+p.region(path + [(1, 0)], "hl")
+p.seg((0, 0), (1, 1), "lnd")
+p.path(path)
+p.points(path, r=3.5)
+emit(p, "ROC curve. Shaded area = AUC = 7/9.")
+```
+Area: a strip of height $\tfrac13$ over $[0, \tfrac13]$, then height $1$ over $[\tfrac13, 1]$: $\tfrac19 + \tfrac23 = \tfrac79 \approx 0.778$.
+@step
+Check with the pair rule: of the $3 \times 3 = 9$ positive–negative pairs, in how many does the positive score higher?
+?num 7
+@show
+$0.9$ beats all $3$; $0.7$ beats $0.3, 0.2$ ($2$); $0.4$ beats $0.3, 0.2$ ($2$). Total $7$, and $7/9$ matches the area.
+@wrap
+- ROC: sort by score; positives step up, negatives step right.
+- AUC = fraction of positive–negative pairs ranked correctly.

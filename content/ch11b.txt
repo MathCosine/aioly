@@ -1,0 +1,392 @@
+# Chapter 11 — Classification (11.3–11.4)
+
+=== q11-033 11.3 mcq 1
+Q: What does a $k$-nearest-neighbours classifier do when you call `fit`?
+- [x] Essentially just stores the training data
+- [ ] Runs gradient descent on the cross-entropy
+- [ ] Solves the normal equations
+- [ ] Computes one weight per feature
+- [ ] Chooses $k$ by cross-validation
+H: Where does the work happen in kNN?
+S: kNN has no real training phase: the "model" is the training set. All the work is at prediction time, when distances to the training points are computed and the $k$ closest vote. That makes kNN **nonparametric**: its complexity grows with the data.
+
+=== q11-034 11.3 multi 2
+Q: One-dimensional training data: $x = 1, 2, 4, 5, 6, 9$ with labels $A, A, B, B, B, A$. For the query $x = 2.9$, which values of $k$ predict $B$? Select all that apply.
+- [x] $k = 5$
+- [ ] $k = 1$
+- [ ] $k = 3$
+- [ ] $k = 6$
+H: Sort the training points by distance to $2.9$.
+S: Distances: $2\,(A)$: $0.9$; $4\,(B)$: $1.1$; $1\,(A)$: $1.9$; $5\,(B)$: $2.1$; $6\,(B)$: $3.1$; $9\,(A)$: $6.1$.
+
+- $k = 1$: $A$.
+- $k = 3$: $A, B, A$, so $A$.
+- $k = 5$: $A, B, A, B, B$, so $B$.
+- $k = 6$: three of each, a tie (scikit-learn breaks it by class order, giving $A$).
+
+The prediction depends strongly on $k$, which is why $k$ is chosen by cross-validation.
+
+=== q11-035 11.3 fill 1
+Q: kNN **regression** with $k = 3$: the three nearest training points have targets $10$, $14$ and $21$. What is the prediction?
+A: 15
+H: For regression, average instead of voting.
+S: $(10 + 14 + 21)/3 = 45/3 = 15$.
+
+=== q11-036 11.3 mcq 2
+Q: Features: annual income in dollars (values around $50{,}000$) and age in years (around $40$). Without scaling, what happens in kNN?
+- [x] Distances are almost entirely determined by income, so age has essentially no influence on which points are "nearest"
+- [ ] Age dominates, because it has smaller values
+- [ ] Both features count equally
+- [ ] kNN refuses to run
+- [ ] Scaling would not change the neighbours
+H: Compare typical differences: 5000 dollars versus 5 years.
+S: Squared distance adds $(\Delta\text{income})^2 + (\Delta\text{age})^2$. A typical income difference of thousands swamps an age difference of a few years, so neighbours are chosen by income alone. Standardizing each feature (inside a pipeline) makes them comparable.
+
+=== q11-037 11.3 mcq 3
+Q: Points are $(\text{height in m}, \text{weight in kg})$. Query $q = (1.70, 70)$, and two candidates: $P = (1.90, 71)$ and $Q = (1.70, 73)$. Which is nearer in raw Euclidean distance, and which after standardizing, if heights have standard deviation $0.1$ and weights $10$?
+- [x] Raw: $P$. Standardized: $Q$.
+- [ ] Raw: $Q$. Standardized: $P$.
+- [ ] $P$ in both cases
+- [ ] $Q$ in both cases
+- [ ] They are tied in both
+H: Raw: compare $0.2^2 + 1^2$ with $0^2 + 3^2$. Standardized: divide each difference by its standard deviation.
+S: Raw squared distances: $P$: $0.04 + 1 = 1.04$; $Q$: $0 + 9 = 9$. So $P$ is nearer, almost entirely because of weight.
+
+Standardized: $P$: $(0.2/0.1)^2 + (1/10)^2 = 4.01$; $Q$: $0 + (3/10)^2 = 0.09$. Now $Q$ is far nearer: a $20$ cm height gap is two standard deviations, a $3$ kg gap is a third of one.
+
+=== q11-038 11.3 fill 2
+Q: The training set has $120$ examples of class $0$ and $80$ of class $1$. A kNN classifier uses $k = 200$. On a test set that is $60\%$ class $0$, what is its test accuracy, in percent?
+A: 60
+H: With $k = n$, every query sees the same neighbours.
+S: Every query's neighbours are all $200$ training points, with $120$ votes for class $0$, so the classifier always predicts $0$. On a test set that is $60\%$ class $0$, accuracy is $60\%$: the extreme of high bias.
+
+=== q11-039 11.3 mcq 2
+Q: In the book's experiment, the ratio (nearest distance)/(farthest distance) from a random query to $1000$ uniform points in $[0, 1]^d$ grows from $0.007$ at $d = 2$ to about $0.9$ at $d = 1000$. What does this imply for kNN?
+- [x] In high dimensions all points are nearly equally far away, so "nearest" neighbours carry little information
+- [ ] kNN becomes more accurate in high dimensions
+- [ ] Distances shrink to zero in high dimensions
+- [ ] The nearest neighbour is always the same point
+- [ ] Standardizing fixes the problem
+H: If the nearest and farthest points are almost the same distance away, what does "nearest" tell you?
+S: This is the curse of dimensionality: distances concentrate around a common value, so the nearest neighbours are not much more similar to the query than random points. kNN works when the data lie near a low-dimensional structure, often after PCA.
+
+=== q11-040 11.3 fill 3
+Q: Points are uniform in the unit cube $[0, 1]^{10}$. To capture $1\%$ of them, you take a smaller cube of edge $\ell$ in a corner. Give $100\ell$, rounded to the nearest integer.
+A: 63
+H: The sub-cube's volume is $\ell^{10}$.
+S: $\ell^{10} = 0.01$ gives $\ell = 0.01^{1/10} = 10^{-0.2} \approx 0.631$. A "local" neighbourhood holding just $1\%$ of the data spans $63\%$ of the range of every feature, so it is not local at all.
+
+=== q11-041 11.3 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+np.argpartition(np.array([5, 1, 4, 2]), 2)[:2]
+```
+- [x] `array([1, 3])`
+- [ ] `array([1, 2])`
+- [ ] `array([5, 1])`
+- [ ] `array([0, 1])`
+- [ ] `array([1, 4])`
+H: It returns **indices**; the first $2$ are those of the two smallest values.
+S: The two smallest values are $1$ (index $1$) and $2$ (index $3$). `argpartition(a, k)` guarantees that the first $k$ positions hold the indices of the $k$ smallest entries, in no particular order, without a full sort. The book's `knn_predict` uses it per row to find the $k$ nearest training points.
+
+=== q11-042 11.3 mcq 2
+Q: The book computes squared distances as `np.sum(Q**2, 1)[:, None] + np.sum(X**2, 1)[None, :] - 2 * Q @ X.T`. For a query $\mathbf{q} = (1, 2)$ and a training point $\mathbf{x} = (3, 1)$, the three terms are:
+- [x] $5 + 10 - 2\cdot 5 = 5$
+- [ ] $5 + 10 - 5 = 10$
+- [ ] $3 + 4 - 2\cdot 5 = -3$
+- [ ] $5 + 10 + 2\cdot 5 = 25$
+- [ ] $1 + 9 - 2\cdot 2 = 6$
+H: $\|\mathbf{q} - \mathbf{x}\|^2 = \|\mathbf{q}\|^2 + \|\mathbf{x}\|^2 - 2\mathbf{q}^\top\mathbf{x}$.
+S: $\|\mathbf{q}\|^2 = 5$, $\|\mathbf{x}\|^2 = 10$, $\mathbf{q}^\top\mathbf{x} = 3 + 2 = 5$. So $5 + 10 - 10 = 5$, which matches $(1 - 3)^2 + (2 - 1)^2 = 5$. The broadcasted form computes all query–training pairs at once.
+
+=== q11-043 11.3 mcq 2
+Q: For binary kNN classification, why is an **odd** $k$ usually chosen?
+- [x] It prevents ties in the vote
+- [ ] It makes the classifier linear
+- [ ] Even $k$ is not allowed by scikit-learn
+- [ ] It reduces the variance to zero
+- [ ] It makes distances unique
+H: With two classes, when can a vote split evenly?
+S: With two classes and $k$ odd, one class always has a strict majority. With $k$ even, a $k/2$ – $k/2$ split needs an arbitrary tie-break.
+
+=== q11-044 11.3 mcq 2
+Q: Compared with logistic regression, where is kNN's computational cost?
+- [x] Training is almost free; each prediction must compute distances to all $n$ training points
+- [ ] Training is expensive; prediction is free
+- [ ] Both are free
+- [ ] Both scale as $O(d)$
+- [ ] Training needs $O(n^3)$ operations
+H: Logistic regression compresses the data into $\mathbf{w}$; kNN does not.
+S: A trained logistic model predicts with one dot product, $O(d)$. kNN keeps all the data and needs $O(nd)$ work per query (before using any clever index structure), so it can be slow on large datasets even though `fit` is trivial.
+
+=== q11-045 11.3 mcq 3
+Q: Why is the **training** error of 1-NN useless for choosing $k$, while its **leave-one-out** error is meaningful?
+- [x] On the training set each point is its own nearest neighbour, so 1-NN is always right; leaving the point out forces a real prediction
+- [ ] Leave-one-out uses a different distance
+- [ ] Training error is always $50\%$
+- [ ] Leave-one-out uses $k = n$
+- [ ] They are always equal
+H: What is the distance from a training point to itself?
+S: With no duplicates, the nearest neighbour of a training point is itself (distance $0$), so 1-NN never errs on training data. Leave-one-out removes the point first, so its prediction comes from the other points, like a genuine new query. Leave-one-out is also cheap for kNN, since nothing needs refitting.
+
+=== q11-046 11.3 multi 2
+Q: Which statements about $k$-nearest neighbours are true? Select all that apply.
+- [x] It is a nonparametric method
+- [x] Features should be standardized first
+- [x] Small $k$ gives a jagged, high-variance boundary
+- [x] It can be used for regression by averaging targets
+- [ ] Its decision boundary is always a hyperplane
+- [ ] It needs gradient descent to train
+H: Recall Figure 11.1 and the scaling pitfall.
+S: kNN stores the data (nonparametric), relies on distances (needs scaling), and with small $k$ wraps around individual points. Averaging neighbours' targets gives kNN regression. Its boundary is piecewise and can be any shape, and it involves no optimization at all.
+
+=== q11-047 11.3 mcq 1
+Q: Which scikit-learn call builds a 15-nearest-neighbour classifier?
+- [x] `KNeighborsClassifier(n_neighbors=15)`
+- [ ] `KNeighborsClassifier(k=15)`
+- [ ] `NearestNeighbors(15).classify()`
+- [ ] `KNN(15)`
+- [ ] `KNeighborsRegressor(n_neighbors=15)`
+H: The parameter name spells out "neighbors".
+S: `KNeighborsClassifier` (in `sklearn.neighbors`) takes `n_neighbors`. `KNeighborsRegressor` is the regression version, which averages instead of voting.
+
+=== q11-048 11.3 mcq 3
+Q: You run kNN on $1000$-dimensional data whose points actually lie near a $5$-dimensional subspace, plus small noise in all directions. What is a sensible first step?
+- [x] Reduce dimension, e.g. with PCA, then run kNN in the low-dimensional space
+- [ ] Increase $k$ to $n$
+- [ ] Use $k = 1$, since high dimensions favour it
+- [ ] Remove the standardization
+- [ ] Nothing can help kNN in this situation
+H: The noise in 995 irrelevant directions adds to every distance.
+S: Noise in the many irrelevant directions dominates the distances and makes them concentrate. Projecting onto the few directions where the data actually vary (PCA, Chapter 14) restores meaningful distances, so kNN can work well again.
+
+=== q11-049 11.4 fill 1
+Q: A classifier on $200$ examples has $TP = 45$, $FP = 5$, $FN = 15$, $TN = 135$. What is its accuracy, in percent?
+A: 90
+H: Correct predictions are on the diagonal.
+S: $(TP + TN)/n = (45 + 135)/200 = 180/200 = 90\%$.
+
+=== q11-050 11.4 fill 2
+Q: Same classifier: $TP = 45$, $FP = 5$, $FN = 15$, $TN = 135$. What is its recall, in percent?
+A: 75
+H: Recall: of the actual positives, what fraction did it find?
+S: Actual positives $= TP + FN = 60$. Recall $= 45/60 = 0.75$. (Precision is $45/50 = 0.9$.)
+
+=== q11-051 11.4 mcq 2
+Q: Same classifier: precision $0.9$, recall $0.75$. What is $F_1$?
+- [x] $\approx 0.818$
+- [ ] $0.825$
+- [ ] $0.75$
+- [ ] $0.9$
+- [ ] $0.675$
+H: $F_1 = 2PR/(P + R)$.
+S: $2(0.9)(0.75)/(0.9 + 0.75) = 1.35/1.65 \approx 0.818$. The harmonic mean is a little below the arithmetic mean $0.825$, and always pulled toward the smaller value.
+
+=== q11-052 11.4 mcq 2
+Q: `confusion_matrix(y_true, y_pred)` returns `[[50, 10], [5, 35]]` for labels $0, 1$. How many **false positives** and **false negatives** are there?
+- [x] $FP = 10$, $FN = 5$
+- [ ] $FP = 5$, $FN = 10$
+- [ ] $FP = 50$, $FN = 35$
+- [ ] $FP = 35$, $FN = 50$
+- [ ] $FP = 10$, $FN = 35$
+H: Rows are actual classes, columns are predicted classes.
+S: Row 0 is actual negatives: $50$ predicted $0$ (TN) and $10$ predicted $1$ (FP). Row 1 is actual positives: $5$ predicted $0$ (FN) and $35$ predicted $1$ (TP).
+
+=== q11-053 11.4 mcq 2
+Q: For a cancer **screening** test, where a positive result leads to a cheap follow-up exam, which metric matters most?
+- [x] Recall: missing a real case is far worse than an extra follow-up
+- [ ] Precision: every positive must be correct
+- [ ] Accuracy: the overall error rate
+- [ ] Specificity only
+- [ ] None; the threshold should be $0.5$
+H: Compare the cost of a false negative with that of a false positive.
+S: A false negative means a missed cancer; a false positive means one extra, cheap exam. So you want to find nearly all actual positives (high recall), even at the cost of precision. A spam filter is the opposite case: a false positive hides a real email, so precision matters more.
+
+=== q11-054 11.4 mcq 2
+Q: A classifier has precision $1.0$ and recall $0.1$. Its $F_1$ score is about:
+- [x] $0.18$
+- [ ] $0.55$
+- [ ] $0.1$
+- [ ] $1.0$
+- [ ] $0.9$
+H: $F_1 = 2PR/(P + R)$.
+S: $2(1.0)(0.1)/(1.1) \approx 0.18$. The arithmetic mean would be $0.55$, hiding the fact that the classifier finds only a tenth of the positives. $F_1$ is high only when **both** precision and recall are high.
+
+=== q11-055 11.4 fill 1
+Q: A classifier has precision $0.6$ and recall $0.6$. Give $100 F_1$.
+A: 60
+H: The harmonic mean of two equal numbers.
+S: $F_1 = 2(0.6)(0.6)/1.2 = 0.6$, so $100F_1 = 60$. When $P = R$, $F_1$ equals both.
+
+=== q11-056 11.4 mcq 2
+Q: You **lower** the decision threshold of a probabilistic classifier. What happens?
+- [x] Recall can only stay the same or increase; precision usually falls
+- [ ] Recall decreases and precision increases
+- [ ] Both always increase
+- [ ] Neither changes, because the model is the same
+- [ ] Accuracy always increases
+H: A lower threshold labels more examples positive.
+S: Every example predicted positive before is still positive, plus some more, so $TP$ can only grow and recall cannot fall. The new positives include more negatives too, so $FP$ grows and precision typically drops. Accuracy can go either way.
+
+=== q11-057 11.4 mcq 1
+Q: The ROC curve plots:
+- [x] The true positive rate against the false positive rate, as the threshold varies
+- [ ] Precision against recall
+- [ ] Accuracy against the threshold
+- [ ] Training error against $k$
+- [ ] The loss against the number of steps
+H: Two rates, both from the confusion matrix.
+S: Each threshold gives a point $(FPR, TPR) = \big(\frac{FP}{FP + TN}, \frac{TP}{TP + FN}\big)$. Sweeping the threshold from high to low traces the curve from $(0, 0)$ to $(1, 1)$.
+
+=== q11-058 11.4 fill 1
+Q: At some threshold a classifier has $FP = 20$ and $TN = 180$. What is its false positive rate, in percent?
+A: 10
+H: $FPR = FP/(FP + TN)$: the fraction of actual negatives flagged positive.
+S: $20/(20 + 180) = 20/200 = 10\%$.
+
+=== q11-059 11.4 fill 3
+Q: Scores for three positives are $0.9, 0.5, 0.3$ and for two negatives are $0.5, 0.2$. Using "AUC = probability that a random positive outranks a random negative, ties counting $\tfrac12$", give $100 \times \text{AUC}$.
+A: 75
+H: List all $3 \times 2 = 6$ positive–negative pairs.
+S: Positive $0.9$ beats both negatives: $2$. Positive $0.5$ ties $0.5$ ($\tfrac12$) and beats $0.2$ ($1$): $1.5$. Positive $0.3$ loses to $0.5$ and beats $0.2$: $1$. Total $4.5/6 = 0.75$, so $100 \times \text{AUC} = 75$.
+
+=== q11-060 11.4 mcq 2
+Q: You replace each score $s$ by $\log s$ (all scores are positive). Which of these is guaranteed to stay the same?
+- [x] The AUC
+- [ ] Accuracy at threshold $0.5$
+- [ ] Precision at threshold $0.5$
+- [ ] The confusion matrix at threshold $0.5$
+- [ ] The scores' mean
+H: Does $\log$ change which of two scores is larger?
+S: $\log$ is strictly increasing, so every positive–negative comparison has the same outcome and the AUC is unchanged. Thresholded metrics change, because a score of $0.6$ becomes $\log 0.6 < 0$, which now falls below the threshold $0.5$.
+
+=== q11-061 11.4 mcq 3
+Q: A model has AUC $= 1.0$ on a test set, but its accuracy at threshold $0.5$ is only $70\%$. How is that possible?
+- [x] Every positive is scored above every negative, but the cutoff between them is not at $0.5$
+- [ ] It is impossible: AUC $1$ implies accuracy $1$ at every threshold
+- [ ] The AUC was computed on the training set
+- [ ] The model has bias but no variance
+- [ ] The classes must be balanced for this to happen
+H: AUC measures ranking only.
+S: AUC $1$ means a perfect ranking: some threshold separates the classes exactly. If, say, all scores are between $0.6$ and $0.9$ with negatives below $0.75$ and positives above it, then threshold $0.5$ calls everything positive. Choosing the threshold, for example on validation data, is a separate step from ranking well.
+
+=== q11-062 11.4 mcq 2
+Q: A classifier has AUC $= 0.3$ on a large test set. What can you do?
+- [x] Flip its scores (use $-s$), which gives AUC $= 0.7$
+- [ ] Nothing; it is worse than random
+- [ ] Raise the threshold to $0.7$
+- [ ] Square the scores
+- [ ] Retrain with $k = 1$
+H: If positives usually score *lower* than negatives…
+S: AUC $0.3$ means a random positive outranks a random negative only $30\%$ of the time, so negating the scores makes it $70\%$. A consistently "wrong" ranking is informative; it usually means the labels or score columns were swapped (e.g. `predict_proba[:, 0]` instead of `[:, 1]`).
+
+=== q11-063 11.4 mcq 1
+Q: What does this print?
+```python
+from sklearn.metrics import confusion_matrix
+y_true = [0, 1, 1, 0, 1]
+y_pred = [0, 1, 0, 0, 1]
+confusion_matrix(y_true, y_pred)
+```
+- [x] `array([[2, 0], [1, 2]])`
+- [ ] `array([[2, 1], [0, 2]])`
+- [ ] `array([[2, 2], [1, 0]])`
+- [ ] `array([[3, 0], [0, 2]])`
+- [ ] `array([[0, 2], [2, 1]])`
+H: Rows = actual, columns = predicted.
+S: Actual 0 (positions 0, 3): both predicted 0, so row 0 is $[2, 0]$. Actual 1 (positions 1, 2, 4): predicted $1, 0, 1$, so row 1 is $[1, 2]$.
+
+=== q11-064 11.4 mcq 2
+Q: For the same `y_true = [0, 1, 1, 0, 1]` and `y_pred = [0, 1, 0, 0, 1]`, what are `precision_score` and `recall_score`?
+- [x] Precision $1.0$, recall $\approx 0.667$
+- [ ] Precision $\approx 0.667$, recall $1.0$
+- [ ] Both $0.8$
+- [ ] Precision $0.5$, recall $0.5$
+- [ ] Precision $1.0$, recall $1.0$
+H: $TP = 2$, $FP = 0$, $FN = 1$.
+S: Precision $= 2/(2 + 0) = 1$: every positive prediction was right. Recall $= 2/(2 + 1) \approx 0.667$: one actual positive was missed. Accuracy is $4/5 = 0.8$.
+
+=== q11-065 11.4 fill 2
+Q: A 3-class confusion matrix (rows actual, columns predicted) is
+$$\begin{pmatrix}30 & 2 & 3\\ 4 & 25 & 1\\ 2 & 3 & 30\end{pmatrix}.$$
+What is the accuracy, in percent?
+A: 85
+H: Correct predictions are on the diagonal.
+S: Diagonal $= 30 + 25 + 30 = 85$. Total $= 35 + 30 + 35 = 100$. Accuracy $= 85\%$.
+
+=== q11-066 11.4 fill 3
+Q: A model outputs calibrated probabilities $p = \Pr(y = 1 \mid \mathbf{x})$. A false negative costs $4$ and a false positive costs $1$; correct answers cost $0$. Predicting positive has lower expected cost exactly when $p$ exceeds a threshold $t$. Give $100t$.
+A: 20
+H: Compare expected costs: predict 1 costs $1\cdot(1 - p)$; predict 0 costs $4p$.
+S: Predict positive when $1 - p < 4p$, i.e. $p > 1/5$. So $t = 0.2$ and $100t = 20$. In general $t = \frac{c_{FP}}{c_{FP} + c_{FN}}$: the costlier a miss, the lower the threshold.
+
+=== q11-067 11.4 mcq 2
+Q: **Specificity** is $TN/(TN + FP)$. How is it related to the ROC curve?
+- [x] Specificity $= 1 - FPR$, so the ROC $x$-axis is $1 - \text{specificity}$
+- [ ] Specificity equals the true positive rate
+- [ ] Specificity equals precision
+- [ ] Specificity is the area under the ROC curve
+- [ ] It is unrelated
+H: Add $TN/(TN + FP)$ and $FP/(TN + FP)$.
+S: Both fractions share the denominator (actual negatives) and sum to $1$, so specificity $= 1 - FPR$. Recall is the matching rate for actual positives: "sensitivity".
+
+=== q11-068 11.4 mcq 2
+Q: A classifier predicts **no** positives at all on the test set. What happens to its precision?
+- [x] It is $0/0$, undefined; scikit-learn reports $0$ with a warning
+- [ ] It is $1$
+- [ ] It equals the recall
+- [ ] It equals the accuracy
+- [ ] It is $0.5$
+H: Precision's denominator is $TP + FP$.
+S: With no positive predictions, $TP + FP = 0$, so precision is undefined. scikit-learn returns $0.0$ and emits an `UndefinedMetricWarning` (configurable with `zero_division`). Recall is $0$ if there are any actual positives.
+
+=== q11-069 11.4 mcq 3
+Q: A disease affects $1\%$ of people. A test has recall (sensitivity) $0.9$ and false positive rate $0.05$. Among people who test positive, about what fraction actually have the disease (the precision)?
+- [x] About $15\%$
+- [ ] About $90\%$
+- [ ] About $95\%$
+- [ ] About $50\%$
+- [ ] About $1\%$
+H: Out of $10{,}000$ people, count true and false positives.
+S: Of $10{,}000$ people, $100$ are sick: $90$ test positive. Of $9900$ healthy, $5\%$ means $495$ false positives. Precision $= 90/(90 + 495) \approx 0.154$. This is Bayes' rule (Chapter 8): with rare positives, even a good test's positives are mostly false alarms, so precision depends heavily on the base rate.
+
+=== q11-070 11.4 mcq 2
+Q: Where are the endpoints of an ROC curve, and why?
+- [x] At $(0, 0)$ for a threshold above every score (nothing positive), and $(1, 1)$ for one below every score (everything positive)
+- [ ] At $(0, 1)$ and $(1, 0)$
+- [ ] At $(0.5, 0.5)$ and $(1, 1)$
+- [ ] They depend on the AUC
+- [ ] At $(0, 0)$ and $(1, 0)$
+H: What are $TPR$ and $FPR$ if nothing, or everything, is predicted positive?
+S: Predicting nothing positive gives $TP = FP = 0$, so $(FPR, TPR) = (0, 0)$. Predicting everything positive gives $FN = TN = 0$, so both rates are $1$. A random classifier runs along the diagonal between them (AUC $0.5$); a perfect one goes through $(0, 1)$ (AUC $1$).
+
+=== q11-071 11.4 mcq 1
+Q: Which classifier evaluation does **not** depend on a choice of threshold?
+- [x] The AUC
+- [ ] Accuracy
+- [ ] Precision
+- [ ] Recall
+- [ ] $F_1$
+H: Which one is defined by sweeping all thresholds?
+S: Accuracy, precision, recall and $F_1$ are all computed from hard predictions at one threshold. The AUC summarizes the whole ROC curve, i.e. all thresholds, and depends only on the ranking of the scores.
+
+=== q11-072 11.4 multi 2
+Q: Only $3\%$ of transactions are fraud. Which reports are appropriate for a fraud detector? Select all that apply.
+- [x] Precision and recall on the fraud class
+- [x] The confusion matrix
+- [x] The AUC
+- [ ] Accuracy alone
+- [ ] Training accuracy
+H: The "always legitimate" model already has $97\%$ accuracy.
+S: Precision, recall, the confusion matrix and the AUC all reveal whether frauds are actually caught. Accuracy alone is dominated by the $97\%$ majority, and training accuracy says nothing about new data.
+
+=== q11-073 11.4 mcq 3
+Q: Model A has AUC $0.92$ and model B has AUC $0.88$ on the same test set. Which statement is justified?
+- [x] A ranks a random positive above a random negative more often, but B could still be better at the specific threshold you need
+- [ ] A has higher accuracy at every threshold
+- [ ] A has higher precision at every threshold
+- [ ] B is useless
+- [ ] The two models must have the same confusion matrix at threshold $0.5$
+H: AUC averages over all thresholds.
+S: The AUC compares rankings over all thresholds. ROC curves can cross: if you must operate at, say, $FPR \le 1\%$, the model whose curve is higher in that region is better there, whatever the total area. Pick the metric that matches the decision you actually have to make.

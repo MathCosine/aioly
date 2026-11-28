@@ -1,0 +1,304 @@
+# Chapter 11 — Classification (11.1–11.2)
+
+=== q11-001 11.1 mcq 1
+Q: Why are classifiers not trained by gradient descent on the 0–1 loss $\mathbb{1}[\hat y \ne y]$ directly?
+- [x] Its gradient is zero almost everywhere, so gradient descent gets no signal
+- [ ] It is not defined for binary labels
+- [ ] It is always zero on training data
+- [ ] It is too expensive to compute
+- [ ] Its average is not the error rate
+H: Picture the loss as the score moves a little.
+S: A small change in the model's score almost never flips a prediction, so the 0–1 loss is piecewise constant: zero gradient wherever it is differentiable, with jumps at the boundary. Models are therefore trained on a smooth, convex **surrogate** (such as cross-entropy) and evaluated with the error rate.
+
+=== q11-002 11.1 fill 1
+Q: A classifier makes $200$ predictions and $14$ are wrong. What is its error rate, in percent?
+A: 7
+H: The error rate is the average 0–1 loss.
+S: $14/200 = 0.07 = 7\%$. Its accuracy is $93\%$.
+
+=== q11-003 11.1 mcq 1
+Q: The **decision boundary** of a classifier is:
+- [x] The set of inputs where the predicted label changes
+- [ ] The set of training points it misclassifies
+- [ ] The largest possible score
+- [ ] The line through the two class means
+- [ ] The threshold $0.5$
+H: It separates the regions where different labels are predicted.
+S: Feature space splits into regions, one per predicted class; the boundary is where the prediction switches. For logistic regression it is a hyperplane; for kNN it can be jagged.
+
+=== q11-004 11.1 mcq 1
+Q: A model outputs $\Pr(y = 1 \mid \mathbf{x}) = 0.62$ and you use a threshold of $0.7$. The prediction is:
+- [x] $0$, because $0.62 < 0.7$
+- [ ] $1$, because $0.62 > 0.5$
+- [ ] $0.62$
+- [ ] Undefined
+- [ ] $1$, because thresholds are ignored
+H: Predict positive only if the probability reaches the threshold.
+S: With threshold $t$ the rule is $\hat y = \mathbb{1}[p \ge t]$. Here $0.62 < 0.7$, so $\hat y = 0$. Changing the threshold changes predictions without retraining the model.
+
+=== q11-005 11.1 mcq 2
+Q: Digits $0$–$9$ are to be classified. Why is it a bad idea to fit **linear regression** to the digit label as a number and round the output?
+- [x] It treats labels as ordered quantities, so a $1$ is "between" $0$ and $2$, which is meaningless for categories
+- [ ] Linear regression cannot output integers
+- [ ] Rounding is not allowed in scikit-learn
+- [ ] There are too many classes
+- [ ] Linear regression needs standardized labels
+H: Is a 7 "closer" to an 8 than to a 1 as a category?
+S: Label numbers are just names. Regressing on them forces the model to place classes along a line in a fixed order and to predict averages of labels, so confusing a "1" with a "7" might produce a "4". Multiclass models such as softmax regression give each class its own score instead.
+
+=== q11-006 11.1 multi 2
+Q: Which statements about the 0–1 loss are true? Select all that apply.
+- [x] Its average over a dataset is the error rate
+- [x] It is not a convex function of the model's score
+- [x] It ignores how confident a wrong prediction was
+- [ ] It is the loss scikit-learn minimizes in `LogisticRegression`
+- [ ] Its gradient points toward better models
+H: Plot it against the score $z$ for $y = 1$: a step.
+S: The 0–1 loss is a step function of the score: $1$ for $z < 0$ and $0$ for $z \ge 0$. Steps are not convex, and the loss is the same whether the model was slightly or badly wrong. `LogisticRegression` minimizes cross-entropy, a convex surrogate, and the 0–1 loss has no useful gradient.
+
+=== q11-007 11.2 fill 2
+Q: What is $100\,\sigma(\ln 3)$, where $\sigma(t) = 1/(1 + e^{-t})$?
+A: 75
+H: $e^{-\ln 3} = 1/3$.
+S: $\sigma(\ln 3) = \frac{1}{1 + 1/3} = \frac34$, so $100\times$ is $75$. In general $\sigma(\ln r) = \frac{r}{1 + r}$: a log-odds of $\ln r$ means odds $r : 1$.
+
+=== q11-008 11.2 mcq 2
+Q: A logistic model has $\mathbf{w} = (0.5, -1)$, $b = 2$. For $\mathbf{x} = (2, 1)$, what are the predicted probability and label?
+- [x] $\sigma(2) \approx 0.88$, label $1$
+- [ ] $\sigma(1) \approx 0.73$, label $1$
+- [ ] $\sigma(-2) \approx 0.12$, label $0$
+- [ ] $\sigma(4) \approx 0.98$, label $1$
+- [ ] $0.5$, label undecided
+H: Compute $z = \mathbf{w}^\top\mathbf{x} + b$ first.
+S: $z = 0.5 \cdot 2 - 1 \cdot 1 + 2 = 2$, so $p = \sigma(2) = 1/(1 + e^{-2}) \approx 0.881$. Since $z \ge 0$, the label is $1$.
+
+=== q11-009 11.2 mcq 1
+Q: Which identity holds for the sigmoid?
+- [x] $\sigma(-z) = 1 - \sigma(z)$
+- [ ] $\sigma(-z) = -\sigma(z)$
+- [ ] $\sigma(-z) = 1/\sigma(z)$
+- [ ] $\sigma(-z) = \sigma(z)$
+- [ ] $\sigma(-z) = \sigma(z) - 1$
+H: $\frac{1}{1 + e^{z}} + \frac{1}{1 + e^{-z}} = ?$
+S: $\frac{1}{1 + e^{z}} = \frac{e^{-z}}{e^{-z} + 1} = 1 - \frac{1}{1 + e^{-z}}$. So the probability of class $0$ at score $z$ equals the probability of class $1$ at score $-z$, which is why the two cross-entropy terms combine so neatly.
+
+=== q11-010 11.2 fill 2
+Q: The derivative $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ has a maximum value over all $z$. Give $100\times$ that maximum.
+A: 25
+H: $p(1 - p)$ is largest at $p = \tfrac12$.
+S: With $p = \sigma(z) \in (0, 1)$, $p(1 - p)$ is maximized at $p = \tfrac12$ (i.e. $z = 0$), giving $\tfrac14$. So $100\times$ is $25$. The sigmoid is steepest at the decision boundary and flat far from it, a fact that matters again for vanishing gradients (Chapter 15).
+
+=== q11-011 11.2 mcq 2
+Q: In a fitted logistic model the weight of feature $j$ is $w_j = 0.7$. Holding the other features fixed, increasing $x_j$ by $1$:
+- [x] Multiplies the odds $p/(1 - p)$ by $e^{0.7} \approx 2.01$
+- [ ] Increases the probability by $0.7$
+- [ ] Multiplies the probability by $0.7$
+- [ ] Increases the odds by $0.7$
+- [ ] Doubles the probability
+H: The log-odds are linear in $\mathbf{x}$.
+S: $\log\frac{p}{1 - p} = \mathbf{w}^\top\mathbf{x} + b$ rises by $0.7$, so the odds are multiplied by $e^{0.7} \approx 2.01$. The change in the *probability* itself depends on where you start, because the sigmoid is not linear.
+
+=== q11-012 11.2 fill 2
+Q: A 2-feature logistic model has $\mathbf{w} = (2, -1)$ and $b = -4$. The decision boundary is a line. At $x_1 = 5$, what is $x_2$ on the boundary?
+A: 6
+H: The boundary is $\mathbf{w}^\top\mathbf{x} + b = 0$.
+S: $2x_1 - x_2 - 4 = 0$ gives $x_2 = 2x_1 - 4 = 6$ at $x_1 = 5$. Points with $x_2 < 6$ there have $z > 0$ and are predicted class $1$.
+
+=== q11-013 11.2 mcq 2
+Q: For a single example, what is the binary cross-entropy if (i) $y = 1$, $p = 0.8$, and (ii) $y = 0$, $p = 0.8$?
+- [x] (i) $-\ln 0.8 \approx 0.22$; (ii) $-\ln 0.2 \approx 1.61$
+- [ ] (i) $-\ln 0.2 \approx 1.61$; (ii) $-\ln 0.8 \approx 0.22$
+- [ ] Both $-\ln 0.8$
+- [ ] (i) $0.2$; (ii) $0.8$
+- [ ] (i) $0.04$; (ii) $0.64$
+H: The loss is $-\ln$ of the probability given to the **true** class.
+S: For $y = 1$ the loss is $-\ln p = -\ln 0.8 \approx 0.223$. For $y = 0$ it is $-\ln(1 - p) = -\ln 0.2 \approx 1.609$. Being confidently wrong costs much more than being somewhat right.
+
+=== q11-014 11.2 fill 3
+Q: Three examples have labels $(1, 0, 1)$ and predicted probabilities $p = (\tfrac12, \tfrac12, \tfrac14)$ for class $1$. The total binary cross-entropy is $L = c\ln 2$. Find $c$.
+A: 4
+H: Each term is $-\ln$ of the probability of the true class.
+S: Example 1: $-\ln\tfrac12 = \ln 2$. Example 2 ($y = 0$): $-\ln(1 - \tfrac12) = \ln 2$. Example 3: $-\ln\tfrac14 = 2\ln 2$. Total $4\ln 2$, so $c = 4$.
+
+=== q11-015 11.2 mcq 2
+Q: One example has $\mathbf{x} = (1, 2)$, $y = 1$, and the model currently predicts $p = 0.3$. What is the gradient of its cross-entropy with respect to $\mathbf{w}$?
+- [x] $(-0.7, -1.4)$
+- [ ] $(0.7, 1.4)$
+- [ ] $(-0.3, -0.6)$
+- [ ] $(0.21, 0.42)$
+- [ ] $(-0.7, -0.7)$
+H: Prediction minus truth, times the input.
+S: $\nabla_\mathbf{w}\ell = (p - y)\mathbf{x} = -0.7\cdot(1, 2) = (-0.7, -1.4)$. A gradient step moves $\mathbf{w}$ *against* this, i.e. along $+\mathbf{x}$, which raises the score of this positive example.
+
+=== q11-016 11.2 mcq 2
+Q: In logistic regression, an example has $y = 0$ but the model gives it $p = 0.9$. One gradient-descent step on this example alone moves $\mathbf{w}$:
+- [x] In the direction of $-\mathbf{x}$, lowering this example's score
+- [ ] In the direction of $+\mathbf{x}$, raising its score
+- [ ] Not at all, since the loss is convex
+- [ ] Toward $\mathbf{0}$ regardless of $\mathbf{x}$
+- [ ] Perpendicular to $\mathbf{x}$
+H: The step is $-\eta(p - y)\mathbf{x}$ with $p - y = 0.9$.
+S: $-\eta(p - y)\mathbf{x} = -0.9\eta\,\mathbf{x}$, so $\mathbf{w}$ moves toward $-\mathbf{x}$. The score $\mathbf{w}^\top\mathbf{x}$ drops by $0.9\eta\|\mathbf{x}\|^2$, pushing $p$ toward the correct value $0$.
+
+=== q11-017 11.2 mcq 3
+Q: What is the Hessian of the logistic loss $L(\mathbf{w}) = -\sum_i [y_i\ln p_i + (1 - y_i)\ln(1 - p_i)]$ (no intercept)?
+- [x] $X^\top D X$ with $D = \operatorname{diag}\big(p_i(1 - p_i)\big)$
+- [ ] $X^\top X$
+- [ ] $X^\top(\mathbf{p} - \mathbf{y})$
+- [ ] $D X^\top X$ with $D = \operatorname{diag}(p_i)$
+- [ ] $-X^\top D X$, so the loss is concave
+H: Differentiate the gradient $X^\top(\mathbf{p} - \mathbf{y})$ once more; $\partial p_i/\partial z_i = p_i(1 - p_i)$.
+S: $\nabla L = \sum_i (p_i - y_i)\mathbf{x}_i$ and $\nabla p_i = p_i(1 - p_i)\mathbf{x}_i$, so $\nabla^2 L = \sum_i p_i(1 - p_i)\mathbf{x}_i\mathbf{x}_i^\top = X^\top D X$. Since $p_i(1 - p_i) > 0$, $\mathbf{v}^\top X^\top D X\mathbf{v} = \sum_i p_i(1 - p_i)(\mathbf{x}_i^\top\mathbf{v})^2 \ge 0$: the loss is convex. It looks like OLS's $X^\top X$ with each example weighted by its uncertainty.
+
+=== q11-018 11.2 multi 2
+Q: Compare OLS linear regression and logistic regression. Which statements are true? Select all that apply.
+- [x] Both have gradient of the form $X^\top(\text{prediction} - \text{truth})$
+- [x] Both losses are convex in the weights
+- [x] Logistic regression has no closed-form minimizer in general
+- [ ] Both minimize the squared error
+- [ ] Both output probabilities
+H: OLS: $X^\top(X\mathbf{w} - \mathbf{y})$. Logistic: $X^\top(\mathbf{p} - \mathbf{y})$.
+S: The gradients have the same shape (up to a constant), and both losses are convex, so gradient descent reaches the global minimum. OLS's gradient is linear in $\mathbf{w}$, so setting it to zero is a linear system; logistic regression's is not, so it is solved iteratively. Logistic regression minimizes cross-entropy and outputs probabilities; OLS does neither.
+
+=== q11-019 11.2 mcq 3
+Q: Why is binary cross-entropy preferred over the squared error $(\sigma(z) - y)^2$ for training logistic regression?
+- [x] The squared error of a sigmoid is not convex in $\mathbf{w}$, and its gradient nearly vanishes when the model is confidently wrong
+- [ ] The squared error cannot be computed for probabilities
+- [ ] Cross-entropy is always smaller
+- [ ] The squared error has no gradient
+- [ ] They give identical gradients
+H: Differentiate $(\sigma(z) - y)^2$ in $z$ and look at $z \to -\infty$ with $y = 1$.
+S: $\frac{d}{dz}(\sigma(z) - y)^2 = 2(\sigma(z) - y)\,\sigma(z)(1 - \sigma(z))$. If $y = 1$ and $z \ll 0$, the factor $\sigma(z)(1 - \sigma(z)) \approx 0$, so a badly wrong example barely moves the weights, and the loss is non-convex. Cross-entropy's derivative is $\sigma(z) - y \approx -1$ there: the worse the mistake, the stronger the push.
+
+=== q11-020 11.2 mcq 1
+Q: A 3-class `LogisticRegression` model is fitted to `X` with $10$ rows. What is the shape of `model.predict_proba(X)`?
+- [x] `(10, 3)`
+- [ ] `(10,)`
+- [ ] `(3, 10)`
+- [ ] `(10, 1)`
+- [ ] `(3,)`
+H: One probability per class, per example.
+S: Row $i$ holds the predicted distribution over the 3 classes for example $i$, and each row sums to $1$. `predict` returns the argmax of each row, shape `(10,)`.
+
+=== q11-021 11.2 mcq 1
+Q: For a binary `LogisticRegression` model with classes $0$ and $1$, which expression gives $\Pr(y = 1 \mid \mathbf{x})$ for every row of `X`?
+- [x] `model.predict_proba(X)[:, 1]`
+- [ ] `model.predict_proba(X)[1]`
+- [ ] `model.predict(X)`
+- [ ] `model.predict_proba(X)[:, 0]`
+- [ ] `model.score(X)`
+H: Columns follow `model.classes_`, which is `[0, 1]`.
+S: `predict_proba` returns shape `(n, 2)` with columns in the order of `classes_`. Column `1` is the positive class. `[1]` would be the second **row**, and `predict` returns hard labels.
+
+=== q11-022 11.2 mcq 3
+Q: The book's `LogisticRegressionScratch` updates
+`self.w -= self.lr * (X.T @ err / n + self.l2 * self.w)`, with `err = p - y`. Which objective is it minimizing?
+- [x] The mean cross-entropy plus $\tfrac{\ell_2}{2}\|\mathbf{w}\|^2$
+- [ ] The total cross-entropy plus $\ell_2\|\mathbf{w}\|^2$
+- [ ] The mean cross-entropy plus $\ell_2\|\mathbf{w}\|_1$
+- [ ] The mean squared error plus $\tfrac{\ell_2}{2}\|\mathbf{w}\|^2$
+- [ ] The mean cross-entropy only; `l2` is a learning-rate decay
+H: Which function has gradient $\frac1n X^\top(\mathbf{p} - \mathbf{y}) + \ell_2\mathbf{w}$?
+S: $\frac1n X^\top(\mathbf{p} - \mathbf{y})$ is the gradient of the **mean** cross-entropy, and $\ell_2\mathbf{w}$ is the gradient of $\tfrac{\ell_2}{2}\|\mathbf{w}\|^2$. The bias is updated without the penalty term, so it is not regularized.
+
+=== q11-023 11.2 fill 2
+Q: Three classes have scores $z = (\ln 1,\ \ln 3,\ \ln 4)$. Give $100\times$ the softmax probability of the most likely class.
+A: 50
+H: $e^{\ln a} = a$.
+S: $e^{z} = (1, 3, 4)$, which sums to $8$. Probabilities $(1/8, 3/8, 4/8)$. The largest is $1/2$, so $100\times$ is $50$.
+
+=== q11-024 11.2 mcq 2
+Q: Why does `softmax_rows` subtract each row's maximum before exponentiating?
+- [x] Softmax is unchanged by adding a constant to every score, and the shift prevents `np.exp` from overflowing
+- [ ] It makes the probabilities sum to $1$
+- [ ] It sets the largest probability to $1$
+- [ ] It changes which class is predicted
+- [ ] It is needed for the gradient formula to hold
+H: $\frac{e^{z_j - c}}{\sum_k e^{z_k - c}} = ?$
+S: The factor $e^{-c}$ cancels between numerator and denominator, so probabilities are identical. After the shift the largest exponent is $e^0 = 1$, so a score like $1000$ no longer overflows to `inf`.
+
+=== q11-025 11.2 mcq 2
+Q: In the book's softmax regression on iris, `Xi` has shape $(n, d)$ and `W` has shape $(d, k)$. What is the shape of the gradient `Xi.T @ (P - Y)`?
+- [x] $(d, k)$, the same as `W`
+- [ ] $(n, k)$
+- [ ] $(k, d)$
+- [ ] $(n, d)$
+- [ ] $(d,)$
+H: A gradient always has the shape of the thing it differentiates.
+S: `P - Y` is $(n, k)$, so $(d, n)\,@\,(n, k)$ gives $(d, k)$, matching `W` so the update `W -= lr * grad` works entrywise.
+
+=== q11-026 11.2 mcq 3
+Q: Softmax regression with $k = 2$ classes, weight vectors $\mathbf{w}_0, \mathbf{w}_1$ and no biases, gives $\Pr(y = 1 \mid \mathbf{x}) =$
+- [x] $\sigma\big((\mathbf{w}_1 - \mathbf{w}_0)^\top\mathbf{x}\big)$
+- [ ] $\sigma(\mathbf{w}_1^\top\mathbf{x})$
+- [ ] $\sigma\big((\mathbf{w}_1 + \mathbf{w}_0)^\top\mathbf{x}\big)$
+- [ ] $\mathbf{w}_1^\top\mathbf{x} / (\mathbf{w}_0^\top\mathbf{x} + \mathbf{w}_1^\top\mathbf{x})$
+- [ ] $\tfrac12$ always
+H: Divide numerator and denominator by $e^{\mathbf{w}_1^\top\mathbf{x}}$.
+S: $\frac{e^{\mathbf{w}_1^\top\mathbf{x}}}{e^{\mathbf{w}_0^\top\mathbf{x}} + e^{\mathbf{w}_1^\top\mathbf{x}}} = \frac{1}{1 + e^{-(\mathbf{w}_1 - \mathbf{w}_0)^\top\mathbf{x}}}$. Only the difference of the weight vectors matters, so 2-class softmax is logistic regression with $\mathbf{w} = \mathbf{w}_1 - \mathbf{w}_0$ (and it is over-parametrized by one vector).
+
+=== q11-027 11.2 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+yi = np.array([2, 0, 1])
+Y = np.zeros((3, 3))
+Y[np.arange(3), yi] = 1
+Y
+```
+- [x] `array([[0., 0., 1.], [1., 0., 0.], [0., 1., 0.]])`
+- [ ] `array([[0., 1., 0.], [0., 0., 1.], [1., 0., 0.]])`
+- [ ] `array([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])`
+- [ ] `array([[0., 0., 1.], [0., 0., 1.], [0., 0., 1.]])`
+- [ ] `array([2., 0., 1.])`
+H: Fancy indexing pairs row $i$ with column `yi[i]`.
+S: The assignment sets `Y[0, 2]`, `Y[1, 0]` and `Y[2, 1]` to $1$: row $i$ is the one-hot vector of label `yi[i]`.
+
+=== q11-028 11.2 mcq 1
+Q: A softmax regression model is described in the book as a neural network with:
+- [x] No hidden layers
+- [ ] One hidden layer
+- [ ] One hidden layer per class
+- [ ] Convolutional layers
+- [ ] Infinitely many layers
+H: Inputs go straight to class scores.
+S: Scores $W^\top\mathbf{x} + \mathbf{b}$ feed directly into softmax. Inserting hidden layers with nonlinearities between input and scores gives the networks of Chapter 15.
+
+=== q11-029 11.2 fill 2
+Q: A logistic model gives $\Pr(y = 1 \mid \mathbf{x}) = 0.2$. Feature $j$ has weight $w_j = \ln 4$. If $x_j$ increases by $1$ (other features fixed), what is the new probability, in percent?
+A: 50
+H: Work with odds: $p/(1 - p)$.
+S: The odds are $0.2/0.8 = 0.25$. Increasing $x_j$ by $1$ multiplies them by $e^{\ln 4} = 4$, giving odds $1$, i.e. $p = 1/(1 + 1) = 0.5$, which is $50\%$.
+
+=== q11-030 11.2 mcq 2
+Q: Why is "predict $1$ when $\sigma(z) \ge \tfrac12$" the same rule as "predict $1$ when $z \ge 0$"?
+- [x] $\sigma$ is strictly increasing and $\sigma(0) = \tfrac12$
+- [ ] Because $\sigma(z) = z$ near $0$
+- [ ] Because $\sigma$ is symmetric about the $y$-axis
+- [ ] Because $\sigma(z) \le 1$
+- [ ] It is not; they differ for large $z$
+H: Apply $\sigma^{-1}$ to both sides of $\sigma(z) \ge \tfrac12$.
+S: A strictly increasing function preserves inequalities, so $\sigma(z) \ge \sigma(0)$ iff $z \ge 0$. Hence the boundary is $\mathbf{w}^\top\mathbf{x} + b = 0$, a hyperplane. A threshold $t \ne \tfrac12$ gives the parallel hyperplane $\mathbf{w}^\top\mathbf{x} + b = \ln\frac{t}{1 - t}$.
+
+=== q11-031 11.2 multi 3
+Q: A trained logistic model predicts $1$ when $\sigma(\mathbf{w}^\top\mathbf{x} + b) \ge 0.5$. Which changes leave the **set of points predicted $1$** unchanged? Select all that apply.
+- [x] Replacing $(\mathbf{w}, b)$ by $(3\mathbf{w}, 3b)$
+- [x] Replacing $(\mathbf{w}, b)$ by $(0.1\mathbf{w}, 0.1b)$
+- [ ] Replacing $b$ by $b + 1$
+- [ ] Raising the threshold to $0.7$
+- [ ] Replacing $(\mathbf{w}, b)$ by $(-\mathbf{w}, -b)$
+H: The set is $\{\mathbf{x} : \mathbf{w}^\top\mathbf{x} + b \ge 0\}$.
+S: Multiplying $(\mathbf{w}, b)$ by a positive constant does not change the sign of the score, so the predicted labels are the same; only the probabilities get sharper or flatter.
+
+- Changing $b$ or the threshold shifts the boundary.
+- Negating both keeps the boundary line but swaps the sides, so every label flips.
+
+=== q11-032 11.2 mcq 2
+Q: A 3-class softmax model computes scores $W^\top\mathbf{x} + \mathbf{b} = (2, 5, 1)$ for classes $0, 1, 2$. Which class does it predict?
+- [x] Class $1$
+- [ ] Class $0$
+- [ ] Class $2$
+- [ ] It needs the softmax probabilities first to decide
+- [ ] It is a tie
+H: Softmax is increasing in each score.
+S: Softmax preserves the order of the scores, so the largest probability belongs to the largest score, $5$, which is class $1$. Computing the probabilities is unnecessary for the prediction itself.
