@@ -1,0 +1,438 @@
+# Chapter 14 — Unsupervised Learning: k-Means and PCA
+
+=== q14-001 14.1 fill 1
+Q: One-dimensional points are split into clusters $\{1, 5\}$ and $\{8, 10, 12\}$, each centre at its cluster mean. What is the k-means objective $J = \sum_i \|x_i - \mu_{c(i)}\|^2$?
+A: 16
+H: Centres $3$ and $10$.
+S: Cluster 1: $(1 - 3)^2 + (5 - 3)^2 = 8$. Cluster 2: $(8 - 10)^2 + 0 + (12 - 10)^2 = 8$. $J = 16$.
+
+=== q14-002 14.1 mcq 1
+Q: In the **assignment step** of Lloyd's algorithm, each point is:
+- [x] Assigned to its nearest centre
+- [ ] Moved to the mean of its cluster
+- [ ] Assigned to a random centre
+- [ ] Assigned to the largest cluster
+- [ ] Removed if it is far from every centre
+H: The two steps alternate: assign, then update.
+S: With centres fixed, $J$ is minimized by giving each point the centre with the smallest $\|\mathbf{x}_i - \boldsymbol\mu_j\|^2$. The **update** step then moves each centre to the mean of its points.
+
+=== q14-003 14.1 fill 2
+Q: Run Lloyd's algorithm on the points $0, 2, 4, 10, 12$ with $k = 2$, starting from centres $1$ and $5$, until nothing changes. What is the final centre of the cluster containing $12$?
+A: 11
+H: First assignment: $0, 2 \to 1$; $4, 10, 12 \to 5$. Then update and reassign.
+S: Update: centres $1$ and $(4 + 10 + 12)/3 \approx 8.67$. Reassign: $4$ is now closer to $1$ (distance $3$) than to $8.67$ (distance $4.67$). Update: $(0 + 2 + 4)/3 = 2$ and $(10 + 12)/2 = 11$. Reassigning changes nothing, so the algorithm stops with centres $2$ and $11$.
+
+=== q14-004 14.1 fill 2
+Q: Points $1, 2, 6$ have mean $3$ and $\sum_i (x_i - 3)^2 = 14$. Using $\sum_i (x_i - \mu)^2 = \sum_i (x_i - \bar x)^2 + m(\bar x - \mu)^2$, compute $\sum_i (x_i - 5)^2$.
+A: 26
+H: Here $m = 3$ and $\bar x - \mu = -2$.
+S: $14 + 3\cdot4 = 26$. Check directly: $16 + 9 + 1 = 26$. The identity shows the mean is the best centre: any other $\mu$ adds $m(\bar x - \mu)^2 \ge 0$.
+
+=== q14-005 14.1 mcq 2
+Q: Why does Lloyd's algorithm always **terminate**?
+- [x] $J$ never increases, it strictly decreases whenever the assignment changes, and there are finitely many assignments, so none can repeat
+- [ ] Because $J$ is convex
+- [ ] Because it reaches the global minimum after one step
+- [ ] Because the centres are always data points
+- [ ] Because $k$ is small
+H: Combine "never increases" with "finitely many possibilities".
+S: Both steps can only lower $J$. If an assignment came back, $J$ would have to return to an earlier value, which is impossible once it has strictly decreased. With at most $k^n$ assignments, the process must stop. It stops at a **local** minimum, not necessarily the global one.
+
+=== q14-006 14.1 mcq 2
+Q: `KMeans(n_clusters=3, n_init=10)` runs the algorithm $10$ times. Why?
+- [x] Lloyd's algorithm finds only a local minimum, so it restarts from different initial centres and keeps the run with the lowest $J$
+- [ ] To average the 10 sets of centres
+- [ ] To choose $k$
+- [ ] To compute a confidence interval
+- [ ] Because one run never converges
+H: Different starts can end in different local minima.
+S: Each run starts from new k-means++ centres and converges to some local minimum. Keeping the best of several runs reduces the risk of a poor clustering. Averaging centres from different runs would not make sense, since cluster labels are arbitrary.
+
+=== q14-007 14.1 fill 3
+Q: k-means++ on the points $0, 3, 4, 10$ has chosen the first centre at $0$. With probability proportional to $D(x)^2$, what is the probability (in percent) that the second centre is $10$?
+A: 80
+H: $D(x)$ is the distance to the nearest chosen centre.
+S: $D^2$: $0$ (the centre itself), $9$, $16$, $100$, which sum to $125$. $P(10) = 100/125 = 0.8 = 80\%$. Far points are strongly favoured, which spreads the starting centres out.
+
+=== q14-008 14.1 mcq 1
+Q: Minimal k-means objective values for $k = 1, \dots, 6$ are $900, 400, 120, 100, 85, 75$. Where is the "elbow"?
+- [x] $k = 3$
+- [ ] $k = 1$
+- [ ] $k = 2$
+- [ ] $k = 5$
+- [ ] $k = 6$, since $J$ is smallest there
+H: Where do the big drops stop?
+S: Drops: $500$, $280$, then $20$, $15$, $10$. After $k = 3$ the improvement slows sharply. The smallest $J$ is always at the largest $k$ (with $k = n$, $J = 0$), so $J$ alone cannot choose $k$.
+
+=== q14-009 14.1 multi 2
+Q: Which statements describe k-means' limitations? Select all that apply.
+- [x] It favours roughly spherical clusters of similar size
+- [x] It fails on nested shapes such as two concentric rings
+- [x] It is sensitive to feature scales
+- [ ] It always finds the global minimum of $J$
+- [ ] It works only in one dimension
+H: It measures Euclidean distance to a single centre per cluster.
+S: A point joins whichever centre is closest, so clusters are regions around centres, roughly balls, and large-unit features dominate distances. Rings are not "around a centre" at all. Lloyd's algorithm finds only a local minimum. A Gaussian mixture model generalizes k-means to clusters of different shapes and sizes.
+
+=== q14-010 14.1 mcq 2
+Q: In the book's `kmeans`, what happens if no point is assigned to cluster $j$ in some iteration?
+- [x] Its centre stays where it was: `C[j]` is kept
+- [ ] The code divides by zero and crashes
+- [ ] The centre moves to the origin
+- [ ] The cluster is deleted and $k$ decreases
+- [ ] The centre moves to a random point
+H: Look at `... if np.any(labels == j) else C[j]`.
+S: Taking the mean of an empty set would give `nan`, so the update keeps the old centre. Good initialization (k-means++) makes empty clusters rare.
+
+=== q14-011 14.1 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+def sq_dists(X, C):
+    return np.maximum(np.sum(X**2, 1)[:, None] + np.sum(C**2, 1)[None, :] - 2 * X @ C.T, 0)
+sq_dists(np.array([[0.0, 0.0], [1.0, 1.0]]), np.array([[1.0, 0.0]]))
+```
+- [x] `array([[1.], [1.]])`
+- [ ] `array([[1., 1.]])`
+- [ ] `array([[0.], [1.]])`
+- [ ] `array([[1.], [2.]])`
+- [ ] `array([1., 1.])`
+H: Row $i$, column $j$: squared distance from point $i$ to centre $j$.
+S: $(0, 0)$ to $(1, 0)$: $1$. $(1, 1)$ to $(1, 0)$: $1$. Two points, one centre: shape $(2, 1)$.
+
+=== q14-012 14.1 mcq 1
+Q: scikit-learn's `KMeans(...).fit(X).inertia_` is:
+- [x] The objective $J$, the within-cluster sum of squared distances
+- [ ] The number of iterations
+- [ ] The average cluster size
+- [ ] The silhouette score
+- [ ] The distance between the two farthest centres
+H: The book compares it with the scratch history.
+S: `inertia_` equals $J$ at the final centres. The book's scratch run ends at $538.99$, matching scikit-learn.
+
+=== q14-013 14.1 mcq 3
+Q: The data are two concentric rings (a small ring inside a large one). What does k-means with $k = 2$ typically return?
+- [x] Two halves split by a line through the middle, each containing parts of both rings
+- [ ] The inner ring and the outer ring
+- [ ] One cluster containing everything
+- [ ] Two clusters of single points
+- [ ] It fails to converge
+H: Where would the two centres need to be to capture the rings?
+S: Both rings have the same centre, so no pair of centres can separate them by nearest-centre assignment. k-means instead cuts the plane in two with the perpendicular bisector of its centres, putting half of each ring in each cluster. Kernel or graph-based methods are needed for this shape.
+
+=== q14-014 14.1 fill 1
+Q: How many different ways are there to assign $n = 5$ points to $k = 2$ clusters (labels matter)?
+A: 32
+H: Each point independently gets one of $k$ labels.
+S: $k^n = 2^5 = 32$. Finite, so Lloyd's algorithm terminates, but exponentially many, so trying all of them is hopeless.
+
+=== q14-015 14.1 mcq 2
+Q: You cluster customers by (annual income in dollars, age in years) without scaling. What happens?
+- [x] Clusters are determined almost entirely by income
+- [ ] Clusters are determined by age
+- [ ] Both features count equally
+- [ ] k-means refuses to run
+- [ ] The number of clusters doubles
+H: Compare the sizes of typical differences.
+S: Income differences of thousands dominate squared distances; age differences of a few years barely matter. Standardize first if both should count.
+
+=== q14-016 14.1 mcq 3
+Q: Could Lloyd's algorithm cycle forever between two assignments with the same $J$?
+- [x] No: with ties broken consistently, $J$ strictly decreases whenever the assignment changes, so no assignment can recur
+- [ ] Yes, this happens often
+- [ ] Yes, but only for $k > 3$
+- [ ] No, because it always reaches the global minimum
+- [ ] Only if the data contain duplicates
+H: What does the proof of Theorem 14.4 rely on?
+S: If an assignment changes, at least one point moved to a strictly closer centre, so the assignment step strictly lowers $J$; the update step never raises it. A cycle would need $J$ to return to a higher value. Consistent tie-breaking rules out changes that leave $J$ the same.
+
+=== q14-017 14.1 mcq 2
+Q: Why is k-means solved by alternating steps rather than by minimizing $J$ directly?
+- [x] Minimizing $J$ exactly is NP-hard in general, but each half (assignments with centres fixed, or centres with assignments fixed) is easy
+- [ ] $J$ has no minimum
+- [ ] $J$ is linear
+- [ ] Gradient descent cannot be used on any function of the centres
+- [ ] The alternating method finds the global minimum
+H: Which part is a discrete choice?
+S: The assignments are discrete, making the joint problem combinatorial. With centres fixed, the best assignment is "nearest centre"; with assignments fixed, the best centres are means. Alternating these exact sub-steps never increases $J$.
+
+=== q14-018 14.1 mcq 2
+Q: The book's `kmeans` stops when `np.allclose(C_new, C)`. Why is this a valid stopping test?
+- [x] If the centres do not move, the next assignment step gives the same labels, so nothing will change again
+- [ ] Because $J$ is then zero
+- [ ] Because the centres are then data points
+- [ ] Because `allclose` checks all assignments
+- [ ] It is not valid; the algorithm should run all `num_iters`
+H: What does the assignment step depend on?
+S: Assignments are a function of the centres only. Unchanged centres mean unchanged assignments and unchanged means: a fixed point of Lloyd's algorithm.
+
+=== q14-019 14.2 mcq 1
+Q: What must be done to the data before computing principal components?
+- [x] Subtract each feature's mean (centre the columns)
+- [ ] Sort the rows
+- [ ] Divide every entry by the largest entry
+- [ ] Remove the first column
+- [ ] Nothing
+H: PCA describes spread around the centre of the data.
+S: PCA analyses the covariance matrix $C = \frac{1}{n-1}X^\top X$ of centred data. Without centring, the first direction tends to point at the mean rather than along the spread. Standardize as well if features have different units.
+
+=== q14-020 14.2 fill 2
+Q: Centred data have covariance $C = \begin{pmatrix}4 & 0\\ 0 & 1\end{pmatrix}$. What is the variance of the projections onto the unit vector $\mathbf{v} = (0.6, 0.8)$? Give $100\times$ it.
+A: 208
+H: Variance along $\mathbf{v}$ is $\mathbf{v}^\top C\mathbf{v}$.
+S: $4\cdot0.36 + 1\cdot0.64 = 1.44 + 0.64 = 2.08$, so $208$. It lies between the smallest and largest eigenvalues, $1$ and $4$, as every Rayleigh quotient does.
+
+=== q14-021 14.2 mcq 1
+Q: For the covariance $C = \begin{pmatrix}4 & 0\\ 0 & 1\end{pmatrix}$, what are the first principal direction and its variance?
+- [x] $(1, 0)$, variance $4$
+- [ ] $(0, 1)$, variance $1$
+- [ ] $(1, 1)/\sqrt2$, variance $2.5$
+- [ ] $(1, 0)$, variance $2$
+- [ ] $(0.6, 0.8)$, variance $2.08$
+H: A diagonal matrix's eigenvectors are the coordinate axes.
+S: The eigenvalues are $4$ and $1$ with eigenvectors $\mathbf{e}_1$ and $\mathbf{e}_2$. The top eigenvector $\mathbf{e}_1$ is the direction of largest variance, $\lambda_1 = 4$.
+
+=== q14-022 14.2 fill 2
+Q: A covariance matrix has eigenvalues $6, 3, 1$. What percentage of the total variance do the first **two** principal components explain?
+A: 90
+H: Explained variance ratio $= \sum_{j \le k}\lambda_j / \sum_j\lambda_j$.
+S: $(6 + 3)/(6 + 3 + 1) = 9/10 = 90\%$.
+
+=== q14-023 14.2 mcq 2
+Q: Centred data have covariance $C = \begin{pmatrix}3 & 1\\ 1 & 3\end{pmatrix}$. What is the first principal direction, and its variance?
+- [x] $(1, 1)/\sqrt2$, variance $4$
+- [ ] $(1, -1)/\sqrt2$, variance $4$
+- [ ] $(1, 0)$, variance $3$
+- [ ] $(1, 1)/\sqrt2$, variance $2$
+- [ ] $(1, -1)/\sqrt2$, variance $2$
+H: Try $C(1, 1)^\top$ and $C(1, -1)^\top$.
+S: $C(1, 1)^\top = (4, 4)^\top$, eigenvalue $4$; $C(1, -1)^\top = (2, -2)^\top$, eigenvalue $2$. The data spread most along the diagonal, as positive covariance suggests. The axis direction $(1, 0)$ has variance only $3$.
+
+=== q14-024 14.2 fill 3
+Q: $n = 11$ centred points have covariance eigenvalues $6, 3, 1$. Projecting onto the best $1$-dimensional subspace, what is the minimum **total** squared reconstruction error $\sum_i\|\mathbf{x}_i - VV^\top\mathbf{x}_i\|^2$?
+A: 40
+H: Theorem 14.6: the minimum is $(n - 1)\sum_{j > k}\lambda_j$.
+S: $(11 - 1)(3 + 1) = 40$. The error is exactly the variance in the discarded directions, scaled by $n - 1$ because $C$ divides by $n - 1$.
+
+=== q14-025 14.2 mcq 2
+Q: Maximizing $\mathbf{v}^\top C\mathbf{v}$ subject to $\mathbf{v}^\top\mathbf{v} = 1$ with a Lagrange multiplier gives which stationarity condition?
+- [x] $C\mathbf{v} = \lambda\mathbf{v}$
+- [ ] $C\mathbf{v} = \mathbf{0}$
+- [ ] $\mathbf{v} = C^{-1}\mathbf{1}$
+- [ ] $C = \lambda I$
+- [ ] $\mathbf{v}^\top C = \mathbf{1}$
+H: $\nabla(\mathbf{v}^\top C\mathbf{v} - \lambda(\mathbf{v}^\top\mathbf{v} - 1)) = \mathbf{0}$.
+S: $2C\mathbf{v} - 2\lambda\mathbf{v} = \mathbf{0}$, so every stationary point is an eigenvector, and its variance is $\mathbf{v}^\top C\mathbf{v} = \lambda$. The maximum is the largest eigenvalue.
+
+=== q14-026 14.2 fill 2
+Q: The centred data matrix ($n = 5$ rows) has singular values $\sigma = (4, 2)$. What is the variance $\lambda_1$ along the first principal direction?
+A: 4
+H: $\lambda_j = \sigma_j^2/(n - 1)$.
+S: $C = \frac{1}{n-1}X^\top X = \frac{1}{n-1}V\Sigma^2V^\top$, so $\lambda_1 = 16/4 = 4$ (and $\lambda_2 = 1$).
+
+=== q14-027 14.2 mcq 3
+Q: If the centred data have SVD $X = U\Sigma V^\top$, what are the principal component scores $XV$?
+- [x] $U\Sigma$: column $j$ of the scores is $\sigma_j\mathbf{u}_j$
+- [ ] $V\Sigma$
+- [ ] $U$
+- [ ] $\Sigma V^\top$
+- [ ] $U^\top X$
+H: Multiply $U\Sigma V^\top$ by $V$.
+S: $XV = U\Sigma V^\top V = U\Sigma$. So the scores along direction $j$ are $\sigma_j\mathbf{u}_j$, and their sum of squares is $\sigma_j^2 = (n - 1)\lambda_j$. Different columns are orthogonal: the scores are uncorrelated.
+
+=== q14-028 14.2 mcq 2
+Q: Why are "maximize the variance kept" and "minimize the reconstruction error" the same problem?
+- [x] The total variance is fixed, so variance kept + variance lost is a constant
+- [ ] Because both are zero at the optimum
+- [ ] Because the reconstruction error is always zero
+- [ ] They are not the same; they give different directions
+- [ ] Because the data are centred
+H: By Pythagoras, $\|\mathbf{x}\|^2 = \|VV^\top\mathbf{x}\|^2 + \|\mathbf{x} - VV^\top\mathbf{x}\|^2$.
+S: Summed over points, the left side is fixed; the first term on the right is the (scaled) variance kept, and the second is the error. Raising one lowers the other by the same amount.
+
+=== q14-029 14.2 fill 2
+Q: Project the centred point $\mathbf{x} = (5, 0)$ onto the line spanned by the unit vector $\mathbf{v} = (0.6, 0.8)$. What is the squared reconstruction error $\|\mathbf{x} - \mathbf{v}\mathbf{v}^\top\mathbf{x}\|^2$?
+A: 16
+H: Score $\mathbf{v}^\top\mathbf{x}$, then Pythagoras.
+S: The score is $\mathbf{v}^\top\mathbf{x} = 3$, so the reconstruction is $3\mathbf{v} = (1.8, 2.4)$. Error: $\|\mathbf{x}\|^2 - 3^2 = 25 - 9 = 16$. Directly: $(3.2)^2 + (2.4)^2 = 10.24 + 5.76 = 16$.
+
+=== q14-030 14.2 mcq 2
+Q: Your PCA's first component is $(0.6, -0.8)$, but scikit-learn reports $(-0.6, 0.8)$. What does this mean?
+- [x] Nothing is wrong: eigenvectors are defined only up to sign, so both describe the same direction
+- [ ] Your implementation has a bug
+- [ ] The data were not centred
+- [ ] scikit-learn standardizes by default
+- [ ] The second component must be wrong too
+H: If $C\mathbf{v} = \lambda\mathbf{v}$, what about $-\mathbf{v}$?
+S: $C(-\mathbf{v}) = \lambda(-\mathbf{v})$, so the sign is arbitrary. Scores flip sign too, which is why the book compares absolute values of the scores.
+
+=== q14-031 14.2 fill 2
+Q: A covariance matrix has diagonal entries $2, 3, 5$, and its largest eigenvalue is $7$. What percentage of the total variance does the first principal component explain?
+A: 70
+H: Total variance $= \operatorname{tr}C = \sum_j\lambda_j$.
+S: $\operatorname{tr}C = 2 + 3 + 5 = 10$, and the trace equals the sum of the eigenvalues. $7/10 = 70\%$. No other eigenvalues are needed.
+
+=== q14-032 14.2 mcq 3
+Q: Two features are perfectly related: $x_2 = 2x_1$ for every data point. What does PCA find?
+- [x] One eigenvalue is $0$; the first principal direction is $(1, 2)/\sqrt5$ and explains $100\%$ of the variance
+- [ ] Both eigenvalues are equal
+- [ ] The first direction is $(1, 0)$
+- [ ] The covariance matrix has a negative eigenvalue
+- [ ] PCA fails because $C$ is singular
+H: All centred points lie on one line through the origin.
+S: Every centred point is a multiple of $(1, 2)$, so all variance lies along $(1, 2)/\sqrt5$, and the perpendicular direction has variance $0$. A singular $C$ is no problem for PCA; it signals that the data are lower-dimensional.
+
+=== q14-033 14.2 mcq 2
+Q: Why compute PCA from the SVD of the centred data instead of forming $C = \frac{1}{n-1}X^\top X$ and taking its eigenvectors?
+- [x] Forming $X^\top X$ squares the condition number and loses accuracy; the SVD works on $X$ directly
+- [ ] The eigenvectors of $C$ are different from the right singular vectors
+- [ ] $C$ is never symmetric
+- [ ] The SVD gives different principal directions
+- [ ] Eigendecomposition is impossible for covariance matrices
+H: Recall the same argument for least squares.
+S: Both routes give the same directions in exact arithmetic ($\lambda_j = \sigma_j^2/(n-1)$). Numerically, small singular values get squared and can be lost in rounding. The SVD is the accurate route.
+
+=== q14-034 14.2 mcq 2
+Q: What is $VV^\top$ for a $d\times k$ matrix $V$ with orthonormal columns?
+- [x] The orthogonal projection onto the span of the columns of $V$
+- [ ] The identity matrix $I_d$
+- [ ] The covariance matrix
+- [ ] The inverse of $V$
+- [ ] A $k\times k$ matrix
+H: $V^\top V = I_k$, but $VV^\top$ is $d\times d$.
+S: $VV^\top\mathbf{x} = \sum_j(\mathbf{v}_j^\top\mathbf{x})\mathbf{v}_j$: coordinates along each column, recombined. It is idempotent and symmetric, a projection, and equals $I_d$ only when $k = d$.
+
+=== q14-035 14.2 mcq 1
+Q: The **explained variance ratio** of component $j$ is:
+- [x] $\lambda_j/\sum_i\lambda_i$
+- [ ] $\lambda_j/\lambda_1$
+- [ ] $\sigma_j/\sum_i\sigma_i$
+- [ ] $1/\lambda_j$
+- [ ] $j/d$
+H: Its fraction of the total variance.
+S: The total variance is $\sum_i\lambda_i = \operatorname{tr}C$, so the ratios sum to $1$. Note it uses eigenvalues ($\propto\sigma_j^2$), not singular values.
+
+=== q14-036 14.3 mcq 1
+Q: `PCAScratch(3).fit(X)` with `X` of shape `(100, 8)`. What are the shapes of `components_` and of `transform(X)`?
+- [x] `(3, 8)` and `(100, 3)`
+- [ ] `(8, 3)` and `(100, 3)`
+- [ ] `(3, 8)` and `(3, 100)`
+- [ ] `(100, 3)` and `(3, 8)`
+- [ ] `(8, 8)` and `(100, 8)`
+H: Components are rows of $V^\top$; scores are one row per point.
+S: `components_ = Vt[:3]` holds three directions in $\mathbb{R}^8$, one per row. `transform` computes `(X - mean_) @ components_.T`: $(100, 8)\,@\,(8, 3) = (100, 3)$.
+
+=== q14-037 14.3 mcq 2
+Q: What does `inverse_transform(Z)` compute in the book's class?
+- [x] `Z @ components_ + mean_`: back to the original $d$ features, using only the kept directions
+- [ ] `Z @ components_.T - mean_`
+- [ ] The exact original data, always
+- [ ] The scores again
+- [ ] The covariance matrix
+H: Undo the two steps of `transform` in reverse order.
+S: Scores times the directions rebuild the centred point in $\mathbb{R}^d$ (inside the kept subspace), then adding the mean shifts it back. With $k < d$ the result is the best rank-$k$ approximation, not the original.
+
+=== q14-038 14.3 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+class PCAScratch:
+    def __init__(self, n_components):
+        self.n_components = n_components
+    def fit(self, X):
+        self.mean_ = X.mean(axis=0)
+        U, s, Vt = np.linalg.svd(X - self.mean_, full_matrices=False)
+        self.components_ = Vt[:self.n_components]
+        var = s ** 2 / (len(X) - 1)
+        self.explained_variance_ratio_ = var[:self.n_components] / var.sum()
+        return self
+X = np.array([[0.0, 0.0], [1.0, 2.0], [2.0, 4.0]])
+np.round(PCAScratch(1).fit(X).explained_variance_ratio_, 6)
+```
+- [x] `array([1.])`
+- [ ] `array([0.5])`
+- [ ] `array([0.8])`
+- [ ] `array([0.])`
+- [ ] `array([1., 0.])`
+H: All three points lie on one line.
+S: The centred points are multiples of $(1, 2)$, so the second singular value is $0$ and the first component carries all the variance. Only `n_components = 1` ratio is returned.
+
+=== q14-039 14.3 mcq 2
+Q: Features are height in centimetres (variance about $100$) and weight in tonnes (variance about $10^{-4}$). Without standardizing, what will the first principal component be?
+- [x] Almost exactly the height axis, because it has by far the largest numbers
+- [ ] Almost exactly the weight axis
+- [ ] The diagonal, giving equal weight to both
+- [ ] Undefined
+- [ ] The same as after standardizing
+H: PCA maximizes variance in the units given.
+S: The height variance dwarfs the weight variance, so the top eigenvector is essentially $(1, 0)$ whatever the correlation. If features have different units, standardize first (equivalently, use the correlation matrix).
+
+=== q14-040 14.3 multi 2
+Q: Which are typical uses of PCA? Select all that apply.
+- [x] Visualizing high-dimensional data in 2 or 3 dimensions
+- [x] Compressing data by storing $k$ scores instead of $d$ features
+- [x] Denoising, by discarding small-variance directions
+- [x] Preprocessing before kNN to fight the curse of dimensionality
+- [ ] Finding curved, nonlinear structure such as a spiral
+H: PCA projects onto a linear subspace.
+S: All four uses rely on keeping the top directions. PCA only finds linear structure; for curved manifolds, kernel PCA, t-SNE, UMAP or autoencoders are used.
+
+=== q14-041 14.3 mcq 2
+Q: In the book's digits experiment, the average reconstruction error equals the sum of the discarded eigenvalues times $(n - 1)/n$. Where does the factor $(n - 1)/n$ come from?
+- [x] The error is averaged over $n$ points, while $C$ divides by $n - 1$
+- [ ] From the sign ambiguity of eigenvectors
+- [ ] From centring, which removes one degree of freedom per feature
+- [ ] It is a rounding artefact
+- [ ] From using `full_matrices=False`
+H: Theorem 14.6 gives the **total** error $(n - 1)\sum_{j>k}\lambda_j$.
+S: Total error $= (n - 1)\sum_{j>k}\lambda_j$; dividing by $n$ to get a per-point average leaves the factor $(n - 1)/n$.
+
+=== q14-042 14.3 mcq 3
+Q: You fit `PCAScratch(k)` with $k = d$ (all components), then compute `inverse_transform(transform(X))`. The result is:
+- [x] Exactly `X` (up to rounding), because $V$ is then square and orthogonal
+- [ ] The mean of `X` in every row
+- [ ] A rank-1 approximation of `X`
+- [ ] `X` with its columns permuted
+- [ ] Zero
+H: With $k = d$, $VV^\top = I$.
+S: When all directions are kept, the projection is the identity: centring, rotating, rotating back and un-centring returns the original data. With $k < d$, the discarded directions' variance is what gets lost.
+
+=== q14-043 14.3 mcq 2
+Q: The book checks its PCA against `np.linalg.eigh(np.cov(Xd, rowvar=False))` and uses `w[::-1]`. Why reverse?
+- [x] `eigh` returns eigenvalues in ascending order, while PCA lists them largest first
+- [ ] `np.cov` returns the matrix transposed
+- [ ] To fix the sign of the eigenvectors
+- [ ] Because `eigh` returns singular values
+- [ ] To convert variances to standard deviations
+H: Check the documentation of `eigh`.
+S: `np.linalg.eigh` sorts eigenvalues from smallest to largest. Reversing puts the largest first, matching `explained_variance_`. `rowvar=False` tells `np.cov` that columns are variables.
+
+=== q14-044 14.3 mcq 2
+Q: `cum = np.cumsum(explained_variance_ratio_)` and then `np.searchsorted(cum, 0.9) + 1`. What does this give?
+- [x] The smallest number of components whose cumulative explained variance reaches $90\%$
+- [ ] The index of the component with $90\%$ of the variance
+- [ ] The variance of the 90th component
+- [ ] The number of components with ratio above $0.9$
+- [ ] The total variance
+H: `searchsorted` finds the first position where $0.9$ could be inserted while keeping order.
+S: `cum` is increasing; `searchsorted(cum, 0.9)` returns the first index $i$ with `cum[i] >= 0.9`. Components are counted from $1$, hence `+ 1`. For the digits data this gives $21$.
+
+=== q14-045 14.3 mcq 3
+Q: PCA on **standardized** features (each with variance $1$) is equivalent to finding the eigenvectors of which matrix of the original data?
+- [x] The correlation matrix
+- [ ] The covariance matrix
+- [ ] $X^\top X$ of the raw, uncentred data
+- [ ] The identity
+- [ ] The Gram matrix $XX^\top$
+H: The covariance of standardized variables is…
+S: After standardizing, $\operatorname{Cov}(z_i, z_j) = \operatorname{Cov}(x_i, x_j)/(\sigma_i\sigma_j) = \operatorname{Corr}(x_i, x_j)$. So standardized PCA diagonalizes the correlation matrix, treating all features as equally important regardless of units.
+
+=== q14-046 14.3 mcq 2
+Q: Why does `PCAScratch.fit` call `np.linalg.svd(Xc, full_matrices=False)`?
+- [x] It returns $U$ as $n\times d$ instead of $n\times n$, which is all PCA needs and saves a lot of memory when $n$ is large
+- [ ] It gives different singular values
+- [ ] It centres the data automatically
+- [ ] It sorts the singular values in ascending order
+- [ ] It is required for $V$ to be orthogonal
+H: With $n = 1797$ digits, how big would a full $U$ be?
+S: The thin SVD keeps only the $\min(n, d)$ columns of $U$ that pair with nonzero-able singular values. The singular values and $V$ are the same either way; a full $U$ for the digits would be $1797\times1797$ for no benefit.

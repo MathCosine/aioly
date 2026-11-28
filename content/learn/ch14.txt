@@ -1,0 +1,226 @@
+@ref 14.1
+- Objective $J(c, \boldsymbol\mu) = \sum_i\|\mathbf{x}_i - \boldsymbol\mu_{c(i)}\|^2$ (within-cluster sum of squares). Exact minimum: NP-hard.
+- Lloyd: **assign** each point to its nearest centre; **update** each centre to its cluster mean. Repeat until assignments stop changing.
+- Mean minimizes squared distance: $\sum_i\|\mathbf{x}_i - \boldsymbol\mu\|^2 = \sum_i\|\mathbf{x}_i - \bar{\mathbf{x}}\|^2 + m\|\bar{\mathbf{x}} - \boldsymbol\mu\|^2$.
+- $J$ never increases; finitely many assignments ($\le k^n$), so it stops — at a **local** minimum.
+- k-means++: first centre random; next ones with probability $\propto D(\mathbf{x})^2$. Plus restarts (`n_init`), keep best $J$.
+- $J$ falls as $k$ grows ($k = n \Rightarrow J = 0$): use the elbow, silhouette, or the downstream task.
+- Assumes round clusters of similar size; fails on rings; standardize first. `KMeans(...).inertia_` $= J$.
+
+@ref 14.2
+- Centre $X$. Covariance $C = \frac{1}{n-1}X^\top X$. Variance along unit $\mathbf{v}$: $\mathbf{v}^\top C\mathbf{v}$.
+- Principal directions = eigenvectors of $C$, $\lambda_1 \ge \lambda_2 \ge \cdots$; variance along $\mathbf{v}_j$ is $\lambda_j$. Scores $X\mathbf{v}_j$ are uncorrelated.
+- Explained variance ratio $\lambda_j/\sum_i\lambda_i$; total variance $\sum\lambda_i = \operatorname{tr}C$.
+- Best rank-$k$ reconstruction $\hat{\mathbf{x}} = VV^\top\mathbf{x}$ uses the top $k$ directions; total error $(n-1)\sum_{j>k}\lambda_j$.
+- Max variance kept = min reconstruction error (total is fixed).
+- SVD $X = U\Sigma V^\top$: directions = rows of $V^\top$, $\lambda_j = \sigma_j^2/(n-1)$, scores $= U\Sigma$. Eigenvectors only up to sign.
+
+@ref 14.3
+```python
+class PCAScratch:
+    def __init__(self, n_components):
+        self.n_components = n_components
+    def fit(self, X):
+        self.mean_ = X.mean(axis=0)
+        U, s, Vt = np.linalg.svd(X - self.mean_, full_matrices=False)
+        self.components_ = Vt[:self.n_components]            # (k, d)
+        var = s ** 2 / (len(X) - 1)
+        self.explained_variance_ = var[:self.n_components]
+        self.explained_variance_ratio_ = self.explained_variance_ / var.sum()
+        return self
+    def transform(self, X):
+        return (X - self.mean_) @ self.components_.T         # (n, k)
+    def inverse_transform(self, Z):
+        return Z @ self.components_ + self.mean_             # (n, d)
+```
+- Always centre; standardize if units differ (= PCA of the correlation matrix).
+- `np.linalg.eigh` returns ascending eigenvalues: reverse with `[::-1]`.
+- Components for 90%: `np.searchsorted(np.cumsum(ratio), 0.9) + 1`.
+- Uses: visualization, compression, denoising, preprocessing for kNN. Linear only (nonlinear: kernel PCA, t-SNE, UMAP, autoencoders).
+
+@ex 14-a 14.1 Lloyd's algorithm by hand
+Six points, $k = 2$, starting centres $\boldsymbol\mu_1 = (0, 0)$ and $\boldsymbol\mu_2 = (1, 1)$.
+
+```diagram
+p = Plot(xlim=(-1, 7), ylim=(-1, 7), equal=True, w=320, xlabel="x₁", ylabel="x₂")
+p.points([(0, 0), (0, 2), (1, 1), (5, 4), (6, 5), (5, 6)], r=4.5)
+p.marks([(0, 0), (1, 1)], "mk2", r=6)
+p.text(0, 0, "μ₁", dx=8, dy=14)
+p.text(1, 1, "μ₂", dx=8, dy=-6)
+emit(p, "Points (dots) and the two starting centres (crosses).")
+```
+@step
+First assignment step. How many points go to $\boldsymbol\mu_2 = (1, 1)$?
+?num 5
+@show
+Only $(0, 0)$ is closer to $\boldsymbol\mu_1$. $(0, 2)$ has squared distance $4$ to $\boldsymbol\mu_1$ and $2$ to $\boldsymbol\mu_2$; the three far points are all closer to $\boldsymbol\mu_2$.
+@step
+Update step. What is the new $x_1$-coordinate of $\boldsymbol\mu_2$?
+?num 3.4
+@show
+Mean of $(0, 2), (1, 1), (5, 4), (6, 5), (5, 6)$: $(17/5, 18/5) = (3.4, 3.6)$. $\boldsymbol\mu_1$ stays at $(0, 0)$.
+@step
+Second assignment. How many points now belong to cluster 1?
+?num 3
+@show
+$(0, 2)$: $4$ to $\boldsymbol\mu_1$ versus $3.4^2 + 1.6^2 = 14.12$ to $\boldsymbol\mu_2$. $(1, 1)$: $2$ versus $12.52$. Both switch to cluster 1, which is now $\{(0,0), (0,2), (1,1)\}$.
+@step
+Update again. What is the new $x_1$-coordinate of $\boldsymbol\mu_1$? (Two decimals.)
+?num 0.33
+@show
+$\boldsymbol\mu_1 = (1/3, 1)$ and $\boldsymbol\mu_2 = (16/3, 5)$. Assigning again changes nothing, so Lloyd stops.
+@step
+Final objective $J$? (Two decimals.)
+?num 5.33
+@show
+Cluster 1: $(\tfrac19 + 1) + (\tfrac19 + 1) + \tfrac49 = \tfrac83$. Cluster 2 is the same by symmetry: $\tfrac83$. $J = \tfrac{16}{3} \approx 5.33$.
+
+```diagram
+p = Plot(xlim=(-1, 7), ylim=(-1, 7), equal=True, w=320, xlabel="x₁", ylabel="x₂")
+p.points([(0, 0), (0, 2), (1, 1)], r=4.5)
+p.points([(5, 4), (6, 5), (5, 6)], "pt2", r=4.5)
+p.marks([(1/3, 1), (16/3, 5)], "mk2", r=6)
+emit(p, "Converged: two clusters, centres at their means.")
+```
+@wrap
+- Assign (nearest centre), then update (mean). Track $J$: it never goes up.
+- A poor start (two centres in one blob) still recovered here, but it does not always.
+
+@ex 14-b 14.1 k-means++ seeding
+Points on a line: $0, 1, 2, 9, 10$. The first centre was drawn at random and landed on $1$.
+@step
+Compute $D(x)^2$, the squared distance to the nearest chosen centre, for each point. What is their sum?
+?num 147
+@show
+$D^2 = 1, 0, 1, 64, 81$. Sum $147$.
+@step
+Probability that the second centre is $10$? (Three decimals.)
+?num 0.551
+@show
+$81/147 \approx 0.551$.
+@step
+Probability that the second centre lands in the far group $\{9, 10\}$? (Three decimals.)
+?num 0.986
+@show
+$(64 + 81)/147 = 145/147 \approx 0.986$. A uniform choice would give only $2/5 = 0.4$. Seeding by $D^2$ almost always puts one centre in each group.
+@wrap
+- k-means++ spreads centres out: far points are much more likely picks.
+- It is scikit-learn's default, combined with several restarts.
+
+@ex 14-c 14.2 Principal directions of a 2×2 covariance
+Centred data have covariance $C = \begin{pmatrix}2 & 1\\ 1 & 2\end{pmatrix}$.
+@step
+What is the total variance $\operatorname{tr}C$?
+?num 4
+@show
+$2 + 2 = 4$. This equals $\lambda_1 + \lambda_2$.
+@step
+The characteristic polynomial is $\lambda^2 - 4\lambda + 3$. What is $\lambda_1$, the larger eigenvalue?
+?num 3
+@show
+$(\lambda - 3)(\lambda - 1) = 0$: $\lambda_1 = 3$, $\lambda_2 = 1$. Check: $\det C = 4 - 1 = 3 = \lambda_1\lambda_2$.
+@step
+Which unit vector is the first principal direction?
+?pick
+- [x] $(1, 1)/\sqrt2$
+- [ ] $(1, -1)/\sqrt2$
+- [ ] $(1, 0)$
+- [ ] $(0, 1)$
+@show
+$C(1, 1)^\top = (3, 3)^\top = 3(1, 1)^\top$. The second direction is the perpendicular $(1, -1)/\sqrt2$ with variance $1$.
+
+```diagram
+p = Plot(xlim=(-3, 3), ylim=(-3, 3), equal=True, w=300, xlabel="x₁", ylabel="x₂", xticks=[-2, 0, 2], yticks=[-2, 0, 2])
+s3, s1 = math.sqrt(3), 1.0
+u = (1 / math.sqrt(2), 1 / math.sqrt(2))
+v = (1 / math.sqrt(2), -1 / math.sqrt(2))
+ell = [(2 * (s3 * math.cos(t) * u[0] + s1 * math.sin(t) * v[0]), 2 * (s3 * math.cos(t) * u[1] + s1 * math.sin(t) * v[1])) for t in [i * 2 * math.pi / 120 for i in range(121)]]
+p.region(ell, "hl")
+p.path(ell, "lnd")
+p.arrow((0, 0), (2 * s3 * u[0], 2 * s3 * u[1]), "arr2")
+p.arrow((0, 0), (2 * s1 * v[0], 2 * s1 * v[1]), "arr")
+p.text(2 * s3 * u[0], 2 * s3 * u[1], "v₁ (λ = 3)", dx=6, dy=-4)
+p.text(2 * v[0], 2 * v[1], "v₂ (λ = 1)", dx=6, dy=12)
+emit(p, "Directions drawn with length 2√λ; the ellipse shows the spread.")
+```
+@step
+What fraction of the variance does the first component explain?
+?num 0.75
+@show
+$\lambda_1/(\lambda_1 + \lambda_2) = 3/4$.
+@step
+For comparison, what is the variance along the $x_1$-axis, $\mathbf{e}_1^\top C\mathbf{e}_1$?
+?num 2
+@show
+$C_{11} = 2 < 3$. Any unit vector gives a variance between $\lambda_2 = 1$ and $\lambda_1 = 3$; the eigenvector reaches the top.
+@wrap
+- Eigenvalues: trace and determinant for $2\times2$; top eigenvector = direction of most spread.
+- Explained ratio uses eigenvalues, and they sum to the trace.
+
+@ex 14-d 14.2 Projecting and reconstructing
+Three centred points: $(2, 1)$, $(-1, -2)$, $(-1, 1)$. Their covariance is $C = \begin{pmatrix}3 & 1.5\\ 1.5 & 3\end{pmatrix}$, with eigenvalues $4.5$ along $\mathbf{v}_1 = (1, 1)/\sqrt2$ and $1.5$ along $(1, -1)/\sqrt2$. Keep $k = 1$ component.
+@step
+Score of $(2, 1)$: $\mathbf{v}_1^\top\mathbf{x}$. (Two decimals.)
+?num 2.12
+@show
+$(2 + 1)/\sqrt2 = 3/\sqrt2 \approx 2.12$.
+@step
+Its reconstruction is $(\mathbf{v}_1^\top\mathbf{x})\mathbf{v}_1$. What is its first coordinate?
+?num 1.5
+@show
+$\frac{3}{\sqrt2}\cdot\frac{1}{\sqrt2}(1, 1) = (1.5, 1.5)$.
+@step
+Squared reconstruction error of $(2, 1)$?
+?num 0.5
+@show
+$(2 - 1.5)^2 + (1 - 1.5)^2 = 0.5$. Also $\|\mathbf{x}\|^2 - \text{score}^2 = 5 - 4.5 = 0.5$.
+@step
+Total squared error over the three points?
+?num 3
+@show
+Scores: $3/\sqrt2$, $-3/\sqrt2$, $0$; squared: $4.5, 4.5, 0$. Norms squared: $5, 5, 2$. Errors: $0.5 + 0.5 + 2 = 3$.
+@step
+Theorem 14.6 predicts $(n - 1)\lambda_2$. Does it match?
+?pick
+- [x] Yes: $(3 - 1)\times1.5 = 3$
+- [ ] No: it predicts $1.5$
+- [ ] No: it predicts $4.5$
+@show
+Yes. The error is the variance in the dropped direction, times $n - 1$. And the kept part: $\frac{4.5 + 4.5 + 0}{n - 1} = 4.5 = \lambda_1$.
+@wrap
+- Score $= \mathbf{v}^\top\mathbf{x}$; reconstruction $= $ score $\times\,\mathbf{v}$; error by Pythagoras.
+- Total error $= (n - 1)\times$(discarded eigenvalues).
+
+@ex 14-e 14.3 Reading PCAScratch
+`X` has shape $(5, 4)$. After centring, its singular values are $s = (6, 2, 0, 0)$.
+@step
+`PCAScratch(2).fit(X)`: what is the shape of `components_`?
+?pick
+- [x] `(2, 4)`
+- [ ] `(4, 2)`
+- [ ] `(5, 2)`
+- [ ] `(2, 5)`
+@show
+`Vt[:2]`: two rows (directions), each in $\mathbb{R}^4$.
+@step
+What is `explained_variance_[0]`, i.e. $s_1^2/(n - 1)$?
+?num 9
+@show
+$36/4 = 9$. The second is $4/4 = 1$.
+@step
+And `explained_variance_ratio_[0]`?
+?num 0.9
+@show
+$9/(9 + 1 + 0 + 0) = 0.9$. The two components together explain $100\%$: the centred data are exactly 2-dimensional.
+@step
+What does `inverse_transform(transform(X))` return here?
+?pick
+- [x] Exactly `X` (up to rounding)
+- [ ] The column means
+- [ ] A matrix of zeros
+- [ ] `X` minus its mean
+@show
+The discarded directions have variance $0$, so nothing is lost: projecting onto the top 2 directions and adding back the mean reproduces `X`.
+@wrap
+- Shapes: `components_` $(k, d)$, scores $(n, k)$, reconstruction $(n, d)$.
+- $\lambda = s^2/(n-1)$; zero singular values mean lossless compression.
