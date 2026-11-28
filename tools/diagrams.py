@@ -230,8 +230,9 @@ class Graph:
     Shape: circle when r is given, else a rounded box sized to the label.
     """
 
-    def __init__(self, nodes, edges, w=None, h=None, r=None, box_h=30, arrows=True):
+    def __init__(self, nodes, edges, w=None, h=None, r=None, box_h=30, arrows=True, label_at=0.5):
         self.nodes, self.edges = nodes, edges
+        self.label_at = label_at
         self.r, self.bh, self.arrows = r, box_h, arrows
         xs = [v[0] for v in nodes.values()]
         ys = [v[1] for v in nodes.values()]
@@ -269,7 +270,8 @@ class Graph:
             x1, y1, x2, y2 = self._edge_end(a, b)
             out.append(_arrow(x1, y1, x2, y2, cls) if self.arrows else f'<line class="{cls}" x1="{_f(x1)}" y1="{_f(y1)}" x2="{_f(x2)}" y2="{_f(y2)}"/>')
             if lab:
-                mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                t = self.label_at
+                mx, my = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
                 ang = math.atan2(y2 - y1, x2 - x1)
                 ox, oy = -math.sin(ang) * 10, math.cos(ang) * 10
                 if oy > 0:

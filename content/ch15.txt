@@ -1,0 +1,516 @@
+# Chapter 15 — Neural Networks and Backpropagation
+
+=== q15-001 15.1 fill 1
+Q: How many parameters (weights and biases) does a fully connected layer from $20$ inputs to $5$ outputs have?
+A: 105
+H: $mk$ weights plus $k$ biases.
+S: $20 \cdot 5 + 5 = 105$.
+
+=== q15-002 15.1 fill 2
+Q: How many parameters does an MLP with layer sizes $3 \to 4 \to 2$ have in total?
+A: 26
+H: Count each layer as $mk + k$.
+S: First layer: $3\cdot4 + 4 = 16$. Second: $4\cdot2 + 2 = 10$. Total $26$.
+
+=== q15-003 15.1 mcq 1
+Q: Which activation's outputs lie in the open interval $(-1, 1)$?
+- [x] $\tanh$
+- [ ] Sigmoid
+- [ ] ReLU
+- [ ] Leaky ReLU
+- [ ] The identity
+H: Sigmoid's range is $(0, 1)$.
+S: $\tanh z = \frac{e^z - e^{-z}}{e^z + e^{-z}}$ ranges over $(-1, 1)$ and is zero-centred. Sigmoid ranges over $(0, 1)$; ReLU and leaky ReLU are unbounded above.
+
+=== q15-004 15.1 mcq 2
+Q: What is the point of **leaky** ReLU, $\max(z, \alpha z)$ with small $\alpha > 0$?
+- [x] Its derivative is $\alpha$ rather than $0$ for $z < 0$, so units with negative pre-activations still receive some gradient
+- [ ] It is bounded, unlike ReLU
+- [ ] It is a smooth approximation of the sigmoid
+- [ ] It makes the network linear
+- [ ] It outputs probabilities
+H: Compare the slopes for negative $z$.
+S: Plain ReLU has zero slope for $z < 0$; a unit stuck there gets no gradient and can "die". Leaky ReLU lets a small gradient through, so such units can recover.
+
+=== q15-005 15.1 mcq 2
+Q: Which output function matches each task?
+- [x] Regression: identity. Binary classification: sigmoid. Multiclass: softmax.
+- [ ] Regression: softmax. Binary: identity. Multiclass: sigmoid.
+- [ ] All tasks: ReLU
+- [ ] Regression: sigmoid. Binary: softmax. Multiclass: identity.
+- [ ] All tasks: identity
+H: What kind of number should the network output in each case?
+S: Real-valued targets need an unrestricted output (identity). A probability needs a value in $(0, 1)$ (sigmoid). A distribution over $k$ classes needs nonnegative entries summing to $1$ (softmax).
+
+=== q15-006 15.1 mcq 2
+Q: Two layers with **no** activation in between compute $(\mathbf{x}^\top W_1 + \mathbf{b}_1^\top)W_2 + \mathbf{b}_2^\top$. This equals a single affine layer with:
+- [x] Weight $W_1W_2$ and bias $\mathbf{b}_1^\top W_2 + \mathbf{b}_2^\top$
+- [ ] Weight $W_1 + W_2$ and bias $\mathbf{b}_1 + \mathbf{b}_2$
+- [ ] Weight $W_2W_1$ and bias $\mathbf{b}_2$
+- [ ] Weight $W_1W_2$ and bias $\mathbf{b}_1 + \mathbf{b}_2$
+- [ ] It is not affine
+H: Expand the product.
+S: $\mathbf{x}^\top W_1W_2 + \mathbf{b}_1^\top W_2 + \mathbf{b}_2^\top$: one matrix, one bias. However many layers you stack, without nonlinearities the result is a single affine map.
+
+=== q15-007 15.1 mcq 2
+Q: `nn.Linear(in_features=10, out_features=4)` in PyTorch stores its weight with which shape, and how does it compute its output for a batch `X` of shape $(n, 10)$?
+- [x] Shape $(4, 10)$; output `X @ W.T + b`
+- [ ] Shape $(10, 4)$; output `X @ W + b`
+- [ ] Shape $(4, 10)$; output `W @ X + b`
+- [ ] Shape $(10, 4)$; output `W.T @ X`
+- [ ] Shape $(40,)$; output `X * W`
+H: The book: PyTorch stores $W^\top$.
+S: PyTorch stores the weight as `(out_features, in_features)` and computes `X @ W.T + b`, which is the book's $HW + \mathbf{1}\mathbf{b}^\top$ with $W$ of shape $(10, 4)$.
+
+=== q15-008 15.1 mcq 2
+Q: What does the universal approximation theorem guarantee?
+- [x] Some one-hidden-layer network approximates any continuous function on a closed bounded set to any accuracy
+- [ ] Gradient descent will find that network
+- [ ] The network will generalize to new data
+- [ ] A small width is always enough
+- [ ] Deep networks are never needed
+H: It is an existence statement.
+S: The theorem says a suitable network exists. It says nothing about finding it by training, about generalization, or about how wide it must be (possibly enormous). In practice, deeper networks of moderate width learn more efficiently.
+
+=== q15-009 15.1 mcq 2
+Q: Let $g(x) = 2\,\mathrm{ReLU}(x) - 3\,\mathrm{ReLU}(x - 1) + \mathrm{ReLU}(x - 3)$. What is the slope of $g$ on the interval $1 < x < 3$?
+- [x] $-1$
+- [ ] $2$
+- [ ] $-3$
+- [ ] $0$
+- [ ] $1$
+H: Each $\mathrm{ReLU}(x - c)$ contributes slope $1$ once $x > c$.
+S: On $(1, 3)$ the first two ReLUs are active and the third is not: slope $2 - 3 = -1$. (Slope $2$ on $(0, 1)$, and $2 - 3 + 1 = 0$ for $x > 3$.) ReLU networks compute piecewise linear functions, with a kink wherever a unit switches on.
+
+=== q15-010 15.1 mcq 1
+Q: A layer from $10$ to $4$ units processes a batch of $32$ examples stored as rows. What is the shape of $Z = HW + \mathbf{1}\mathbf{b}^\top$?
+- [x] $(32, 4)$
+- [ ] $(4, 32)$
+- [ ] $(32, 10)$
+- [ ] $(10, 4)$
+- [ ] $(4,)$
+H: One row per example, one column per output unit.
+S: $H$ is $(32, 10)$ and $W$ is $(10, 4)$, so $HW$ is $(32, 4)$; broadcasting adds $\mathbf{b}$ to every row.
+
+=== q15-011 15.1 mcq 1
+Q: What are $\mathrm{ReLU}'(3)$ and $\mathrm{ReLU}'(-3)$?
+- [x] $1$ and $0$
+- [ ] $3$ and $0$
+- [ ] $1$ and $-1$
+- [ ] $0$ and $1$
+- [ ] $0.5$ and $0.5$
+H: ReLU is the identity for positive inputs and zero for negative ones.
+S: The slope is $1$ where the unit is active and $0$ where it is not, so in backprop ReLU acts as a gate: it passes the gradient unchanged or blocks it.
+
+=== q15-012 15.1 mcq 2
+Q: Which activation is described in the book as smooth and used in transformers?
+- [x] GELU, $z\,\Phi(z)$
+- [ ] ReLU
+- [ ] Sigmoid
+- [ ] Step function
+- [ ] Leaky ReLU
+H: $\Phi$ is the standard Gaussian CDF.
+S: GELU weights $z$ by the probability $\Phi(z)$; it behaves like ReLU for large $|z|$ but is smooth near $0$.
+
+=== q15-013 15.2 mcq 2
+Q: For $Z = HW + \mathbf{1}\mathbf{b}^\top$ with $W$ of shape $(m, k)$ and $n$ examples, what is the shape of $\partial L/\partial\mathbf{b}$, and how is it computed?
+- [x] $(k,)$: the column sums of $\Delta = \partial L/\partial Z$
+- [ ] $(n,)$: the row sums of $\Delta$
+- [ ] $(n, k)$: equal to $\Delta$
+- [ ] $(m,)$: the column sums of $H$
+- [ ] $(k,)$: the column means of $H$
+H: $\mathbf{b}$ is added to every row, so its effect is summed over the batch.
+S: Each $b_j$ affects $Z_{ij}$ for every example $i$, so $\partial L/\partial b_j = \sum_i\Delta_{ij}$: column sums, $\Delta^\top\mathbf{1}$, shape $(k,)$ like $\mathbf{b}$.
+
+=== q15-014 15.2 mcq 2
+Q: $H = \begin{pmatrix}1 & 2\\ 0 & 1\end{pmatrix}$ (two examples, two inputs) and the error signal of a 1-output layer is $\Delta = \begin{pmatrix}1\\ -1\end{pmatrix}$. What is $\partial L/\partial W$?
+- [x] $\begin{pmatrix}1\\ 1\end{pmatrix}$
+- [ ] $\begin{pmatrix}1\\ 3\end{pmatrix}$
+- [ ] $\begin{pmatrix}-1\\ 1\end{pmatrix}$
+- [ ] $\begin{pmatrix}1 & 2\end{pmatrix}$
+- [ ] $\begin{pmatrix}0\\ 1\end{pmatrix}$
+H: $H^\top\Delta$, shape $(2, 1)$.
+S: $H^\top\Delta = \begin{pmatrix}1 & 0\\ 2 & 1\end{pmatrix}\begin{pmatrix}1\\ -1\end{pmatrix} = \begin{pmatrix}1\\ 1\end{pmatrix}$. Each weight's gradient sums (input $\times$ error) over the batch.
+
+=== q15-015 15.2 fill 2
+Q: An error signal is $\Delta = \begin{pmatrix}1 & -2\\ 3 & 0\\ 0.5 & 1\end{pmatrix}$. Give $10\times$ the first entry of $\partial L/\partial\mathbf{b}$.
+A: 45
+H: Column sums.
+S: Column sums: $(1 + 3 + 0.5,\ -2 + 0 + 1) = (4.5, -1)$. First entry $4.5$, so $45$.
+
+=== q15-016 15.2 mcq 2
+Q: Why does the forward pass **store** every $Z^{(l)}$ and $H^{(l)}$?
+- [x] The backward pass needs them: $\partial L/\partial W = H^\top\Delta$ uses $H$, and the gating uses $\phi'(Z)$
+- [ ] To make predictions faster later
+- [ ] Because PyTorch requires it for printing
+- [ ] To compute the loss twice
+- [ ] They are not needed and are stored only for debugging
+H: Look at which quantities appear in the backprop formulas.
+S: Each layer's weight gradient needs its input $H$, and each gate needs $\phi'(Z)$. Storing them costs memory proportional to depth $\times$ batch size $\times$ width, which is the main memory cost of training.
+
+=== q15-017 15.2 mcq 3
+Q: A ReLU layer has pre-activations $Z_{\text{prev}} = (0.5, -0.3, 2)$ for one example. It feeds a layer with $W = \begin{pmatrix}1 & 0\\ 0 & 1\\ 1 & 1\end{pmatrix}$ whose error signal is $\Delta = (2, -1)$. What is $\Delta_{\text{prev}}$?
+- [x] $(2, 0, 1)$
+- [ ] $(2, -1, 1)$
+- [ ] $(2, -1)$
+- [ ] $(1, 0, 2)$
+- [ ] $(0, -1, 0)$
+H: First $\Delta W^\top$, then gate by $\mathbb{1}[Z_{\text{prev}} > 0]$.
+S: $\Delta W^\top = (2\cdot1 + (-1)\cdot0,\ 2\cdot0 + (-1)\cdot1,\ 2\cdot1 + (-1)\cdot1) = (2, -1, 1)$. The middle unit is inactive ($-0.3 < 0$), so its gradient is blocked: $(2, 0, 1)$.
+
+=== q15-018 15.2 mcq 2
+Q: A single sigmoid output unit with binary cross-entropy loss gives $\partial L/\partial z = $:
+- [x] $\hat y - y$
+- [ ] $\hat y(1 - \hat y)$
+- [ ] $(\hat y - y)\hat y(1 - \hat y)$
+- [ ] $y - \hat y$
+- [ ] $-\ln\hat y$
+H: The sigmoid's derivative cancels against the log in the loss.
+S: As in Chapter 11, $\frac{d}{dz}[-y\ln\sigma(z) - (1 - y)\ln(1 - \sigma(z))] = \sigma(z) - y$. It is the binary version of the softmax result $P - Y$.
+
+=== q15-019 15.2 mcq 2
+Q: The loss is the **mean** over the batch. Why does the output signal carry a factor $1/n$, as in $\Delta^{(L)} = \frac1n(P - Y)$?
+- [x] Each example's loss is divided by $n$, so its derivative is too; this keeps the gradient's scale independent of batch size
+- [ ] To normalize the probabilities
+- [ ] Because softmax divides by $n$
+- [ ] To make the gradient zero at the optimum
+- [ ] It is a numerical trick with no mathematical reason
+H: $L = \frac1n\sum_i\ell_i$.
+S: $\partial L/\partial Z_{i\cdot} = \frac1n\,\partial\ell_i/\partial Z_{i\cdot} = \frac1n(P_{i\cdot} - Y_{i\cdot})$. With a summed loss, doubling the batch would double the gradient and require halving the learning rate.
+
+=== q15-020 15.2 mcq 3
+Q: The output layer is linear (identity) and the loss is $L = \frac{1}{2n}\|\hat Y - Y\|_F^2$. What is $\Delta^{(L)} = \partial L/\partial Z^{(L)}$?
+- [x] $\frac1n(\hat Y - Y)$
+- [ ] $\hat Y - Y$
+- [ ] $\frac2n(\hat Y - Y)$
+- [ ] $\frac1n(Y - \hat Y)$
+- [ ] $(\hat Y - Y)^2$
+H: With identity output, $\hat Y = Z^{(L)}$.
+S: $\frac{\partial}{\partial Z}\frac{1}{2n}\|Z - Y\|_F^2 = \frac1n(Z - Y)$. Same shape as the softmax result: prediction minus truth over $n$. (The $\tfrac12$ cancels the $2$ from differentiating the square.)
+
+=== q15-021 15.2 multi 2
+Q: Which statements about backpropagation are true? Select all that apply.
+- [x] The gradient of every parameter has the same shape as the parameter
+- [x] The backward pass costs roughly twice the forward pass
+- [x] Each layer's gradient computation needs the activations stored during the forward pass
+- [ ] Its cost grows with the square of the number of parameters
+- [ ] It computes gradients one parameter at a time, like finite differences
+H: The "four lines" are matrix products.
+S: Backprop computes all gradients in one sweep of matrix and elementwise products, about twice the work of the forward pass, regardless of the parameter count. Finite differences would need two forward passes **per parameter**.
+
+=== q15-022 15.2 fill 3
+Q: A scalar network computes $\hat y = w_2\,\mathrm{ReLU}(w_1x)$ with $x = 3$, $w_1 = 2$, $w_2 = -1$, and loss $L = (\hat y - t)^2$ with $t = 0$. What is $\partial L/\partial w_1$?
+A: 36
+H: Forward: $w_1x = 6$, $\mathrm{ReLU} = 6$, $\hat y = -6$. Then chain backwards.
+S: $\partial L/\partial\hat y = 2(\hat y - t) = -12$. Through $w_2$: $\partial L/\partial h = -12\cdot w_2 = 12$. ReLU is active: $\partial L/\partial z = 12$. Finally $\partial L/\partial w_1 = 12\cdot x = 36$.
+
+=== q15-023 15.2 mcq 2
+Q: For a $\tanh$ hidden layer $H = \tanh(Z)$, how can $\phi'(Z)$ be computed cheaply in the backward pass?
+- [x] As $1 - H^2$ (elementwise), using the stored output $H$
+- [ ] As $H(1 - H)$
+- [ ] As $\mathbb{1}[H > 0]$
+- [ ] It must be recomputed with finite differences
+- [ ] As $1/H$
+H: $\tanh' = 1 - \tanh^2$.
+S: Since $\tanh'(z) = 1 - \tanh^2 z$, the derivative is $1 - H^2$ elementwise, no need for $Z$. Similarly, the sigmoid's is $H(1 - H)$, and ReLU's is $\mathbb{1}[H > 0]$.
+
+=== q15-024 15.2 mcq 2
+Q: In the proof of Theorem 15.3, why does changing $W$ by $dW$ change the loss by $dL = \operatorname{tr}(\Delta^\top H\,dW)$?
+- [x] $dZ = H\,dW$, and to first order $dL = \sum_{ij}\Delta_{ij}\,dZ_{ij} = \operatorname{tr}(\Delta^\top dZ)$
+- [ ] Because $L$ is linear in $W$
+- [ ] Because $\Delta = H$
+- [ ] Because the trace of a gradient is always the loss
+- [ ] Because $dW$ is diagonal
+H: $\Delta$ is the gradient of $L$ with respect to $Z$.
+S: The first-order change in $L$ is the sum of (gradient $\times$ change) over all entries, $\operatorname{tr}(\Delta^\top dZ)$. Substituting $dZ = H\,dW$ and rewriting as $\operatorname{tr}((H^\top\Delta)^\top dW)$ identifies the gradient $H^\top\Delta$.
+
+=== q15-025 15.3 fill 2
+Q: A network with input $\mathbf{x} = (2, -1)$, hidden layer $W_1 = \begin{pmatrix}1 & 2\\ 0 & 1\end{pmatrix}$, $\mathbf{b}_1 = \mathbf{0}$, ReLU, and output $\hat y = \mathbf{h}\cdot\mathbf{w}_2 + b_2$ with $\mathbf{w}_2 = (1, -1)$, $b_2 = 0$. Using $\mathbf{z} = \mathbf{x}^\top W_1 + \mathbf{b}_1^\top$ and loss $L = \tfrac12(\hat y - y)^2$ with $y = 1$, what is $L$?
+A: 2
+H: $\mathbf{z} = (2\cdot1 + (-1)\cdot0,\ 2\cdot2 + (-1)\cdot1)$.
+S: $\mathbf{z} = (2, 3)$, both positive, so $\mathbf{h} = (2, 3)$. $\hat y = 2 - 3 = -1$. $L = \tfrac12(-1 - 1)^2 = 2$.
+
+=== q15-026 15.3 mcq 2
+Q: Same network ($\mathbf{h} = (2, 3)$, $\hat y = -1$, $y = 1$). What is $\partial L/\partial\mathbf{w}_2$?
+- [x] $(-4, -6)$
+- [ ] $(4, 6)$
+- [ ] $(-2, 2)$
+- [ ] $(-2, -3)$
+- [ ] $(2, 3)$
+H: $\partial L/\partial\mathbf{w}_2 = \mathbf{h}\,(\hat y - y)$.
+S: $\hat y - y = -2$, so $\partial L/\partial\mathbf{w}_2 = -2\cdot(2, 3) = (-4, -6)$. Both weights should grow: the prediction was too low and both hidden units are positive.
+
+=== q15-027 15.3 mcq 2
+Q: Same network. What is $\partial L/\partial\mathbf{z}$ (the hidden pre-activations)?
+- [x] $(-2, 2)$
+- [ ] $(-4, -6)$
+- [ ] $(-2, 0)$
+- [ ] $(2, -2)$
+- [ ] $(-2, -2)$
+H: $\partial L/\partial\mathbf{h} = (\hat y - y)\mathbf{w}_2$, then gate by ReLU.
+S: $\partial L/\partial\mathbf{h} = -2\cdot(1, -1) = (-2, 2)$. Both units are active ($\mathbf{z} = (2, 3) > 0$), so the gate passes everything: $(-2, 2)$.
+
+=== q15-028 15.3 mcq 3
+Q: Same network, with $\partial L/\partial\mathbf{z} = (-2, 2)$ and $\mathbf{x} = (2, -1)$. What is $\partial L/\partial W_1$?
+- [x] $\begin{pmatrix}-4 & 4\\ 2 & -2\end{pmatrix}$
+- [ ] $\begin{pmatrix}-4 & 2\\ 4 & -2\end{pmatrix}$
+- [ ] $\begin{pmatrix}-2 & 2\\ -2 & 2\end{pmatrix}$
+- [ ] $\begin{pmatrix}4 & -4\\ -2 & 2\end{pmatrix}$
+- [ ] $\begin{pmatrix}-4 & 0\\ 0 & -2\end{pmatrix}$
+H: The outer product $\mathbf{x}\,(\partial L/\partial\mathbf{z})^\top$, shape $(2, 2)$ like $W_1$.
+S: Row $i$ is $x_i\cdot(-2, 2)$: row 1 $= 2\cdot(-2, 2) = (-4, 4)$, row 2 $= -1\cdot(-2, 2) = (2, -2)$. This is $H^\top\Delta$ with a batch of one.
+
+=== q15-029 15.3 fill 3
+Q: Same network. Take one gradient step with learning rate $0.05$ on all parameters ($W_1, \mathbf{b}_1, \mathbf{w}_2, b_2$), then recompute the forward pass. Give $100\times$ the new prediction $\hat y$.
+A: 154
+H: $\partial L/\partial b_2 = -2$ and $\partial L/\partial\mathbf{b}_1 = (-2, 2)$.
+S: New parameters: $W_1 = \begin{pmatrix}1.2 & 1.8\\ -0.1 & 1.1\end{pmatrix}$, $\mathbf{b}_1 = (0.1, -0.1)$, $\mathbf{w}_2 = (1.2, -0.7)$, $b_2 = 0.1$.
+
+- $\mathbf{z} = (2.4 + 0.1 + 0.1,\ 3.6 - 1.1 - 0.1) = (2.6, 2.4)$, both active.
+- $\hat y = 2.6\cdot1.2 - 2.4\cdot0.7 + 0.1 = 3.12 - 1.68 + 0.1 = 1.54$.
+
+The loss falls from $2$ to $\tfrac12(0.54)^2 \approx 0.146$. Answer $154$.
+
+=== q15-030 15.3 mcq 2
+Q: In a ReLU network, a hidden unit has pre-activation $z = -0.7$ for the current input. What gradient do its **incoming** weights receive from this example?
+- [x] Zero
+- [ ] The same as an active unit's
+- [ ] Negative, proportional to $z$
+- [ ] $0.7$ times the input
+- [ ] It depends on the learning rate
+H: The ReLU gate.
+S: $\mathrm{ReLU}'(-0.7) = 0$ blocks the error signal, so $\partial L/\partial z = 0$ and every weight feeding the unit gets zero gradient from this example. That is what happens to the second hidden unit in Example 15.4.
+
+=== q15-031 15.3 fill 2
+Q: A single sigmoid neuron has $\mathbf{w} = (0.5, 1)$, $b = -1$, input $\mathbf{x} = (2, 0)$, target $y = 0$, and binary cross-entropy loss. Give $10\times$ the gradient with respect to $b$.
+A: 5
+H: First compute $z$ and $\hat y$; then $\partial L/\partial z = \hat y - y$.
+S: $z = 1 + 0 - 1 = 0$, so $\hat y = \sigma(0) = 0.5$. $\partial L/\partial b = \partial L/\partial z = 0.5 - 0 = 0.5$, so $10\times$ is $5$. (Also $\partial L/\partial\mathbf{w} = 0.5\cdot(2, 0) = (1, 0)$, and the loss is $\ln 2$.)
+
+=== q15-032 15.3 mcq 2
+Q: In the book's NumPy check of Example 15.4, `dz = (dyhat * W2) * (z > 0)`. What does `(z > 0)` do?
+- [x] It multiplies by the ReLU derivative, $1$ for active units and $0$ for inactive ones
+- [ ] It removes negative entries of `W2`
+- [ ] It applies ReLU in the forward pass
+- [ ] It normalizes the gradient
+- [ ] It selects the largest entry
+H: A boolean array multiplies as $0/1$.
+S: `z > 0` is `[True, False]`, which acts as `[1, 0]` in arithmetic: the ReLU gate $\mathbb{1}[z > 0]$ of Theorem 15.3.
+
+=== q15-033 15.3 mcq 2
+Q: In Example 15.4, $\partial L/\partial W_1$ is computed as `np.outer(x, dz)`. Why an outer product?
+- [x] With one example, $H^\top\Delta$ is (column $\mathbf{x}$) times (row $\partial L/\partial\mathbf{z}$)
+- [ ] Because $W_1$ is symmetric
+- [ ] Because `np.dot` cannot be used on vectors
+- [ ] To sum over the batch
+- [ ] It is an approximation
+H: $H$ is $1\times2$ for a single example.
+S: For a batch of one, $H^\top$ is the column $\mathbf{x}$ and $\Delta$ is the row $\partial L/\partial\mathbf{z}$. Their product $\mathbf{x}\boldsymbol\delta^\top$ is the outer product, entry $(i, j) = x_i\delta_j$.
+
+=== q15-034 15.3 mcq 1
+Q: After one gradient step in a hand computation, how can you check that it helped?
+- [x] Recompute the forward pass with the new parameters and verify that the loss decreased
+- [ ] Check that every gradient is positive
+- [ ] Check that the weights got larger
+- [ ] Compute the gradient again; it should be zero
+- [ ] There is no way to check
+H: The book recomputes $L$ in Example 15.4.
+S: A small enough step along the negative gradient must lower the loss. In Example 15.4 it falls from $1.125$ to about $0.378$. If it went up, either the gradient has a bug or the learning rate is too large.
+
+=== q15-035 15.4 mcq 2
+Q: In the book's `MLP.backward`, the first lines are
+`delta = self.H[-1].copy(); delta[np.arange(n), y] -= 1; delta /= n`. What does `delta` hold afterwards?
+- [x] $\frac1n(P - Y)$, the output-layer signal for softmax with mean cross-entropy
+- [ ] The loss of each example
+- [ ] $P$ with the correct class set to $0$
+- [ ] $\frac1n(Y - P)$
+- [ ] The predicted labels
+H: Subtracting $1$ at the true class of each row is subtracting the one-hot $Y$.
+S: `H[-1]` is $P$. Subtracting $1$ at position $(i, y_i)$ gives $P - Y$ without building $Y$, and dividing by $n$ gives the signal for the mean loss.
+
+=== q15-036 15.4 mcq 3
+Q: Why does `backward` use `self.H[-1].copy()` instead of `delta = self.H[-1]`?
+- [x] Without the copy, the in-place edits would overwrite the cached probabilities $P$ stored by `forward`
+- [ ] `copy` makes the computation faster
+- [ ] `H[-1]` is read-only
+- [ ] To convert it to a float array
+- [ ] It has no effect
+H: `-=` and `/=` modify arrays in place.
+S: Plain assignment makes `delta` another name for the same array, so `delta[...] -= 1` and `delta /= n` would change `self.H[-1]` too. Anything else that later used the cached probabilities would silently get wrong values.
+
+=== q15-037 15.4 mcq 2
+Q: The ReLU gate in `backward` is written `dH * (self.H[l] > 0)`, using $H$ instead of $Z$. Why is that valid?
+- [x] $H = \max(Z, 0)$, so $H > 0$ exactly when $Z > 0$
+- [ ] Because $H = Z$ for ReLU
+- [ ] Because $Z$ is never negative
+- [ ] It is only an approximation
+- [ ] Because the softmax layer comes first
+H: When is $\max(z, 0)$ positive?
+S: $\max(z, 0) > 0 \iff z > 0$, so the mask is the same and $Z$ need not be stored. (At $z = 0$ both give $0$, using the convention $\mathrm{ReLU}'(0) = 0$.)
+
+=== q15-038 15.4 fill 2
+Q: How many parameters does `MLP([2, 16, 3], rng)` have?
+A: 99
+H: $2 \to 16$ then $16 \to 3$, each $mk + k$.
+S: $2\cdot16 + 16 = 48$ and $16\cdot3 + 3 = 51$. Total $99$.
+
+=== q15-039 15.4 mcq 2
+Q: `MLP.__init__` draws weights from $N(0, 2/m)$ where $m$ is the layer's fan-in. For the layer from $64$ units, what is the standard deviation?
+- [x] $\sqrt{2/64} \approx 0.177$
+- [ ] $2/64 \approx 0.031$
+- [ ] $1/64$
+- [ ] $\sqrt{64/2} \approx 5.66$
+- [ ] $0.5$
+H: `rng.normal(0, np.sqrt(2 / m), ...)` takes a standard deviation.
+S: The variance is $2/m = 2/64$, so the standard deviation passed to `rng.normal` is $\sqrt{2/64} \approx 0.177$. This is He initialization.
+
+=== q15-040 15.4 mcq 2
+Q: A gradient check reports a relative error $\|G - g\|/\|G + g\|$ of about $10^{-2}$ for one layer. What does this most likely mean?
+- [x] The backward pass for that layer has a bug
+- [ ] Everything is correct
+- [ ] The step $h$ is too small
+- [ ] The network is too wide
+- [ ] The loss is convex
+H: The book's correct implementation gives about $10^{-10}$.
+S: Central differences with $h = 10^{-5}$ agree with a correct analytic gradient to roughly $10^{-7}$ or better. An error of $10^{-2}$ is far too large: look for a missing factor, a transposed product, or a wrong gate.
+
+=== q15-041 15.4 fill 2
+Q: `num_grad_W` estimates the gradient of a weight matrix of shape $(2, 5)$ by central differences. How many times does it evaluate the loss?
+A: 20
+H: Two evaluations per entry.
+S: $10$ entries, each needing $L(w + h)$ and $L(w - h)$: $20$ loss evaluations. For a network with millions of weights this is hopeless for training, which is why we only use it to check backprop on a small network.
+
+=== q15-042 15.4 mcq 2
+Q: Why is the central difference $\frac{L(w + h) - L(w - h)}{2h}$ preferred over the forward difference $\frac{L(w + h) - L(w)}{h}$ for gradient checking?
+- [x] Its error is $O(h^2)$ instead of $O(h)$, so it is much more accurate for the same $h$
+- [ ] It needs fewer loss evaluations
+- [ ] It works for non-differentiable losses
+- [ ] It avoids rounding errors entirely
+- [ ] They have the same accuracy
+H: Expand $L(w \pm h)$ in Taylor series.
+S: The $L''$ terms cancel in the central difference, leaving error $O(h^2)$; the forward difference keeps an $O(h)$ term. For $L = w^3$ at $w = 2$ with $h = 0.01$: central gives $12.0001$, forward $12.0601$, true value $12$.
+
+=== q15-043 15.4 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+P = np.array([[0.5, 0.5], [0.25, 0.75]])
+y = np.array([0, 1])
+round(float(-np.mean(np.log(P[np.arange(2), y]))), 4)
+```
+- [x] `0.4904`
+- [ ] `0.6931`
+- [ ] `0.9808`
+- [ ] `0.2877`
+- [ ] `1.3863`
+H: Pick the probability of the true class in each row.
+S: True-class probabilities: $0.5$ and $0.75$. Mean of $-\ln$: $(0.6931 + 0.2877)/2 \approx 0.4904$. This is `MLP.loss`.
+
+=== q15-044 15.4 mcq 2
+Q: On the three-spiral data, `MLP([2, 3])` (no hidden layer) reaches about $52\%$ test accuracy while `MLP([2, 64, 64, 3])` reaches $100\%$. Why?
+- [x] Without hidden layers the model is softmax regression, whose class regions are convex wedges; spirals need curved boundaries
+- [ ] The smaller model was trained for fewer epochs
+- [ ] The smaller model has a bug
+- [ ] The test set is different
+- [ ] Softmax cannot be used with three classes
+H: What kind of boundary does a linear-score classifier draw?
+S: With scores linear in $\mathbf{x}$, each pair of classes is separated by a straight line, so the plane splits into convex regions. Hidden ReLU layers let the boundaries bend to follow the arms.
+
+=== q15-045 15.4 mcq 2
+Q: In `backward`, the loop runs over `reversed(range(len(self.W)))` and uses `grads_W.insert(0, ...)`. Why insert at the front?
+- [x] Gradients are computed from the last layer to the first, and inserting at index 0 leaves the list in layer order
+- [ ] Because lists cannot be appended to
+- [ ] To reverse the sign of the gradients
+- [ ] To skip the first layer
+- [ ] It sorts the gradients by size
+H: In what order are the layers visited?
+S: Backprop starts at the output, so the first gradient computed belongs to the last layer. Inserting each new one at the front makes `grads_W[l]` match `self.W[l]`, as `step` expects.
+
+=== q15-046 15.5 mcq 3
+Q: A ReLU MLP has **all** weights and biases initialized to exactly $0$. What happens during training?
+- [x] Every hidden activation is $0$, so every weight gradient is $0$; only the output biases can change, and the network never learns features
+- [ ] Training works normally but more slowly
+- [ ] The gradients explode
+- [ ] Each hidden unit learns a different feature
+- [ ] The loss becomes negative
+H: Compute $H$ and $H^\top\Delta$ for every layer.
+S: With zero weights all pre-activations are $0$, so $H = 0$ in every hidden layer. Weight gradients $H^\top\Delta$ are then $0$, and the signal sent back, $\Delta W^\top$, is $0$ too. Only the output bias gradient (column sums of $\Delta$) is nonzero, so the network can at best learn the class frequencies. Random initialization is essential.
+
+=== q15-047 15.5 fill 2
+Q: A ReLU layer has fan-in $m = 50$. What weight variance does He initialization use? Give $100\times$ it.
+A: 4
+H: $\operatorname{Var}(w) = 2/m$.
+S: $2/50 = 0.04$, so $100\times$ is $4$.
+
+=== q15-048 15.5 mcq 2
+Q: Using the "balanced" Xavier rule $\operatorname{Var}(w) = \frac{2}{m + k}$, what variance does a $\tanh$ layer from $m = 100$ to $k = 300$ units get?
+- [x] $0.005$
+- [ ] $0.01$
+- [ ] $0.02$
+- [ ] $0.0067$
+- [ ] $0.0033$
+H: Average the fan-in and fan-out.
+S: $2/(100 + 300) = 0.005$. It balances keeping the forward signal's scale (needs $\approx 1/m$) and the backward signal's scale (needs $\approx 1/k$).
+
+=== q15-049 15.5 mcq 2
+Q: Using $\operatorname{Var}(z) = mv\,\mathbb{E}[h^2]$, suppose each layer multiplies the variance of the pre-activations by the same factor $r > 1$. What happens over many layers?
+- [x] The activations (and gradients) grow exponentially with depth
+- [ ] They shrink exponentially
+- [ ] Nothing; depth does not matter
+- [ ] They grow linearly with depth
+- [ ] They oscillate in sign
+H: Each layer multiplies the variance by the same factor.
+S: A factor $r > 1$ per layer gives $r^L$ after $L$ layers: explosion. $r < 1$ gives exponential vanishing. Initialization aims for $r \approx 1$.
+
+=== q15-050 15.5 fill 3
+Q: In a deep linear chain, each layer multiplies the signal's scale by $1.1$. After $50$ layers, by what factor has it grown? Round to the nearest integer.
+A: 117
+H: $1.1^{50} = e^{50\ln1.1}$.
+S: $50\ln1.1 \approx 50\cdot0.0953 = 4.77$, and $e^{4.77} \approx 117$. A $10\%$ excess per layer becomes a factor of over a hundred: why the per-layer scale must be close to $1$.
+
+=== q15-051 15.5 fill 2
+Q: Sigmoid's derivative is at most $\tfrac14$. What is the smallest number of sigmoid layers $L$ for which the bound $(\tfrac14)^L$ falls below $10^{-3}$?
+A: 5
+H: $4^L > 1000$.
+S: $4^4 = 256$ and $4^5 = 1024$, so $L = 5$. Gradients reaching the early layers of a deep sigmoid network can be thousands of times smaller than at the top: vanishing gradients.
+
+=== q15-052 15.5 mcq 2
+Q: What is a **dead ReLU**?
+- [x] A unit whose pre-activation is negative for every input, so it outputs $0$ and receives zero gradient forever
+- [ ] A unit whose weights are all positive
+- [ ] A unit with a very large output
+- [ ] A unit removed by dropout
+- [ ] A unit in the output layer
+H: Where does ReLU's gradient vanish?
+S: If $z < 0$ for all training inputs (for instance after a large update pushed the bias very negative), the gate always blocks, the weights never change, and the unit is permanently off.
+
+=== q15-053 15.5 multi 2
+Q: Which help keep gradients healthy in deep networks? Select all that apply.
+- [x] ReLU-type activations in hidden layers
+- [x] Careful initialization such as He or Xavier
+- [x] Normalization layers
+- [x] Residual connections
+- [ ] Sigmoid activations in every hidden layer
+- [ ] Initializing all weights to zero
+H: The book's list at the end of §15.5.
+S: ReLU's slope of $1$ avoids shrinking, good initialization keeps signal scales stable, normalization layers (Chapter 16) re-centre and re-scale activations, and residual connections give gradients a direct path. Sigmoids shrink gradients; zero initialization breaks symmetry-breaking entirely.
+
+=== q15-054 15.5 mcq 2
+Q: Why does initialization matter for neural networks but not for, say, logistic regression?
+- [x] The network's loss is not convex, so where gradient descent starts can decide which minimum it reaches (and whether training works at all)
+- [ ] Logistic regression has no parameters
+- [ ] Neural networks are always convex
+- [ ] Logistic regression is solved in closed form
+- [ ] It does not matter for either
+H: Convexity guarantees a unique global minimum is found from any start.
+S: Logistic regression's loss is convex, so any starting point leads to the global minimum. A network's loss has many critical points; poor starts can mean symmetric units, exploding or vanishing signals, or worse minima.
+
+=== q15-055 15.5 mcq 3
+Q: Using $\tanh$ hidden layers, which initialization keeps activation variance roughly constant, and why does it differ from ReLU's?
+- [x] Xavier, $\operatorname{Var}(w) \approx 1/m$: $\tanh$ is roughly the identity near $0$, so it does not halve $\mathbb{E}[h^2]$ the way ReLU does
+- [ ] He, $2/m$, because $\tanh$ doubles its inputs
+- [ ] All zeros, because $\tanh(0) = 0$
+- [ ] Variance $1$, because $\tanh$ is bounded
+- [ ] Variance $m$, to counter saturation
+H: ReLU zeroes about half its inputs; what does $\tanh$ do to small inputs?
+S: For small $z$, $\tanh z \approx z$, so $\mathbb{E}[h^2] \approx \mathbb{E}[z^2]$ and $mv = 1$ keeps the variance stable. ReLU discards the negative half, halving $\mathbb{E}[h^2]$, which the extra factor $2$ in He initialization compensates.

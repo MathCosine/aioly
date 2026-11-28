@@ -1,0 +1,232 @@
+@ref 15.1
+- Neuron: $a = \phi(\mathbf{w}^\top\mathbf{x} + b)$. Layer (batch as rows): $Z = HW + \mathbf{1}\mathbf{b}^\top$, $H_{\text{next}} = \phi(Z)$. $W$: $(m, k)$; $mk + k$ parameters.
+- PyTorch `nn.Linear(m, k)` stores $W^\top$ as `(k, m)` and computes `X @ W.T + b`.
+
+| $\phi$ | $\phi'$ | note |
+|---|---|---|
+| sigmoid $\sigma(z)$ | $\sigma(1 - \sigma) \le \tfrac14$ | range $(0, 1)$ |
+| $\tanh z$ | $1 - \tanh^2 z \le 1$ | range $(-1, 1)$ |
+| ReLU $\max(z, 0)$ | $\mathbb{1}[z > 0]$ | gate |
+| leaky ReLU $\max(z, \alpha z)$ | $1$ or $\alpha$ | no dead units |
+| GELU $z\Phi(z)$ | smooth | transformers |
+
+- Output: identity (regression), sigmoid (binary), softmax (multiclass).
+- No nonlinearity → whole network is one affine map (can't do XOR).
+- Universal approximation: one hidden layer can approximate any continuous $f$ on a compact set. Existence only.
+- ReLU networks are piecewise linear.
+
+@ref 15.2
+- $\Delta = \partial L/\partial Z$ (shape of $Z$). For $Z = HW + \mathbf{1}\mathbf{b}^\top$:
+$$\frac{\partial L}{\partial W} = H^\top\Delta, \quad \frac{\partial L}{\partial\mathbf{b}} = \Delta^\top\mathbf{1}\ (\text{column sums}), \quad \frac{\partial L}{\partial H} = \Delta W^\top, \quad \Delta_{\text{prev}} = \frac{\partial L}{\partial H}\odot\phi'(Z_{\text{prev}}).$$
+- Softmax + mean cross-entropy: $\Delta^{(L)} = \frac1n(P - Y)$. Sigmoid + BCE: $\hat y - y$. Identity + $\frac{1}{2n}\|\cdot\|^2$: $\frac1n(\hat Y - Y)$.
+- Backward ≈ 2× forward cost; memory: store all $H$, $Z$.
+- Shape check: $W$ $(m, k)$, $H$ $(n, m)$, $\Delta$ $(n, k)$ → only $H^\top\Delta$ is $(m, k)$.
+
+@ref 15.3
+- Forward: $\mathbf{z}$, $\mathbf{h}$, $\hat y$, $L$. Backward: $\partial L/\partial\hat y$ → output weights ($\mathbf{h}\cdot$) and bias → $\partial L/\partial\mathbf{h}$ ($\cdot\mathbf{w}_2$) → gate by $\mathbb{1}[\mathbf{z} > 0]$ → $\partial L/\partial W_1 = \mathbf{x}\boldsymbol\delta^\top$ (outer product), $\partial L/\partial\mathbf{b}_1 = \boldsymbol\delta$.
+- Inactive ReLU units pass no gradient; their incoming weights don't move.
+- Check: recompute the loss after the step; verify with NumPy.
+
+@ref 15.4
+```python
+def backward(self, y):
+    n = len(y)
+    delta = self.H[-1].copy()            # P (copy: don't overwrite the cache)
+    delta[np.arange(n), y] -= 1          # P - Y
+    delta /= n
+    grads_W, grads_b = [], []
+    for l in reversed(range(len(self.W))):
+        grads_W.insert(0, self.H[l].T @ delta)
+        grads_b.insert(0, delta.sum(axis=0))
+        if l > 0:
+            delta = (delta @ self.W[l].T) * (self.H[l] > 0)
+    return grads_W, grads_b
+```
+- Gradient check: central differences $\frac{L(w + h) - L(w - h)}{2h}$ (error $O(h^2)$), $h = 10^{-5}$; relative error $\frac{\|G - g\|}{\|G + g\|} \approx 10^{-10}$ = correct, $10^{-2}$ = bug.
+- No hidden layer = softmax regression (linear boundaries).
+
+@ref 15.5
+- Equal (e.g. zero) init: units stay identical (symmetry). Random init breaks it.
+- $\operatorname{Var}(z) = mv\,\mathbb{E}[h^2]$: factor per layer $> 1$ explodes, $< 1$ vanishes, exponentially in depth.
+- Xavier $v = 1/m$ (or $\frac{2}{m+k}$): tanh/sigmoid. He $v = 2/m$: ReLU (halves $\mathbb{E}[h^2]$).
+- Sigmoid: $\sigma' \le \tfrac14$ → vanishing gradients. ReLU: slope 1 when active; risk of dead units.
+- Fixes: ReLU, good init, normalization, residual connections, adaptive optimizers.
+
+@ex 15-a 15.1 Shapes and parameter counts
+An MLP maps $3$ inputs to $4$ ReLU hidden units to $2$ softmax outputs. A batch has $8$ examples.
+
+```diagram
+L = {"x1": (40, 40, "x₁"), "x2": (40, 100, "x₂"), "x3": (40, 160, "x₃")}
+H = {f"h{i}": (190, 25 + 50 * i, f"h{i+1}", "nodehl") for i in range(4)}
+O = {"o1": (340, 70, "p₁", "leaf"), "o2": (340, 130, "p₂", "leaf")}
+nodes = {**L, **H, **O}
+edges = [(a, b, "", "edge") for a in L for b in H] + [(a, b, "", "edge") for a in H for b in O]
+emit(Graph(nodes, edges, r=16, arrows=False, w=380, h=190), "3 → 4 → 2: every input connects to every hidden unit, and so on.")
+```
+@step
+What is the shape of $W^{(1)}$ (book convention $Z = HW + \mathbf{1}\mathbf{b}^\top$)?
+?pick
+- [x] $(3, 4)$
+- [ ] $(4, 3)$
+- [ ] $(8, 4)$
+- [ ] $(3, 8)$
+@show
+$W^{(1)}$ maps 3 inputs to 4 units: $(m, k) = (3, 4)$. In PyTorch's `nn.Linear(3, 4)` the stored weight is the transpose, $(4, 3)$.
+@step
+What is the shape of $Z^{(1)}$ for the batch? Enter the number of columns.
+?num 4
+@show
+$(8, 3)\,@\,(3, 4) = (8, 4)$: one row per example, one column per hidden unit.
+@step
+Total number of parameters?
+?num 26
+@show
+$3\cdot4 + 4 = 16$ and $4\cdot2 + 2 = 10$: total $26$.
+@step
+If the ReLUs were removed, the network would be equivalent to:
+?pick
+- [ ] A deeper network
+- [x] A single affine layer from 3 to 2 (softmax regression)
+- [ ] A network with 8 hidden units
+@show
+$(\mathbf{x}^\top W_1 + \mathbf{b}_1^\top)W_2 + \mathbf{b}_2^\top = \mathbf{x}^\top(W_1W_2) + (\mathbf{b}_1^\top W_2 + \mathbf{b}_2^\top)$. The 26 parameters would collapse to the $3\cdot2 + 2 = 8$ of one layer.
+@wrap
+- $W$ is (inputs, outputs); $Z$ is (batch, outputs).
+- Parameters per layer: $mk + k$.
+
+@ex 15-b 15.3 Backpropagation by hand
+Two inputs, two ReLU hidden units, one linear output, loss $L = \tfrac12(\hat y - y)^2$, row convention $\mathbf{z} = \mathbf{x}^\top W_1 + \mathbf{b}_1^\top$:
+$$W_1 = \begin{pmatrix}1 & -1\\ 2 & 0.5\end{pmatrix},\quad \mathbf{b}_1 = \mathbf{0},\quad \mathbf{w}_2 = (0.5, 2),\quad b_2 = 1.$$
+Input $\mathbf{x} = (1, 1)$, target $y = 1$.
+@step
+Compute $\mathbf{z}$. What is $z_1$?
+?num 3
+@show
+$z_1 = 1\cdot1 + 1\cdot2 = 3$, $z_2 = 1\cdot(-1) + 1\cdot0.5 = -0.5$. So $\mathbf{h} = \mathrm{ReLU}(\mathbf{z}) = (3, 0)$: unit 2 is off.
+@step
+What are $\hat y$ and the loss? Enter $L$.
+?num 1.125
+@show
+$\hat y = 3\cdot0.5 + 0\cdot2 + 1 = 2.5$. $L = \tfrac12(1.5)^2 = 1.125$.
+
+```diagram
+nodes = {
+  "x1": (40, 50, "x₁ = 1"), "x2": (40, 150, "x₂ = 1"),
+  "h1": (200, 50, "z = 3\nh = 3", "nodehl"), "h2": (200, 150, "z = −0.5\nh = 0"),
+  "y": (350, 100, "ŷ = 2.5", "leaf"), "L": (470, 100, "L = 1.125", "leaf2"),
+}
+edges = [("x1", "h1", "1"), ("x2", "h1", "2"), ("x1", "h2", "−1"), ("x2", "h2", "0.5"),
+         ("h1", "y", "0.5"), ("h2", "y", "2"), ("y", "L", "")]
+emit(Graph(nodes, edges, w=530, h=195, label_at=0.3), "Forward pass. Edge labels are weights; unit 2 is inactive.")
+```
+@step
+Backward. $\partial L/\partial\hat y = \hat y - y$. What is $\partial L/\partial w_{2,1}$ (the output weight from unit 1)?
+?num 4.5
+@show
+$\partial L/\partial\hat y = 1.5$. $\partial L/\partial\mathbf{w}_2 = \mathbf{h}\cdot1.5 = (4.5, 0)$ and $\partial L/\partial b_2 = 1.5$.
+@step
+$\partial L/\partial\mathbf{h} = 1.5\,\mathbf{w}_2 = (0.75, 3)$. After the ReLU gate, what is $\partial L/\partial z_2$?
+?num 0
+@show
+Unit 2 has $z_2 = -0.5 < 0$, so the gate blocks it: $\partial L/\partial\mathbf{z} = (0.75, 0)$. Even though $\partial L/\partial h_2 = 3$ is large, nothing flows to its weights.
+@step
+$\partial L/\partial W_1 = \mathbf{x}\,(\partial L/\partial\mathbf{z})^\top$. What is its entry in row 2, column 1?
+?num 0.75
+@show
+$\partial L/\partial W_1 = \begin{pmatrix}1\\1\end{pmatrix}(0.75,\ 0) = \begin{pmatrix}0.75 & 0\\ 0.75 & 0\end{pmatrix}$. Column 2 (unit 2's weights) is all zero.
+@step
+Step with learning rate $0.1$ on every parameter, then redo the forward pass. New $\hat y$? (Two decimals.)
+?num 0.99
+@show
+$W_1 = \begin{pmatrix}0.925 & -1\\ 1.925 & 0.5\end{pmatrix}$, $\mathbf{b}_1 = (-0.075, 0)$, $\mathbf{w}_2 = (0.05, 2)$, $b_2 = 0.85$.
+
+$\mathbf{z} = (2.775, -0.5)$, $\mathbf{h} = (2.775, 0)$, $\hat y = 2.775\cdot0.05 + 0.85 \approx 0.989$. The loss drops from $1.125$ to about $0.00006$.
+@wrap
+- Order: $\partial L/\partial\hat y$ → output weights → $\partial L/\partial\mathbf{h}$ → gate → first-layer weights (outer product).
+- A dead unit gets zero gradient on its incoming weights.
+
+@ex 15-c 15.2 A chain with tanh
+A tiny network $\hat y = w_2\tanh(w_1x)$ with loss $L = (\hat y - y)^2$, at $x = 0.5$, $w_1 = 2$, $w_2 = 2$, $y = 1$.
+
+```diagram
+nodes = {"x": (40, 60, "x"), "a": (150, 60, "a = w₁x"), "t": (275, 60, "t = tanh a"), "y": (400, 60, "ŷ = w₂t"), "L": (515, 60, "L", "leaf2"),
+         "w1": (150, 140, "w₁", "nodehl"), "w2": (400, 140, "w₂", "nodehl")}
+edges = [("x", "a"), ("w1", "a"), ("a", "t"), ("t", "y"), ("w2", "y"), ("y", "L")]
+emit(Graph(nodes, edges, w=560, h=165), "Computational graph. Backprop walks it right to left.")
+```
+@step
+Forward: $a = 1$, $t = \tanh 1$. What is $\hat y$? (Two decimals.)
+?num 1.52
+@show
+$\tanh 1 \approx 0.762$, so $\hat y = 2\times0.762 \approx 1.523$ and $L = (0.523)^2 \approx 0.274$.
+@step
+$\partial L/\partial\hat y = 2(\hat y - y)$. Then $\partial L/\partial w_2 = \partial L/\partial\hat y\cdot t$. (Two decimals.)
+?num 0.80
+@show
+$\partial L/\partial\hat y \approx 1.046$, so $\partial L/\partial w_2 \approx 1.046\times0.762 \approx 0.797$.
+@step
+Going further back: $\partial L/\partial t = \partial L/\partial\hat y\cdot w_2$ and $\partial L/\partial a = \partial L/\partial t\cdot(1 - t^2)$. Then $\partial L/\partial w_1 = \partial L/\partial a\cdot x$. (Two decimals.)
+?num 0.44
+@show
+$\partial L/\partial t \approx 2.093$. $1 - t^2 \approx 0.420$, so $\partial L/\partial a \approx 0.879$. Times $x = 0.5$: $\partial L/\partial w_1 \approx 0.439$.
+@step
+Why is $\partial L/\partial w_1$ smaller than $\partial L/\partial w_2$ here?
+?pick
+- [x] It passed through the factor $\tanh'(a) = 1 - t^2 \approx 0.42$ and the small input $x = 0.5$
+- [ ] Because $w_1 < w_2$
+- [ ] Because tanh is linear
+@show
+Each layer multiplies the signal by local derivatives. Saturating activations ($|\tanh'| < 1$) shrink it; stack many and gradients vanish.
+@wrap
+- Backprop = multiply local derivatives along the path, right to left.
+- $\tanh' = 1 - \tanh^2$: reuse the forward value.
+
+@ex 15-d 15.4 Checking a gradient numerically
+Test a gradient formula on $L(w) = w^3$ at $w = 2$, where the true derivative is $12$.
+@step
+Central difference with $h = 0.01$: $\frac{L(2.01) - L(1.99)}{0.02}$. (Four decimals.)
+?num 12.0001
+@show
+$2.01^3 = 8.120601$, $1.99^3 = 7.880599$. Difference $0.240002$, divided by $0.02$: $12.0001$. Error $10^{-4} = h^2$.
+@step
+Forward difference $\frac{L(2.01) - L(2)}{0.01}$. (Four decimals.)
+?num 12.0601
+@show
+$(8.120601 - 8)/0.01 = 12.0601$. Error $0.06$, about $6h$: first order. Central differences are far more accurate for the same $h$.
+@step
+A buggy backward pass returns $11$. Relative error $\frac{|G - g|}{|G + g|}$ with $G = 12$? (Three decimals.)
+?num 0.043
+@show
+$1/23 \approx 0.043$. Correct code gives errors near $10^{-10}$ (relative errors of $10^{-7}$ or less are fine); $0.04$ means a bug.
+@wrap
+- Use central differences, small $h$ (like $10^{-5}$), on a tiny network.
+- Compare with a relative error, not an absolute one.
+
+@ex 15-e 15.5 Keeping the signal's scale
+A deep ReLU network has width $m = 256$ in every layer. Weights are drawn with variance $v$; ReLU zeroes about half the inputs, so $\mathbb{E}[h^2] \approx \tfrac12\mathbb{E}[z^2]$, and each layer multiplies the variance of $z$ by $mv/2$.
+@step
+With $v = 0.01$, what is the factor per layer?
+?num 1.28
+@show
+$256\times0.01/2 = 1.28$.
+@step
+After $10$ layers, by what factor has the variance grown? (One decimal.)
+?num 11.8
+@show
+$1.28^{10} \approx 11.8$. With 50 layers it would be about $2.3\times10^5$: exploding activations.
+@step
+Which $v$ makes the factor exactly $1$? (Four decimals.)
+?num 0.0078
+@show
+$mv/2 = 1 \Rightarrow v = 2/256 \approx 0.0078$: He initialization.
+@step
+If the hidden layers used sigmoid instead, what bounds how much each layer can shrink the backward signal?
+?pick
+- [x] $\sigma' \le \tfrac14$, so each layer can shrink it by $4\times$ or more
+- [ ] $\sigma' \le 1$, so it never shrinks
+- [ ] $\sigma' \ge 1$, so it grows
+@show
+Multiplying by at most $\tfrac14$ per layer: after 10 layers, $4^{-10} \approx 10^{-6}$. That is why ReLU replaced sigmoid in hidden layers.
+@wrap
+- Per-layer factor $mv\cdot(\text{activation's effect})$ should be about $1$.
+- ReLU: $v = 2/m$. tanh: $v = 1/m$.
