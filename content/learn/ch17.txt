@@ -1,0 +1,211 @@
+@ref 17.1
+- $Y_{ij} = \sum_{a,b}K_{ab}X_{i+a, j+b} + b_0$ (cross-correlation; called convolution).
+- Output size per dimension: $\left\lfloor\dfrac{n + 2p - k}{s}\right\rfloor + 1$. "Same": $k$ odd, $p = (k-1)/2$, $s = 1$.
+- Channels: each output channel has a $C_{\text{in}}\times k\times k$ kernel + bias: $C_{\text{out}}(C_{\text{in}}k^2 + 1)$ params, independent of image size.
+- PyTorch shape: (batch, channels, H, W). `nn.Conv2d(C_in, C_out, k, stride=, padding=)`.
+- Max/avg pooling $2\times2$, stride 2: halves H, W; 0 params; some shift invariance. Global average pooling: $C\times H\times W \to C$.
+- Equivariance: shift input → output shifts the same way.
+- Receptive field: $L$ stacked $3\times3$ (stride 1) → $(2L+1)^2$. With strides: $r \mathrel{+}= (k-1)j$, then $j \mathrel{*}= s$.
+- $1\times1$ conv: same linear map across channels at every pixel.
+
+@ref 17.2
+- Fixed $K$: $X \mapsto Y$ is linear (sparse matrix of shifted kernels).
+- With $G = \partial L/\partial Y$:
+  - $\partial L/\partial K = X\star G$
+  - $\partial L/\partial X$ = $G$ zero-padded by $k - 1$, cross-correlated with $K$ rotated $180°$ ("full" convolution)
+  - $\partial L/\partial b_0 = \sum_{ij}G_{ij}$
+- Pixel gradient = sum over windows covering it of (kernel entry under it) × (that window's $G$).
+
+@ref 17.3
+- Pattern: [conv → BN (`BatchNorm2d`) → ReLU] × n, pool; channels up, size down; then linear layer(s).
+- LeNet (1998) → AlexNet (2012: ReLU, dropout, GPUs) → VGG (2014: only $3\times3$; two $3\times3$ = $18C^2$ vs $25C^2$ for $5\times5$) → ResNet (2015).
+- Residual block: $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$ (then ReLU). Jacobian $I + J_F$: gradient flows through $I$. Identity is easy ($F = 0$). Channel change: $1\times1$ conv on the skip.
+- Conv before BN: `bias=False`. `BatchNorm2d(C)`: stats over batch × H × W, $2C$ params.
+- Write shapes as comments; print `features(x).shape` before the first `Linear`.
+- Augmentation (label-preserving transforms) and transfer learning (fine-tune a pre-trained net).
+
+```python
+class SmallCNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 16, 3, padding=1), nn.BatchNorm2d(16), nn.ReLU(),   # 16 x 8 x 8
+            nn.MaxPool2d(2),                                                 # 16 x 4 x 4
+            nn.Conv2d(16, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(),  # 32 x 4 x 4
+            nn.MaxPool2d(2))                                                 # 32 x 2 x 2
+        self.classifier = nn.Linear(32 * 2 * 2, 10)
+    def forward(self, x):
+        return self.classifier(self.features(x).flatten(1))
+```
+
+@ex 17-a 17.1 A convolution by hand
+Input $X$ ($4\times4$) and kernel $K$ ($2\times2$), no padding, stride 1, no bias.
+
+```diagram
+X = [[1, 0, 2, 1], [3, 1, 0, 2], [0, 2, 1, 1], [1, 1, 0, 3]]
+K = [[1, -1], [0, 2]]
+emit(row(Matrix(X, box=(0, 0, 1, 1), label="X"), "⋆", Matrix(K, hl={(i, j): "cellhl" for i in range(2) for j in range(2)}, label="K")), "The kernel starts over the top-left 2×2 patch.")
+```
+@step
+What is the output size?
+?pick
+- [x] $3\times3$
+- [ ] $2\times2$
+- [ ] $4\times4$
+- [ ] $5\times5$
+@show
+$(4 - 2)/1 + 1 = 3$ in each dimension.
+@step
+Top-left output: multiply the patch $\begin{pmatrix}1 & 0\\ 3 & 1\end{pmatrix}$ by $K$ entrywise and add.
+?num 3
+@show
+$1\cdot1 + 0\cdot(-1) + 3\cdot0 + 1\cdot2 = 3$.
+@step
+Slide one step right. The patch is $\begin{pmatrix}0 & 2\\ 1 & 0\end{pmatrix}$. Output?
+?num -2
+@show
+$0 - 2 + 0 + 0 = -2$.
+@step
+The centre output (row 1, column 1) uses the patch starting at $X_{11}$. Compute it.
+?num 3
+@show
+Patch $\begin{pmatrix}1 & 0\\ 2 & 1\end{pmatrix}$: $1 - 0 + 0 + 2 = 3$. The full output:
+
+```diagram
+Y = [[3, -2, 5], [6, 3, 0], [0, 1, 6]]
+emit(row(Matrix([[1, 0, 2, 1], [3, 1, 0, 2], [0, 2, 1, 1], [1, 1, 0, 3]], box=(1, 1, 2, 2), label="X"), "⋆", Matrix([[1, -1], [0, 2]], label="K"), "=", Matrix(Y, hl={(1, 1): "cellhl"}, label="Y")), "The window at row 1, column 1 produces the highlighted output.")
+```
+@step
+With padding $p = 1$ (zeros around $X$), what would the output size be?
+?num 5
+@show
+$(4 + 2 - 2)/1 + 1 = 5$. With a $2\times2$ kernel, padding 1 grows the output; "same" size needs an odd kernel.
+@wrap
+- Each output = patch $\odot$ kernel, summed.
+- Size $\lfloor(n + 2p - k)/s\rfloor + 1$.
+
+@ex 17-b 17.3 Shape bookkeeping through a CNN
+Input: a batch of $1\times28\times28$ images. Layers:
+1. `Conv2d(1, 8, 3, padding=1)`, ReLU
+2. `MaxPool2d(2)`
+3. `Conv2d(8, 16, 3, padding=1)`, ReLU
+4. `MaxPool2d(2)`
+5. flatten, then `Linear(?, 10)`
+@step
+Shape after layer 1 (per image)? Enter the height.
+?num 28
+@show
+$3\times3$ with padding 1 keeps the size: $8\times28\times28$.
+@step
+Parameters of layer 1?
+?num 80
+@show
+$8\cdot(1\cdot9 + 1) = 80$.
+@step
+Shape after layer 4? Enter the height.
+?num 7
+@show
+$8\times28\times28 \to 8\times14\times14 \to 16\times14\times14 \to 16\times7\times7$.
+@step
+So what is the `?` in `Linear(?, 10)`?
+?num 784
+@show
+$16\cdot7\cdot7 = 784$. Getting this number wrong is the most common CNN bug.
+@step
+Parameters of layer 3?
+?num 1168
+@show
+$16\cdot(8\cdot9 + 1) = 16\cdot73 = 1168$. The linear layer alone has $784\cdot10 + 10 = 7850$, more than both convolutions together.
+@wrap
+- Track $C\times H\times W$ after every layer, in comments.
+- Convs are cheap in parameters; the first linear layer often dominates.
+
+@ex 17-c 17.2 Gradients of a convolution
+$X = \begin{pmatrix}1 & 2 & 0\\ 0 & 1 & 1\\ 2 & 0 & 1\end{pmatrix}$, $K = \begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}$, bias $b_0$. The upstream gradient is $G = \partial L/\partial Y = \begin{pmatrix}1 & -1\\ 2 & 0\end{pmatrix}$.
+@step
+$\partial L/\partial b_0$?
+?num 2
+@show
+$\sum G_{ij} = 1 - 1 + 2 + 0 = 2$.
+@step
+$\partial L/\partial K = X\star G$. What is its top-left entry, $\sum_{ij}G_{ij}X_{ij}$?
+?num -1
+@show
+$1\cdot1 + (-1)\cdot2 + 2\cdot0 + 0\cdot1 = -1$.
+@step
+Top-right entry, $\sum_{ij}G_{ij}X_{i, j+1}$?
+?num 4
+@show
+$1\cdot2 + (-1)\cdot0 + 2\cdot1 + 0\cdot1 = 4$. In full, $\partial L/\partial K = \begin{pmatrix}-1 & 4\\ 3 & 0\end{pmatrix}$.
+@step
+$\partial L/\partial X$ at the **centre** pixel: it is covered by all four windows. Add (kernel entry over it) × (that window's $G$).
+?num 5
+@show
+- Window $(0,0)$: centre under $K_{11} = 4$, times $G_{00} = 1$: $4$.
+- Window $(0,1)$: under $K_{10} = 3$, times $G_{01} = -1$: $-3$.
+- Window $(1,0)$: under $K_{01} = 2$, times $G_{10} = 2$: $4$.
+- Window $(1,1)$: under $K_{00} = 1$, times $G_{11} = 0$: $0$.
+
+Total $5$. Doing this for every pixel is the full convolution of the padded $G$ with the flipped kernel.
+@step
+And at the top-left corner pixel?
+?num 1
+@show
+Only window $(0,0)$ covers it, under $K_{00} = 1$: $1\cdot G_{00} = 1$.
+@wrap
+- Kernel gradient: slide $G$ over $X$.
+- Input gradient: each pixel collects (kernel weight) × (window's gradient) from every window covering it.
+
+@ex 17-d 17.1 Max pooling, forward and backward
+$2\times2$ max pooling with stride 2.
+
+```diagram
+M = [[1, 3, 2, 0], [4, 2, 1, 5], [0, 1, 3, 2], [2, 6, 1, 0]]
+hl = {(1, 0): "cellhl", (1, 3): "cellhl", (3, 1): "cellhl", (2, 2): "cellhl"}
+emit(row(Matrix(M, hl=hl, label="input"), "→", Matrix([[4, 5], [6, 3]], label="max pool")), "Highlighted: the maximum of each 2×2 block.")
+```
+@step
+How many learnable parameters does this layer have?
+?num 0
+@show
+None: max pooling is a fixed operation.
+@step
+Backward: the upstream gradient for the $2\times2$ output is $\begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}$. Which input entry receives the gradient $2$?
+?pick
+- [x] The $5$ at row 1, column 3
+- [ ] Every entry of the top-right block
+- [ ] The $2$ at row 0, column 2
+- [ ] None of them
+@show
+Max pooling's output is the max entry, so its derivative is $1$ for the argmax and $0$ for the others. The gradient is routed entirely to the winning position.
+@step
+How many entries of the $4\times4$ input gradient are nonzero?
+?num 4
+@show
+One per block: the positions of $4$, $5$, $6$ and $3$ get $1, 2, 3, 4$; the other twelve get $0$. (Average pooling would instead spread each gradient equally, $\tfrac14$ to every entry of its block.)
+@wrap
+- Max pool forward: block maxima. Backward: route each gradient to its argmax.
+
+@ex 17-e 17.3 Why residual connections help gradients
+A deep chain has $10$ layers, each with local derivative (Jacobian) $0.1$ in a scalar toy model.
+@step
+Plain chain $x_{l+1} = F_l(x_l)$: the gradient reaching $x_0$ is the product of the derivatives. What is it? Enter as a power of ten: the exponent.
+?num -10
+@show
+$0.1^{10} = 10^{-10}$. Early layers get essentially no signal: vanishing gradients.
+@step
+Residual chain $x_{l+1} = x_l + F_l(x_l)$: each block's derivative is $1 + 0.1$. Product over 10 blocks? (Two decimals.)
+?num 2.59
+@show
+$1.1^{10} \approx 2.59$. Expanding $\prod(1 + J_l)$ always includes the term $1$: a direct path from output to input.
+@step
+What should a residual block learn if the best thing it can do is nothing?
+?pick
+- [x] $F = 0$
+- [ ] $F(\mathbf{x}) = \mathbf{x}$
+- [ ] $F(\mathbf{x}) = -\mathbf{x}$
+@show
+Then $\mathbf{y} = \mathbf{x}$. Pushing weights toward zero is easy; learning an exact identity through conv–BN–ReLU layers is not.
+@wrap
+- Residual Jacobian $I + J_F$ keeps gradients alive across many layers.
+- Same idea in transformers.

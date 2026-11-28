@@ -1,0 +1,374 @@
+# Chapter 17 — Convolutional Neural Networks
+
+=== q17-001 17.1 fill 2
+Q: Compute the valid convolution (cross-correlation, no flip) of
+$$X = \begin{pmatrix}2 & 0 & 1\\ 1 & 3 & 2\\ 0 & 1 & 1\end{pmatrix}, \qquad K = \begin{pmatrix}1 & 2\\ 0 & -1\end{pmatrix}.$$
+What is the **bottom-left** output entry?
+A: 6
+H: The bottom-left patch is $\begin{pmatrix}1 & 3\\ 0 & 1\end{pmatrix}$.
+S: $1\cdot1 + 3\cdot2 + 0\cdot0 + 1\cdot(-1) = 6$. Each output is the elementwise product of the kernel with the patch under it, summed.
+
+=== q17-002 17.1 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+def conv2d_valid(X, K):
+    kh, kw = K.shape
+    out = np.zeros((X.shape[0] - kh + 1, X.shape[1] - kw + 1))
+    for i in range(out.shape[0]):
+        for j in range(out.shape[1]):
+            out[i, j] = np.sum(X[i:i+kh, j:j+kw] * K)
+    return out
+X = np.array([[2, 0, 1], [1, 3, 2], [0, 1, 1]], float)
+K = np.array([[1, 2], [0, -1]], float)
+conv2d_valid(X, K)
+```
+- [x] `array([[-1., 0.], [6., 6.]])`
+- [ ] `array([[2., 0.], [6., 6.]])`
+- [ ] `array([[-1., 6.], [0., 6.]])`
+- [ ] `array([[5., 4.], [2., 5.]])`
+- [ ] `array([[-1., 0., 1.], [6., 6., 2.]])`
+H: A $3\times3$ input and a $2\times2$ kernel give a $2\times2$ output.
+S: Top-left: $2 + 0 + 0 - 3 = -1$. Top-right: $0 + 2 + 0 - 2 = 0$. Bottom-left: $1 + 6 + 0 - 1 = 6$. Bottom-right: $3 + 4 + 0 - 1 = 6$.
+
+=== q17-003 17.1 fill 1
+Q: A $5\times5$ convolution with no padding and stride $1$ is applied to a $28\times28$ image. What is the output height?
+A: 24
+H: $\lfloor(n + 2p - k)/s\rfloor + 1$.
+S: $(28 + 0 - 5)/1 + 1 = 24$. Each dimension loses $k - 1 = 4$ pixels.
+
+=== q17-004 17.1 fill 2
+Q: A $3\times3$ convolution with padding $1$ and stride $2$ is applied to a $32\times32$ input. What is the output height?
+A: 16
+H: $\lfloor(32 + 2 - 3)/2\rfloor + 1$.
+S: $\lfloor31/2\rfloor + 1 = 15 + 1 = 16$. Stride 2 roughly halves the size.
+
+=== q17-005 17.1 fill 3
+Q: A $7\times7$ convolution with padding $3$ and stride $3$ is applied to a $100\times100$ input. What is the output height?
+A: 34
+H: Apply $\lfloor(n + 2p - k)/s\rfloor + 1$ carefully.
+S: $\lfloor(100 + 6 - 7)/3\rfloor + 1 = \lfloor99/3\rfloor + 1 = 33 + 1 = 34$.
+
+=== q17-006 17.1 fill 2
+Q: What does this print?
+```python
+import torch.nn as nn
+sum(p.numel() for p in nn.Conv2d(3, 16, 3).parameters())
+```
+A: 448
+H: $C_{\text{out}}(C_{\text{in}}k^2 + 1)$.
+S: $16\cdot(3\cdot9 + 1) = 16\cdot28 = 448$: each of the 16 filters has a $3\times3\times3$ kernel plus a bias. The count does not depend on the image size.
+
+=== q17-007 17.1 mcq 1
+Q: In which order does PyTorch expect the dimensions of an image batch for `nn.Conv2d`?
+- [x] (batch, channels, height, width)
+- [ ] (batch, height, width, channels)
+- [ ] (channels, batch, height, width)
+- [ ] (height, width, channels)
+- [ ] (batch, height × width)
+H: The book writes `torch.tensor(X)[None, None]`.
+S: PyTorch uses NCHW. A single greyscale image therefore needs two leading axes of size 1: one for the batch and one for the channel.
+
+=== q17-008 17.1 mcq 2
+Q: What does this print?
+```python
+import torch
+import torch.nn as nn
+tuple(nn.Conv2d(3, 8, 3, stride=2)(torch.randn(4, 3, 15, 15)).shape)
+```
+- [x] `(4, 8, 7, 7)`
+- [ ] `(4, 8, 13, 13)`
+- [ ] `(4, 8, 8, 8)`
+- [ ] `(4, 3, 7, 7)`
+- [ ] `(8, 4, 7, 7)`
+H: $\lfloor(15 - 3)/2\rfloor + 1$.
+S: $\lfloor12/2\rfloor + 1 = 7$. The batch size stays $4$, the channels become $8$.
+
+=== q17-009 17.1 fill 1
+Q: Apply $2\times2$ max pooling with stride $2$ to
+$$\begin{pmatrix}1 & 3 & 2 & 0\\ 4 & 2 & 1 & 5\\ 0 & 1 & 3 & 2\\ 2 & 6 & 1 & 0\end{pmatrix}.$$
+What is the sum of the four outputs?
+A: 18
+H: Take the maximum of each non-overlapping $2\times2$ block.
+S: Blocks: top-left max $4$, top-right $5$, bottom-left $6$, bottom-right $3$. Sum $18$.
+
+=== q17-010 17.1 mcq 1
+Q: Same matrix, $2\times2$ **average** pooling with stride $2$. What is the output?
+- [x] $\begin{pmatrix}2.5 & 2\\ 2.25 & 1.5\end{pmatrix}$
+- [ ] $\begin{pmatrix}4 & 5\\ 6 & 3\end{pmatrix}$
+- [ ] $\begin{pmatrix}2.5 & 2.25\\ 2 & 1.5\end{pmatrix}$
+- [ ] $\begin{pmatrix}10 & 8\\ 9 & 6\end{pmatrix}$
+- [ ] $\begin{pmatrix}2 & 2\\ 2 & 2\end{pmatrix}$
+H: Average each $2\times2$ block.
+S: Top-left $(1 + 3 + 4 + 2)/4 = 2.5$; top-right $(2 + 0 + 1 + 5)/4 = 2$; bottom-left $(0 + 1 + 2 + 6)/4 = 2.25$; bottom-right $(3 + 2 + 1 + 0)/4 = 1.5$.
+
+=== q17-011 17.1 mcq 1
+Q: Global average pooling turns a $C\times H\times W$ feature map into:
+- [x] A vector of length $C$, the average of each channel over all positions
+- [ ] A vector of length $HW$
+- [ ] An $H\times W$ map, averaged over channels
+- [ ] A single number
+- [ ] A $C\times2\times2$ map
+H: Average over the spatial dimensions only.
+S: Each channel collapses to its mean, leaving one number per channel, ready for the final linear classifier, and independent of the input's height and width.
+
+=== q17-012 17.1 mcq 2
+Q: Why does a convolution layer need so many fewer parameters than a fully connected layer on images?
+- [x] The same small kernel is reused at every position (weight sharing), so the count does not depend on the image size
+- [ ] Convolutions have no biases
+- [ ] Convolutions only process one channel
+- [ ] Images are always small
+- [ ] Convolutions are nonlinear
+H: Compare $C_{\text{out}}(C_{\text{in}}k^2 + 1)$ with $(\text{inputs})\times(\text{outputs})$.
+S: A fully connected layer has a separate weight for every input–output pair, which for a $224\times224\times3$ image and 1000 units is about 150 million. A convolution reuses a few hundred or thousand weights across all positions, building in locality and translation equivariance.
+
+=== q17-013 17.1 fill 2
+Q: Five $3\times3$ convolutions with stride $1$ are stacked. What is the side length of the receptive field of one output pixel?
+A: 11
+H: Each layer adds one pixel on each side.
+S: $2L + 1 = 11$: an $11\times11$ patch of the input influences each final output.
+
+=== q17-014 17.1 fill 3
+Q: Three $3\times3$ convolutions are stacked: stride $1$, then stride $2$, then stride $1$. What is the side length of the receptive field of one output of the last layer?
+A: 9
+H: Track the receptive field $r$ and the "jump" $j$ between neighbouring outputs (in input pixels). A $k\times k$ layer adds $(k - 1)j$ to $r$, then multiplies $j$ by its stride.
+S: Start $r = 1$, $j = 1$. Layer 1: $r = 3$, $j = 1$. Layer 2: $r = 3 + 2\cdot1 = 5$, then $j = 2$. Layer 3: $r = 5 + 2\cdot2 = 9$. Strides make later layers' receptive fields grow faster.
+
+=== q17-015 17.1 mcq 2
+Q: Deep-learning "convolution" is, strictly speaking, cross-correlation. Why does that not matter?
+- [x] The kernel is learned, so the network can learn the flipped kernel just as easily
+- [ ] Because all kernels are symmetric
+- [ ] Because images are symmetric
+- [ ] Because the two operations always give the same output
+- [ ] Because PyTorch flips the kernel automatically
+H: True convolution flips the kernel before sliding it.
+S: Flipping is a fixed relabelling of the kernel's entries. If the best filter is some flipped pattern, gradient descent will find that pattern; nothing about the model's expressiveness changes.
+
+=== q17-016 17.1 mcq 2
+Q: Which padding keeps the spatial size unchanged for a $5\times5$ kernel with stride $1$?
+- [x] $p = 2$
+- [ ] $p = 1$
+- [ ] $p = 5$
+- [ ] $p = 4$
+- [ ] $p = 0$
+H: Solve $n + 2p - 5 + 1 = n$.
+S: $2p = 4$, so $p = 2$. In general "same" padding for odd $k$ is $p = (k - 1)/2$.
+
+=== q17-017 17.1 mcq 2
+Q: The 1-D kernel $(-1, 1)$ is slid along the row $(0, 0, 5, 5)$ (valid, stride 1). What is the output, and what does the kernel detect?
+- [x] $(0, 5, 0)$: it responds to a jump from left to right, an edge
+- [ ] $(0, 5, 10)$: it computes running sums
+- [ ] $(0, -5, 0)$: it detects bright pixels
+- [ ] $(5, 5, 5)$: it detects constant regions
+- [ ] $(0, 0, 0)$: it detects nothing here
+H: Each output is $x_{j+1} - x_j$.
+S: Outputs: $0 - 0 = 0$, $5 - 0 = 5$, $5 - 5 = 0$. The kernel is a difference filter: zero on flat regions, large where intensity changes. Early CNN layers learn many such edge detectors.
+
+=== q17-018 17.1 mcq 2
+Q: A convolution layer is translation-**equivariant**. What does that mean, and what adds a little **invariance**?
+- [x] Shifting the input shifts the output by the same amount; pooling adds some invariance to small shifts
+- [ ] Shifting the input leaves the output unchanged; padding adds equivariance
+- [ ] Rotating the input rotates the output; stride adds invariance
+- [ ] The output never changes; batch norm adds invariance
+- [ ] The kernel shifts with the input; ReLU adds invariance
+H: Equivariant: moves along. Invariant: does not change.
+S: Because the same kernel is applied everywhere, a shifted cat produces the same feature map, shifted. Max pooling reports "the feature is somewhere in this block", so a one-pixel shift often leaves the pooled output the same.
+
+=== q17-019 17.2 mcq 1
+Q: For a **fixed** kernel, the map $X \mapsto Y = X\star K$ is:
+- [x] Linear: multiplication by a large, sparse matrix whose rows hold shifted copies of the kernel
+- [ ] Nonlinear
+- [ ] Quadratic in $X$
+- [ ] Linear only for symmetric kernels
+- [ ] Not differentiable
+H: Each output is a weighted sum of inputs.
+S: Every output entry is a fixed linear combination of input pixels, so the convolution is a matrix–vector product with a sparse matrix. That is why its gradients follow the rules of a linear layer and become convolutions themselves.
+
+=== q17-020 17.2 fill 1
+Q: A convolution layer's upstream gradient is $G = \begin{pmatrix}1 & 2\\ 3 & -1\end{pmatrix}$. What is $\partial L/\partial b_0$ for its bias?
+A: 5
+H: The bias is added to every output.
+S: $\partial L/\partial b_0 = \sum_{ij}G_{ij} = 1 + 2 + 3 - 1 = 5$.
+
+=== q17-021 17.2 mcq 3
+Q: With $X = \begin{pmatrix}1 & 2 & 0\\ 0 & 1 & 1\\ 2 & 0 & 1\end{pmatrix}$, a $2\times2$ kernel and upstream gradient $G = \begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix}$, what is $\partial L/\partial K = X\star G$?
+- [x] $\begin{pmatrix}2 & 3\\ 0 & 2\end{pmatrix}$
+- [ ] $\begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix}$
+- [ ] $\begin{pmatrix}2 & 0\\ 3 & 2\end{pmatrix}$
+- [ ] $\begin{pmatrix}1 & 2\\ 0 & 1\end{pmatrix}$
+- [ ] $\begin{pmatrix}4 & 2\\ 2 & 3\end{pmatrix}$
+H: $\partial L/\partial K_{ab} = \sum_{ij}G_{ij}X_{i+a, j+b}$; only $G_{00}$ and $G_{11}$ are nonzero.
+S: $(a, b) = (0, 0)$: $X_{00} + X_{11} = 1 + 1 = 2$. $(0, 1)$: $X_{01} + X_{12} = 2 + 1 = 3$. $(1, 0)$: $X_{10} + X_{21} = 0 + 0 = 0$. $(1, 1)$: $X_{11} + X_{22} = 1 + 1 = 2$.
+
+=== q17-022 17.2 fill 2
+Q: What does this print?
+```python
+import torch
+import torch.nn.functional as F
+X = torch.ones(3, 3, requires_grad=True)
+out = F.conv2d(X[None, None], torch.ones(1, 1, 2, 2))
+out.sum().backward()
+int(X.grad.sum().item())
+```
+A: 16
+H: With an all-ones kernel and loss = sum of outputs, $\partial L/\partial X_{uv}$ counts how many windows cover pixel $(u, v)$.
+S: The four $2\times2$ windows cover corners once, edge midpoints twice and the centre four times: $\begin{pmatrix}1&2&1\\2&4&2\\1&2&1\end{pmatrix}$, total $16 = 4\text{ windows}\times4\text{ pixels}$.
+
+=== q17-023 17.2 fill 3
+Q: A valid convolution with kernel $K = \begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}$ maps a $3\times3$ input to a $2\times2$ output. The upstream gradient is all ones. What is $\partial L/\partial X$ at the **centre** pixel?
+A: 10
+H: The centre is covered by all four windows, each time under a different kernel entry.
+S: In the four windows, the centre sits under $K_{11}, K_{10}, K_{01}, K_{00}$ in turn, so its gradient is $4 + 3 + 2 + 1 = 10$. The top-left corner, covered once by $K_{00}$, gets $1$. This is the "full convolution with the flipped kernel" of Theorem 17.4(b).
+
+=== q17-024 17.2 mcq 2
+Q: Theorem 17.4(b) says $\partial L/\partial X$ is a cross-correlation of the zero-padded $G$ with the kernel rotated by $180°$. Why is the gradient with respect to the **input** needed at all?
+- [x] To pass the error signal back to earlier layers, whose parameters also need gradients
+- [ ] To update the input image
+- [ ] To compute the kernel's gradient
+- [ ] It is only needed for the bias
+- [ ] It is never needed in practice
+H: Recall $\partial L/\partial H = \Delta W^\top$ for linear layers.
+S: Just like $\Delta W^\top$ in an MLP, $\partial L/\partial X$ becomes the upstream gradient of the previous layer. For the very first layer (the raw image) it is not needed, and frameworks skip it.
+
+=== q17-025 17.2 mcq 2
+Q: Write a $2\times2$ valid convolution on a $3\times3$ input as $\mathbf{y} = M\,\mathrm{vec}(X)$. How many nonzero entries can each row of $M$ have?
+- [x] $4$, the kernel's entries
+- [ ] $9$
+- [ ] $1$
+- [ ] $16$
+- [ ] $36$
+H: Each output depends only on its patch.
+S: $M$ is $4\times9$. Each row holds the 4 kernel weights placed at the positions of its patch, and zeros elsewhere: sparse and with shared values.
+
+=== q17-026 17.3 fill 2
+Q: VGG replaces one $5\times5$ convolution ($C$ channels in and out, ignoring biases) with two stacked $3\times3$ convolutions, which have the same receptive field. What percentage of the $5\times5$ layer's weights do the two $3\times3$ layers need?
+A: 72
+H: $2\cdot9C^2$ versus $25C^2$.
+S: $18C^2/25C^2 = 0.72 = 72\%$. The stack is also deeper, adding an extra nonlinearity between the two layers.
+
+=== q17-027 17.3 mcq 2
+Q: A residual block computes $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$. What is its Jacobian, and why does it help gradients?
+- [x] $I + J_F$: the identity term passes the gradient back unchanged, however small $J_F$ is
+- [ ] $J_F$: the same as a plain layer
+- [ ] $I$: $F$ is ignored in the backward pass
+- [ ] $J_F^2$: it squares the gradient
+- [ ] $I - J_F$: it reverses the gradient
+H: Differentiate $\mathbf{x} + F(\mathbf{x})$.
+S: $\partial\mathbf{y}/\partial\mathbf{x} = I + J_F$. Backprop through $L$ blocks multiplies by $(I + J_F)^\top$ terms, which always contain the identity path, so gradients reach early layers instead of being multiplied by many small $J_F$'s.
+
+=== q17-028 17.3 mcq 2
+Q: Why is it easy for a residual block to represent "do nothing"?
+- [x] It only needs $F = 0$, e.g. weights near zero, instead of learning an exact identity map
+- [ ] It has no parameters
+- [ ] ReLU is the identity
+- [ ] The skip connection is removed during training
+- [ ] Because batch norm outputs zero
+H: Compare learning $F(\mathbf{x}) = \mathbf{0}$ with learning $F(\mathbf{x}) = \mathbf{x}$.
+S: A plain stack of conv–BN–ReLU layers must learn an identity map to "pass through", which is hard. With a skip connection, setting $F$'s output to zero suffices, so adding blocks rarely hurts.
+
+=== q17-029 17.3 mcq 2
+Q: In the book's `ResidualBlock`, the convolutions use `bias=False`. Why?
+- [x] Each is followed by batch normalization, whose $\beta$ provides the shift; a bias before BN would be cancelled by the mean subtraction
+- [ ] Biases are not allowed in convolutions
+- [ ] To make the block linear
+- [ ] Because the skip connection adds a bias
+- [ ] To save memory on the GPU only
+H: What does BN do to a per-channel constant?
+S: BN subtracts each channel's mean over the batch and positions, which removes any constant added before it. Keeping the bias would only waste parameters.
+
+=== q17-030 17.3 mcq 2
+Q: `nn.BatchNorm2d(C)` normalizes each channel over which values, and how many trainable parameters does it have?
+- [x] Over the batch and all spatial positions; $2C$ parameters
+- [ ] Over the channels at each position; $2HW$ parameters
+- [ ] Over each image separately; $C$ parameters
+- [ ] Over the batch only, at each position; $2CHW$ parameters
+- [ ] Over nothing; it has no parameters
+H: One $\gamma$ and one $\beta$ per channel.
+S: For images, each channel's mean and variance are computed over all $N\times H\times W$ values, consistent with weight sharing across positions. Each channel has its own $\gamma$ and $\beta$.
+
+=== q17-031 17.3 fill 2
+Q: A CNN takes $1\times16\times16$ inputs. It applies `Conv2d(1, 16, 3, padding=1)`, `MaxPool2d(2)`, `Conv2d(16, 32, 3, padding=1)`, `MaxPool2d(2)`, then flattens. What is the input size of the final linear layer?
+A: 512
+H: Padded $3\times3$ convolutions keep the size; each pool halves it.
+S: $16\times16 \to 16\times16 \to 8\times8 \to 8\times8 \to 4\times4$, with $32$ channels at the end: $32\cdot4\cdot4 = 512$.
+
+=== q17-032 17.3 fill 2
+Q: In the book's `SmallCNN`, how many parameters do the first convolution `Conv2d(1, 16, 3, padding=1)` and the following `BatchNorm2d(16)` have together?
+A: 192
+H: Conv: $C_{\text{out}}(C_{\text{in}}k^2 + 1)$. BN: $2C$.
+S: Conv: $16\cdot(1\cdot9 + 1) = 160$. BN: $32$. Total $192$.
+
+=== q17-033 17.3 fill 2
+Q: What does this print?
+```python
+import torch.nn as nn
+class ResidualBlock(nn.Module):
+    def __init__(self, c):
+        super().__init__()
+        self.conv1 = nn.Conv2d(c, c, 3, padding=1, bias=False); self.bn1 = nn.BatchNorm2d(c)
+        self.conv2 = nn.Conv2d(c, c, 3, padding=1, bias=False); self.bn2 = nn.BatchNorm2d(c)
+sum(p.numel() for p in ResidualBlock(4).parameters())
+```
+A: 304
+H: Two bias-free $4\to4$ convolutions with $3\times3$ kernels, plus two BN layers.
+S: Each convolution: $4\cdot4\cdot9 = 144$. Each BN: $2\cdot4 = 8$. Total $2(144 + 8) = 304$.
+
+=== q17-034 17.3 mcq 1
+Q: Which network, by winning ImageNet by a wide margin in 2012 using ReLU, dropout and GPUs, started the deep-learning era?
+- [x] AlexNet
+- [ ] LeNet
+- [ ] VGG
+- [ ] ResNet
+- [ ] The transformer
+H: LeNet is from 1998, ResNet from 2015.
+S: AlexNet scaled LeNet's design up. VGG (2014) used only $3\times3$ convolutions, and ResNet (2015) made 100+ layer networks trainable with residual connections.
+
+=== q17-035 17.3 mcq 2
+Q: You train a handwritten-digit classifier. Which data augmentation is **not** label-preserving?
+- [x] Rotating images by $180°$
+- [ ] Shifting images by one pixel
+- [ ] Small rotations of a few degrees
+- [ ] Slight changes of brightness
+- [ ] Adding a little random noise
+H: What does a $6$ look like upside down?
+S: A $180°$ rotation turns a $6$ into a $9$, changing the correct label. Augmentations must keep the label: small shifts, small rotations, brightness and noise do. (Horizontal flips are fine for cats, but they would also break digits.)
+
+=== q17-036 17.3 mcq 2
+Q: What is **transfer learning** in the book's sense?
+- [x] Starting from a network pre-trained on a large dataset such as ImageNet and fine-tuning it on your task
+- [ ] Moving a model from the CPU to the GPU
+- [ ] Training two networks at the same time
+- [ ] Copying the test set into the training set
+- [ ] Converting a CNN to an MLP
+H: Pre-train, then fine-tune.
+S: Early layers learn generic features (edges, textures) that transfer across tasks. Fine-tuning a pre-trained network needs far less data than training from scratch, the same recipe used for language models.
+
+=== q17-037 17.3 mcq 2
+Q: Your CNN fails with a shape error at its first `nn.Linear` layer. What does the book recommend?
+- [x] Print `self.features(x).shape` for one batch and compute the flattened size with the output-size formula
+- [ ] Remove the linear layer
+- [ ] Increase the learning rate
+- [ ] Switch to an MLP
+- [ ] Add more padding everywhere
+H: The linear layer's input size must equal $C\times H\times W$ after the last pooling.
+S: Shape bookkeeping is the most common CNN bug. Writing each layer's output shape as a comment and checking one batch finds the mismatch immediately.
+
+=== q17-038 17.3 mcq 3
+Q: A residual block's main path changes the number of channels from $64$ to $128$. How can $\mathbf{x} + F(\mathbf{x})$ still be computed?
+- [x] Apply a $1\times1$ convolution (64 to 128 channels) to $\mathbf{x}$ on the skip path so the shapes match
+- [ ] Add the two tensors anyway; PyTorch broadcasts channels
+- [ ] Drop the skip connection
+- [ ] Average the 128 channels down to 64
+- [ ] Concatenate $\mathbf{x}$ with itself
+H: The sum needs equal shapes.
+S: A $1\times1$ convolution applies the same linear map across channels at every pixel, so it can project $\mathbf{x}$ to 128 channels (with a stride if the spatial size also changes). ResNets use exactly this "projection shortcut".
+
+=== q17-039 17.3 mcq 2
+Q: On the $8\times8$ digits, the book's CNN ($6186$ parameters) reaches $99.1\%$ test accuracy, and an MLP ($9610$ parameters) $96.3\%$. What explains the gap?
+- [x] The CNN's architecture builds in locality and weight sharing, which match the structure of images
+- [ ] The CNN was trained longer
+- [ ] The CNN has more parameters
+- [ ] The MLP had no hidden layer
+- [ ] The CNN saw the test set
+H: Same data, same training loop, fewer parameters.
+S: Convolutions assume that nearby pixels matter together and that a pattern means the same thing anywhere. That inductive bias lets the CNN learn more from fewer parameters, making about a quarter as many test errors.
