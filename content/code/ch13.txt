@@ -1,0 +1,233 @@
+@code 13-gini 13.1 Gini impurity
+@packages numpy
+@task
+Write `gini(y)` for an array of integer class labels: $1 - \sum_c p_c^2$, where $p_c$ is the fraction of labels equal to $c$. Return a float; the empty array has impurity `0.0`.
+@starter
+```python
+import numpy as np
+
+def gini(y):
+    pass
+```
+@tests
+```python
+# examples
+check(gini(np.array([0, 0, 1, 2])), 0.625, "gini([0, 0, 1, 2])")
+check(gini(np.array([1, 1, 1])), 0.0, "pure node")
+check(gini(np.array([0, 1])), 0.5, "50/50")
+```
+```python
+# empty
+check(gini(np.array([], dtype=int)), 0.0, "empty array")
+```
+@hint
+`p = np.bincount(y) / len(y)`, then `1 - np.sum(p ** 2)`.
+@solution
+```python
+import numpy as np
+
+def gini(y):
+    y = np.asarray(y)
+    if len(y) == 0:
+        return 0.0
+    p = np.bincount(y) / len(y)
+    return float(1 - np.sum(p ** 2))
+```
+
+@code 13-best-split 13.1 The best threshold on one feature
+@packages numpy
+@task
+Write `best_split(x, y)` for one numerical feature `x` and integer labels `y`. Consider thresholds at the midpoints between consecutive **distinct** sorted values, and return `(threshold, decrease)` for the split $x \le t$ with the largest Gini decrease $G(\text{parent}) - \frac{n_L}{n}G(L) - \frac{n_R}{n}G(R)$. On ties keep the smallest threshold. Return `(None, 0.0)` if all values are equal.
+@starter
+```python
+import numpy as np
+
+def gini(y):
+    if len(y) == 0:
+        return 0.0
+    p = np.bincount(y) / len(y)
+    return float(1 - np.sum(p ** 2))
+
+def best_split(x, y):
+    pass
+```
+@tests
+```python
+# worked example: A A A B A B B B (A = 0, B = 1)
+x = np.arange(1, 9, dtype=float); y = np.array([0, 0, 0, 1, 0, 1, 1, 1])
+t, d = best_split(x, y)
+check(t, 3.5, "threshold (tie with 5.5, keep the smaller)")
+check(d, 0.3, "decrease")
+```
+```python
+# unsorted input, repeated values
+x = np.array([3.0, 1.0, 3.0, 2.0, 5.0]); y = np.array([1, 0, 1, 0, 1])
+t, d = best_split(x, y)
+check(t, 2.5, "threshold")
+check(d, 0.48, "decrease")
+```
+```python
+# no split possible
+check(best_split(np.array([2.0, 2.0]), np.array([0, 1])), (None, 0.0), "all values equal")
+```
+@hint
+`xs = np.unique(x)` gives sorted distinct values; candidates are `(xs[:-1] + xs[1:]) / 2`. For each `t`, `mask = x <= t`, compute the weighted child impurity, and keep the best with a strict `>`.
+@solution
+```python
+import numpy as np
+
+def gini(y):
+    if len(y) == 0:
+        return 0.0
+    p = np.bincount(y) / len(y)
+    return float(1 - np.sum(p ** 2))
+
+def best_split(x, y):
+    xs = np.unique(x)
+    best_t, best_d = None, 0.0
+    parent, n = gini(y), len(y)
+    for t in (xs[:-1] + xs[1:]) / 2:
+        m = x <= t
+        d = parent - m.sum() / n * gini(y[m]) - (~m).sum() / n * gini(y[~m])
+        if best_t is None or d > best_d + 1e-12:
+            best_t, best_d = float(t), float(d)
+    return (best_t, best_d) if best_t is not None else (None, 0.0)
+```
+
+@code 13-bootstrap 13.2 Out-of-bag fraction
+@packages numpy
+@task
+Write `oob_fraction(n, B, seed)`: with `rng = np.random.default_rng(seed)`, draw `B` bootstrap samples of size `n` from the indices $0, \dots, n - 1$ (with `rng.integers(0, n, size=n)`), and return the average fraction of indices that do **not** appear in a sample.
+@starter
+```python
+import numpy as np
+
+def oob_fraction(n, B, seed):
+    rng = np.random.default_rng(seed)
+    # your code here
+```
+@tests
+```python
+# close to (1 - 1/n)^n, about 0.368 for large n
+f = oob_fraction(1000, 200, 0)
+check(abs(f - (1 - 1 / 1000) ** 1000) < 0.01, True, "|fraction - 0.368| < 0.01")
+```
+```python
+# small n: (1 - 1/2)^2 = 0.25
+check(abs(oob_fraction(2, 20000, 1) - 0.25) < 0.01, True, "n = 2 gives about 0.25")
+```
+```python
+# reproducible
+check(oob_fraction(50, 10, 3), oob_fraction(50, 10, 3), "same seed, same answer")
+```
+@hint
+For each sample, `idx = rng.integers(0, n, size=n)`; the in-bag count is `len(np.unique(idx))`, so the OOB fraction is `1 - len(np.unique(idx)) / n`.
+@solution
+```python
+import numpy as np
+
+def oob_fraction(n, B, seed):
+    rng = np.random.default_rng(seed)
+    fr = []
+    for _ in range(B):
+        idx = rng.integers(0, n, size=n)
+        fr.append(1 - len(np.unique(idx)) / n)
+    return float(np.mean(fr))
+```
+
+@code 13-adaboost 13.3 One round of AdaBoost
+@packages numpy
+@task
+Write `adaboost_round(w, y, pred)` for labels and predictions in $\{\pm1\}$ and current weights `w` (summing to 1). Return `(alpha, new_w)` where $\varepsilon = \sum_i w_i\mathbb{1}[\text{pred}_i \ne y_i]$, $\alpha = \tfrac12\ln\frac{1 - \varepsilon}{\varepsilon}$ and $w_i \leftarrow w_ie^{-\alpha y_i\,\text{pred}_i}$, renormalized to sum to 1.
+@starter
+```python
+import numpy as np
+
+def adaboost_round(w, y, pred):
+    pass
+```
+@tests
+```python
+# worked example: one mistake out of five
+w = np.full(5, 0.2); y = np.array([1, 1, -1, -1, 1]); pred = np.array([1, 1, 1, -1, 1])
+alpha, nw = adaboost_round(w, y, pred)
+check(alpha, np.log(2), "alpha")
+check(nw, np.array([0.125, 0.125, 0.5, 0.125, 0.125]), "new weights")
+```
+```python
+# misclassified points always end with half the weight
+rng = np.random.default_rng(0)
+w = rng.uniform(size=10); w /= w.sum()
+y = rng.choice([-1, 1], 10); pred = y.copy(); pred[[1, 4, 7]] *= -1
+alpha, nw = adaboost_round(w, y, pred)
+check(float(nw[pred != y].sum()), 0.5, "weight on the mistakes")
+check(float(nw.sum()), 1.0, "weights sum to 1")
+```
+@hint
+`eps = w[pred != y].sum()`; then `nw = w * np.exp(-alpha * y * pred)` and `nw / nw.sum()`.
+@solution
+```python
+import numpy as np
+
+def adaboost_round(w, y, pred):
+    eps = float(w[pred != y].sum())
+    alpha = 0.5 * np.log((1 - eps) / eps)
+    nw = w * np.exp(-alpha * y * pred)
+    return float(alpha), nw / nw.sum()
+```
+
+@code 13-boost 13.3 Gradient boosting with stumps
+@packages numpy
+@task
+Write `boost(x, y, rounds, lr)` for one feature and squared loss. Start from $F = \bar y$ (an array of length $n$). Each round: residuals $r = y - F$; fit a **stump** that splits at the threshold minimizing the squared error of predicting the mean residual on each side (thresholds at midpoints of distinct sorted $x$); update $F \leftarrow F + \eta\cdot$stump. Return the final training predictions `F`.
+@starter
+```python
+import numpy as np
+
+def fit_stump(x, r):
+    """Return the stump's predictions on x for residuals r."""
+    pass
+
+def boost(x, y, rounds, lr):
+    F = np.full(len(y), y.mean())
+    # your code here
+    return F
+```
+@tests
+```python
+# worked example: one round with lr = 0.5
+x = np.array([1.0, 2.0, 3.0, 4.0]); y = np.array([1.0, 3.0, 6.0, 10.0])
+check(boost(x, y, 1, 0.5), np.array([3.5, 3.5, 6.5, 6.5]), "F after one round")
+```
+```python
+# training MSE goes down with more rounds
+rng = np.random.default_rng(0)
+x = np.sort(rng.uniform(0, 1, 60)); y = np.sin(2 * np.pi * x) + 0.1 * rng.normal(size=60)
+mse = lambda F: float(np.mean((y - F) ** 2))
+m1, m20 = mse(boost(x, y, 1, 0.3)), mse(boost(x, y, 20, 0.3))
+check(m20 < m1, True, "MSE after 20 rounds < after 1")
+check(m20 < 0.1, True, "MSE after 20 rounds below 0.1")
+```
+@hint
+In `fit_stump`, loop over the candidate thresholds `t`; with `m = x <= t`, the predictions are `r[m].mean()` on the left and `r[~m].mean()` on the right; keep the one with the smallest `np.sum((r - pred) ** 2)`.
+@solution
+```python
+import numpy as np
+
+def fit_stump(x, r):
+    xs = np.unique(x)
+    best, best_pred = None, np.full(len(r), r.mean())
+    for t in (xs[:-1] + xs[1:]) / 2:
+        m = x <= t
+        pred = np.where(m, r[m].mean(), r[~m].mean())
+        err = np.sum((r - pred) ** 2)
+        if best is None or err < best:
+            best, best_pred = err, pred
+    return best_pred
+
+def boost(x, y, rounds, lr):
+    F = np.full(len(y), y.mean())
+    for _ in range(rounds):
+        F = F + lr * fit_stump(x, y - F)
+    return F
+```

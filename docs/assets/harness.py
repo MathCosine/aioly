@@ -2,6 +2,10 @@
 # Used by assets/py-worker.js in the browser and by tools/check_code.py locally.
 import json
 import traceback
+import warnings
+
+# pandas 2.2 in the browser warns about a missing optional dependency on import.
+warnings.filterwarnings("ignore", message=r"\s*Pyarrow", category=DeprecationWarning)
 
 
 def _short(v, n=160):

@@ -1,0 +1,134 @@
+@code 18-three-digit 18.2 Format a fill-in answer
+@task
+Write `as_answer(x)` that rounds a number to the nearest integer (halves round up, so `12.5` → `13`) and returns it as a three-digit string. Raise `ValueError` if the rounded value is outside 0..999.
+
+`as_answer(7)` → `"007"`, `as_answer(12.6)` → `"013"`
+@starter
+```python
+def as_answer(x):
+    return str(round(x))
+```
+@tests
+```python
+# examples
+check([as_answer(7), as_answer(12.6), as_answer(500), as_answer(0)], ["007", "013", "500", "000"], "answers")
+```
+```python
+# halves round up (Python's round would give 12)
+check(as_answer(12.5), "013", "as_answer(12.5)")
+```
+```python
+# out of range
+for bad in (-1, 999.6, 1234):
+    try:
+        as_answer(bad)
+        raise AssertionError(f"as_answer({bad}) should raise ValueError")
+    except ValueError:
+        pass
+```
+@hint
+`n = math.floor(x + 0.5)` rounds halves up; `f"{n:03d}"` pads with zeros.
+@solution
+```python
+import math
+
+def as_answer(x):
+    n = math.floor(x + 0.5)
+    if not 0 <= n <= 999:
+        raise ValueError("answer must be in 0..999")
+    return f"{n:03d}"
+```
+
+@code 18-check-submission 18.3 Check a submission file
+@packages numpy pandas
+@task
+Write `submission_problems(sub, test_ids, allowed=None)` that inspects a submission DataFrame and returns a **list of problem strings** (empty if it is fine). Check, in this order: columns are exactly `["id", "label"]` (if not, return just `["columns"]`); the number of rows equals `len(test_ids)` (`"rows"`); the ids equal `test_ids` in the same order (`"ids"`); there are no missing labels (`"missing"`); and if `allowed` is given, every label is in it (`"values"`).
+@starter
+```python
+import pandas as pd
+
+def submission_problems(sub, test_ids, allowed=None):
+    problems = []
+    # your code here
+    return problems
+```
+@tests
+```python
+# a good file
+ids = list(range(2000, 2005))
+good = pd.DataFrame({"id": ids, "label": [0, 1, 1, 0, 1]})
+check(submission_problems(good, ids, {0, 1}), [], "good submission")
+```
+```python
+# written with the index: wrong columns
+bad = good.reset_index()
+check(submission_problems(bad, ids), ["columns"], "extra index column")
+```
+```python
+# reordered ids and a missing label
+bad = good.iloc[[1, 0, 2, 3, 4]].reset_index(drop=True).copy()
+bad.loc[2, "label"] = None
+check(submission_problems(bad, ids, {0, 1}), ["ids", "missing"], "reordered and missing")
+```
+```python
+# wrong row count and a bad label value
+bad = pd.DataFrame({"id": ids[:4], "label": [0, 1, 2, 0]})
+check(submission_problems(bad, ids, {0, 1}), ["rows", "ids", "values"], "short file with a 2")
+```
+@hint
+`list(sub.columns)`, `len(sub)`, `sub["id"].tolist() == list(test_ids)`, `sub["label"].isna().any()`, and `set(sub["label"].dropna()) <= set(allowed)`.
+@solution
+```python
+import pandas as pd
+
+def submission_problems(sub, test_ids, allowed=None):
+    if list(sub.columns) != ["id", "label"]:
+        return ["columns"]
+    problems = []
+    if len(sub) != len(test_ids):
+        problems.append("rows")
+    if sub["id"].tolist() != list(test_ids):
+        problems.append("ids")
+    if sub["label"].isna().any():
+        problems.append("missing")
+    if allowed is not None and not set(sub["label"].dropna()) <= set(allowed):
+        problems.append("values")
+    return problems
+```
+
+@code 18-early-stopping 18.3 Early stopping
+@task
+Write `early_stopping(scores, patience)` for a list of validation scores (higher is better), one per epoch starting at epoch 1. A score counts as a new best only if it is **strictly** greater. Training stops after the epoch at which the number of epochs since the last best reaches `patience` (or after the last epoch). Return `(best_epoch, stop_epoch)`.
+@starter
+```python
+def early_stopping(scores, patience):
+    pass
+```
+@tests
+```python
+# worked example from the Learn page
+check(early_stopping([0.61, 0.66, 0.69, 0.68, 0.70, 0.69, 0.70, 0.69], 3), (5, 8), "patience 3")
+```
+```python
+# question q18-024
+check(early_stopping([0.70, 0.72, 0.71, 0.73, 0.72, 0.72, 0.71, 0.74], 3), (4, 7), "stops before the 0.74")
+```
+```python
+# never stops early
+check(early_stopping([0.1, 0.2, 0.3], 2), (3, 3), "always improving")
+```
+@hint
+Track `best`, `best_epoch` and `bad`; loop with `for epoch, s in enumerate(scores, start=1)`, and return as soon as `bad >= patience`.
+@solution
+```python
+def early_stopping(scores, patience):
+    best, best_epoch, bad = float("-inf"), 0, 0
+    for epoch, s in enumerate(scores, start=1):
+        if s > best:
+            best, best_epoch, bad = s, epoch, 0
+        else:
+            bad += 1
+            if bad >= patience:
+                return best_epoch, epoch
+    return best_epoch, len(scores)
+```

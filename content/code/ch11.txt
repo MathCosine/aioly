@@ -1,0 +1,182 @@
+@code 11-logistic 11.2 Logistic regression by gradient descent
+@packages numpy
+@task
+Write `fit_logistic(X, y, lr=0.1, steps=2000)` for labels $0/1$. Start from $\mathbf{w} = \mathbf{0}$, $b = 0$ and repeat: $\mathbf{p} = \sigma(X\mathbf{w} + b)$, $\mathbf{w} \leftarrow \mathbf{w} - \eta\frac1n X^\top(\mathbf{p} - \mathbf{y})$, $b \leftarrow b - \eta\,\overline{(\mathbf{p} - \mathbf{y})}$. Return `(w, b)`.
+@starter
+```python
+import numpy as np
+
+def sigmoid(t):
+    return 1 / (1 + np.exp(-t))
+
+def fit_logistic(X, y, lr=0.1, steps=2000):
+    n, d = X.shape
+    w, b = np.zeros(d), 0.0
+    # your code here
+    return w, b
+```
+@tests
+```python
+# one step from zero
+X = np.array([[1.0], [3.0]]); y = np.array([1.0, 0.0])
+w, b = fit_logistic(X, y, lr=1.0, steps=1)
+check(w, np.array([-0.5]), "w after one step")
+check(b, 0.0, "b after one step")
+```
+```python
+# learns overlapping blobs
+rng = np.random.default_rng(0)
+yb = rng.integers(0, 2, 300)
+Xb = rng.normal(size=(300, 2)) + np.where(yb[:, None] == 1, 1.0, -1.0)
+w, b = fit_logistic(Xb, yb)
+acc = np.mean(((Xb @ w + b) >= 0) == yb)
+check(acc > 0.88, True, "training accuracy above 0.88")
+```
+```python
+# at convergence the mean gradient is near zero
+p = sigmoid(Xb @ w + b)
+check(float(np.abs(Xb.T @ (p - yb) / len(yb)).max()) < 1e-3, True, "max |mean gradient| < 1e-3")
+```
+@hint
+Inside the loop: `p = sigmoid(X @ w + b)`, `err = p - y`, `w -= lr * X.T @ err / n`, `b -= lr * err.mean()`.
+@solution
+```python
+import numpy as np
+
+def sigmoid(t):
+    return 1 / (1 + np.exp(-t))
+
+def fit_logistic(X, y, lr=0.1, steps=2000):
+    n, d = X.shape
+    w, b = np.zeros(d), 0.0
+    for _ in range(steps):
+        err = sigmoid(X @ w + b) - y
+        w = w - lr * X.T @ err / n
+        b = b - lr * err.mean()
+    return w, b
+```
+
+@code 11-knn 11.3 k-nearest neighbours
+@packages numpy
+@task
+Write `knn_predict(X_train, y_train, X_query, k)` for integer class labels: for each query row, find the `k` nearest training rows (Euclidean distance) and return the most common label among them (ties: the smallest label). Return a NumPy array.
+@starter
+```python
+import numpy as np
+
+def knn_predict(X_train, y_train, X_query, k):
+    pass
+```
+@tests
+```python
+# one-dimensional example
+Xt = np.array([[1.0], [2.0], [4.0], [5.0], [6.0], [9.0]]); yt = np.array([0, 0, 1, 1, 1, 0])
+check(knn_predict(Xt, yt, np.array([[2.9]]), 1), np.array([0]), "k = 1 at 2.9")
+check(knn_predict(Xt, yt, np.array([[2.9]]), 5), np.array([1]), "k = 5 at 2.9")
+```
+```python
+# several queries and classes
+Xt = np.array([[0, 0], [0, 1], [5, 5], [5, 6], [10, 0]], dtype=float); yt = np.array([0, 0, 1, 1, 2])
+check(knn_predict(Xt, yt, np.array([[0.2, 0.3], [5.1, 5.4], [9.0, 0.5]]), 1), np.array([0, 1, 2]), "three queries, k = 1")
+```
+```python
+# 1-NN on the training set is perfect
+rng = np.random.default_rng(1)
+X = rng.normal(size=(40, 3)); y = rng.integers(0, 3, 40)
+check(knn_predict(X, y, X, 1), y, "1-NN on its own training data")
+```
+@hint
+Compute all squared distances (`((Xq[:, None, :] - Xt[None, :, :]) ** 2).sum(-1)`), `np.argsort` each row and take the first `k` labels. Then `vals, counts = np.unique(labels, return_counts=True)` and `vals[counts.argmax()]` (the values are sorted, so ties go to the smallest label).
+@solution
+```python
+import numpy as np
+
+def knn_predict(X_train, y_train, X_query, k):
+    D = ((X_query[:, None, :] - X_train[None, :, :]) ** 2).sum(axis=-1)
+    nearest = np.argsort(D, axis=1, kind="stable")[:, :k]
+    out = []
+    for idx in nearest:
+        vals, counts = np.unique(y_train[idx], return_counts=True)
+        out.append(vals[counts.argmax()])
+    return np.array(out)
+```
+
+@code 11-metrics 11.4 Precision, recall and F1
+@task
+Write `prf(y_true, y_pred)` for 0/1 labels (lists), returning `(precision, recall, f1)` as floats. If there are no positive predictions, precision is `0.0`; if precision + recall is 0, F1 is `0.0`.
+@starter
+```python
+def prf(y_true, y_pred):
+    pass
+```
+@tests
+```python
+# example
+check(prf([0, 1, 1, 0, 1], [0, 1, 0, 0, 1]), (1.0, 2 / 3, 0.8), "prf example")
+```
+```python
+# from a confusion matrix: TP 45, FP 5, FN 15
+yt = [1] * 45 + [0] * 5 + [1] * 15 + [0] * 135
+yp = [1] * 45 + [1] * 5 + [0] * 15 + [0] * 135
+p, r, f = prf(yt, yp)
+check((p, r), (0.9, 0.75), "precision and recall")
+check(f, 2 * 0.9 * 0.75 / 1.65, "F1")
+```
+```python
+# no positive predictions
+check(prf([1, 0, 1], [0, 0, 0]), (0.0, 0.0, 0.0), "predicting all zeros")
+```
+@hint
+Count `tp`, `fp`, `fn` with `zip(y_true, y_pred)`, then guard each division.
+@solution
+```python
+def prf(y_true, y_pred):
+    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)
+    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)
+    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return float(precision), float(recall), float(f1)
+```
+
+@code 11-auc 11.4 AUC by counting pairs
+@packages numpy
+@task
+Write `auc(scores, labels)` for 0/1 labels: the fraction of (positive, negative) pairs in which the positive has the higher score, counting ties as one half.
+@starter
+```python
+import numpy as np
+
+def auc(scores, labels):
+    pass
+```
+@tests
+```python
+# example with a tie
+check(auc([0.9, 0.5, 0.3, 0.5, 0.2], [1, 1, 1, 0, 0]), 0.75, "auc with a tie")
+```
+```python
+# perfect and reversed rankings
+check(auc([0.9, 0.8, 0.1], [1, 1, 0]), 1.0, "perfect ranking")
+check(auc([0.1, 0.2, 0.9], [1, 1, 0]), 0.0, "reversed ranking")
+```
+```python
+# unchanged by an increasing transformation
+rng = np.random.default_rng(0)
+s = rng.uniform(size=50); y = rng.integers(0, 2, 50)
+check(auc(np.log(s), y), auc(s, y), "auc(log s) = auc(s)")
+```
+@hint
+`pos = s[y == 1]`, `neg = s[y == 0]`; `(pos[:, None] > neg[None, :]).mean() + 0.5 * (pos[:, None] == neg[None, :]).mean()`.
+@solution
+```python
+import numpy as np
+
+def auc(scores, labels):
+    s, y = np.asarray(scores, dtype=float), np.asarray(labels)
+    pos, neg = s[y == 1], s[y == 0]
+    gt = (pos[:, None] > neg[None, :]).mean()
+    eq = (pos[:, None] == neg[None, :]).mean()
+    return float(gt + 0.5 * eq)
+```
