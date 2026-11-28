@@ -1,0 +1,129 @@
+@ref 4.1
+- $A\mathbf{x} = \mathbf{b}$ ($m$ equations, $n$ unknowns). Solutions $= \mathbf{x}_p + \operatorname{null}(A)$; solvable iff $\mathbf{b} \in \operatorname{col}(A)$; unique iff columns independent.
+- Gaussian elimination → row echelon form; rank = number of pivots. Row rank = column rank.
+- Rank–nullity: $\operatorname{rank}A + \dim\operatorname{null}A = n$.
+- $\operatorname{rank}(AB) \le \min(\operatorname{rank}A, \operatorname{rank}B)$; $\operatorname{rank}(A^\top A) = \operatorname{rank}A$.
+
+@ref 4.2
+- Square $A$ invertible $\iff \det A \ne 0 \iff \operatorname{rank}A = n \iff \operatorname{null}A = \{\mathbf{0}\}$.
+- $(AB)^{-1} = B^{-1}A^{-1}$, $(A^\top)^{-1} = (A^{-1})^\top$. $2\times2$: $\begin{pmatrix}a&b\\c&d\end{pmatrix}^{-1} = \frac{1}{ad - bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}$.
+- $\det(AB) = \det A\det B$, $\det A^\top = \det A$, $\det(A^{-1}) = 1/\det A$, $\det(cA) = c^n\det A$.
+- $|\det A|$ = volume scale factor. Row swap flips the sign; adding a multiple of a row keeps it; triangular: product of the diagonal.
+
+@ref 4.3
+- Projection onto a line: $\frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}\mathbf{a}$. Onto $\operatorname{col}(A)$: $P = A(A^\top A)^{-1}A^\top$ ($P^2 = P = P^\top$).
+- Least squares: normal equations $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$; residual $\perp$ every column.
+- Orthonormal $Q$: $Q^\top Q = I$, preserves lengths and angles.
+- Gram–Schmidt: subtract projections onto earlier $\mathbf{q}$'s, normalize → $A = QR$ ($R$ upper triangular). Elimination → $A = LU$.
+
+@ex 4-a 4.1 Rank, null space and all solutions
+$$A = \begin{pmatrix}1 & 2 & 1\\ 2 & 4 & 0\\ 3 & 6 & 1\end{pmatrix}, \qquad \mathbf{b} = \begin{pmatrix}4\\ 6\\ 10\end{pmatrix}.$$
+@step
+Row 3 equals row 1 + row 2. What is $\operatorname{rank}A$?
+?num 2
+@show
+Rows 1 and 2 are independent (not multiples), and row 3 adds nothing new: rank $2$.
+@step
+By rank–nullity, what is $\dim\operatorname{null}(A)$?
+?num 1
+@show
+$n - \operatorname{rank} = 3 - 2 = 1$.
+@step
+Solve $A\mathbf{z} = \mathbf{0}$ with $z_2 = 1$. Row 2 gives $2z_1 + 4z_2 = 0$. What is $z_1$?
+?num -2
+@show
+$z_1 = -2$. Row 1: $-2 + 2 + z_3 = 0$, so $z_3 = 0$. $\operatorname{null}(A) = \operatorname{span}\{(-2, 1, 0)\}$.
+@step
+A particular solution has $x_2 = 0$. From row 2, $2x_1 = 6$. Then row 1 gives $x_3$. What is $x_3$?
+?num 1
+@show
+$x_1 = 3$, $x_3 = 4 - 3 = 1$: $\mathbf{x}_p = (3, 0, 1)$. Row 3 checks: $9 + 0 + 1 = 10$.
+
+All solutions: $\mathbf{x} = (3, 0, 1) + t(-2, 1, 0)$, a line, because the null space is 1-dimensional.
+@wrap
+- rank = pivots; nullity $= n - $ rank.
+- General solution = one particular solution + the null space.
+
+@ex 4-b 4.2 A determinant and its properties
+$$A = \begin{pmatrix}2 & 1 & 0\\ 1 & 3 & 1\\ 0 & 1 & 2\end{pmatrix}.$$
+@step
+Expand along the first row: $\det A = 2\det\begin{pmatrix}3&1\\1&2\end{pmatrix} - 1\det\begin{pmatrix}1&1\\0&2\end{pmatrix} + 0$. Compute it.
+?num 8
+@show
+$2(6 - 1) - 1(2 - 0) = 10 - 2 = 8$.
+@step
+$\det(2A)$?
+?num 64
+@show
+$\det(cA) = c^n\det A$ with $n = 3$: $8\cdot8 = 64$. Each of the three rows is scaled by $2$.
+@step
+$\det(A^{-1})$? (Three decimals.)
+?num 0.125
+@show
+$1/\det A = 1/8$. $A$ is invertible because $\det A \ne 0$.
+@step
+Swap rows 1 and 3 of $A$. New determinant?
+?num -8
+@show
+A row swap flips the sign.
+@wrap
+- Cofactor expansion along a row with zeros.
+- $\det(cA) = c^n\det A$, $\det A^{-1} = 1/\det A$, swaps flip the sign.
+
+@ex 4-c 4.3 Projection and least squares
+Project $\mathbf{b} = (2, 3)$ onto the line spanned by $\mathbf{a} = (1, 1)$.
+
+```diagram
+p = Plot(xlim=(-0.5, 3.5), ylim=(-0.5, 3.5), equal=True, w=260, xticks=[0, 1, 2, 3], yticks=[0, 1, 2, 3])
+p.seg((-0.5, -0.5), (3.5, 3.5), "lnd")
+p.arrow((0, 0), (2, 3), "arr2")
+p.arrow((0, 0), (2.5, 2.5), "arr")
+p.seg((2, 3), (2.5, 2.5), "res")
+p.text(2, 3, "b", dx=-14, dy=0)
+p.text(2.5, 2.5, "p", dx=6, dy=12)
+emit(p, "p is the closest point on the line; b − p is perpendicular to it.")
+```
+@step
+Coefficient $\frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}$?
+?num 2.5
+@show
+$\frac{2 + 3}{1 + 1} = 2.5$, so $\mathbf{p} = (2.5, 2.5)$.
+@step
+Residual $\mathbf{b} - \mathbf{p} = (-0.5, 0.5)$. What is $\mathbf{a}^\top(\mathbf{b} - \mathbf{p})$?
+?num 0
+@show
+$-0.5 + 0.5 = 0$: orthogonal, exactly the normal equation.
+@step
+Least squares view: fit a constant $c$ to the data $2, 3$ by minimizing $(2 - c)^2 + (3 - c)^2$. This is the same problem with $A = \mathbf{a}$. What is $\hat c$?
+?num 2.5
+@show
+$A^\top A\,\hat c = A^\top\mathbf{b}$ gives $2\hat c = 5$: the mean. Fitting a constant by least squares always gives the mean.
+@wrap
+- Projection coefficient $\frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}$; residual $\perp$ subspace.
+- Least squares = projection onto $\operatorname{col}(A)$.
+
+@ex 4-d 4.3 Gram–Schmidt and QR
+Orthonormalize $\mathbf{a}_1 = (1, 1, 0)$ and $\mathbf{a}_2 = (1, 0, 1)$.
+@step
+$\mathbf{q}_1 = \mathbf{a}_1/\|\mathbf{a}_1\|$. What is $\|\mathbf{a}_1\|$? (Three decimals.)
+?num 1.414
+@show
+$\sqrt2 \approx 1.414$, so $\mathbf{q}_1 = (1, 1, 0)/\sqrt2$.
+@step
+Remove $\mathbf{a}_2$'s component along $\mathbf{q}_1$: $\mathbf{v} = \mathbf{a}_2 - (\mathbf{q}_1^\top\mathbf{a}_2)\mathbf{q}_1$. What is $v_3$?
+?num 1
+@show
+$\mathbf{q}_1^\top\mathbf{a}_2 = 1/\sqrt2$, so $\mathbf{v} = (1, 0, 1) - \tfrac12(1, 1, 0) = (0.5, -0.5, 1)$.
+@step
+$\|\mathbf{v}\|$? (Three decimals.)
+?num 1.225
+@show
+$\sqrt{0.25 + 0.25 + 1} = \sqrt{1.5} \approx 1.225$. Then $\mathbf{q}_2 = \mathbf{v}/\|\mathbf{v}\| \approx (0.408, -0.408, 0.816)$.
+@step
+In $A = QR$, the entry $R_{12} = \mathbf{q}_1^\top\mathbf{a}_2$. (Three decimals.)
+?num 0.707
+@show
+$1/\sqrt2 \approx 0.707$. $R = \begin{pmatrix}\sqrt2 & 1/\sqrt2\\ 0 & \sqrt{1.5}\end{pmatrix}$ is upper triangular. (`np.linalg.qr` may flip signs of columns of $Q$ and rows of $R$.)
+@wrap
+- Subtract projections onto earlier $\mathbf{q}$'s, then normalize.
+- The coefficients you computed fill $R$.

@@ -1,0 +1,147 @@
+@ref 3.1
+- Vectors in $\mathbb{R}^n$: add and scale entrywise. Dot product $\mathbf{u}\cdot\mathbf{v} = \sum_i u_iv_i = \mathbf{u}^\top\mathbf{v}$.
+- $\|\mathbf{v}\|_2 = \sqrt{\mathbf{v}\cdot\mathbf{v}}$, $\|\mathbf{v}\|_1 = \sum|v_i|$, $\|\mathbf{v}\|_\infty = \max|v_i|$.
+- $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1 \le \sqrt n\,\|\mathbf{v}\|_2$.
+- Cauchy–Schwarz $|\mathbf{u}\cdot\mathbf{v}| \le \|\mathbf{u}\|\|\mathbf{v}\|$; $\cos\theta = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}$; orthogonal iff dot $= 0$.
+- Triangle inequality $\|\mathbf{u} + \mathbf{v}\| \le \|\mathbf{u}\| + \|\mathbf{v}\|$.
+- Projection of $\mathbf{v}$ onto $\mathbf{u}$: $\dfrac{\mathbf{u}\cdot\mathbf{v}}{\mathbf{u}\cdot\mathbf{u}}\mathbf{u}$.
+- Linear combinations, span, linear independence (only the trivial combination gives $\mathbf{0}$).
+
+@ref 3.2
+- $A \in \mathbb{R}^{m\times n}$; $(AB)_{ij} = \sum_k A_{ik}B_{kj}$ needs inner sizes to match: $(m\times n)(n\times p) = m\times p$.
+- $A\mathbf{x} = \sum_j x_j\,(\text{column } j)$: a combination of columns.
+- Associative, distributive, **not** commutative. $(AB)^\top = B^\top A^\top$. $\operatorname{tr}(AB) = \operatorname{tr}(BA)$.
+- Batch convention: examples as rows of $X$ ($n\times d$); a linear layer is $XW$.
+- Special: identity, diagonal, symmetric ($A = A^\top$), orthogonal ($Q^\top Q = I$).
+
+@ref 3.3
+- Linear: $T(a\mathbf{x} + b\mathbf{y}) = aT(\mathbf{x}) + bT(\mathbf{y})$. Its matrix has columns $T(\mathbf{e}_1), \dots, T(\mathbf{e}_n)$.
+- Composition = matrix product: $T_2\circ T_1 \leftrightarrow A_2A_1$ (rightmost acts first).
+- Rotation by $\theta$: $\begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix}$.
+- Affine $\mathbf{x} \mapsto A\mathbf{x} + \mathbf{b}$; affine ∘ affine = affine, so layers without nonlinearities collapse. Bias trick: append a $1$.
+
+@ex 3-a 3.1 Dot products, angles and projections
+$\mathbf{u} = (3, 4)$ and $\mathbf{v} = (4, 3)$.
+
+```diagram
+p = Plot(xlim=(-0.5, 5), ylim=(-0.5, 5), equal=True, w=280, xticks=[0, 2, 4], yticks=[0, 2, 4])
+p.arrow((0, 0), (3, 4), "arr2")
+p.arrow((0, 0), (4, 3), "arr")
+p.seg((4, 3), (2.88, 3.84), "lnd")
+p.points([(2.88, 3.84)], "pto", r=4)
+p.text(3, 4, "u", dx=-14, dy=-4)
+p.text(4, 3, "v", dx=6, dy=4)
+emit(p, "Dashed: from v to its projection onto u.")
+```
+@step
+$\mathbf{u}\cdot\mathbf{v}$?
+?num 24
+@show
+$3\cdot4 + 4\cdot3 = 24$.
+@step
+$\cos\theta$ between them?
+?num 0.96
+@show
+$\|\mathbf{u}\| = \|\mathbf{v}\| = 5$, so $\cos\theta = 24/25 = 0.96$, an angle of about $16.3°$.
+@step
+The projection of $\mathbf{v}$ onto $\mathbf{u}$ is $\frac{\mathbf{u}\cdot\mathbf{v}}{\mathbf{u}\cdot\mathbf{u}}\mathbf{u}$. What is its first coordinate?
+?num 2.88
+@show
+$\frac{24}{25}(3, 4) = (2.88, 3.84)$.
+@step
+The residual $\mathbf{v} - \text{proj}$ should be orthogonal to $\mathbf{u}$. What is $\mathbf{u}\cdot(\mathbf{v} - \text{proj})$?
+?num 0
+@show
+$\mathbf{v} - \text{proj} = (1.12, -0.84)$, and $3(1.12) + 4(-0.84) = 3.36 - 3.36 = 0$.
+@wrap
+- $\cos\theta = \frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}$; projection coefficient $\frac{\mathbf{u}\cdot\mathbf{v}}{\mathbf{u}\cdot\mathbf{u}}$; residual $\perp$ $\mathbf{u}$.
+
+@ex 3-b 3.1 Three norms of one vector
+$\mathbf{v} = (3, -4, 0)$.
+@step
+$\|\mathbf{v}\|_\infty$?
+?num 4
+@show
+Largest absolute entry: $|-4| = 4$.
+@step
+$\|\mathbf{v}\|_2$?
+?num 5
+@show
+$\sqrt{9 + 16 + 0} = 5$.
+@step
+$\|\mathbf{v}\|_1$?
+?num 7
+@show
+$3 + 4 + 0 = 7$.
+@step
+Check the upper bound $\sqrt n\,\|\mathbf{v}\|_2$ with $n = 3$. (Two decimals.)
+?num 8.66
+@show
+$\sqrt3\cdot5 \approx 8.66 \ge 7$. The chain $4 \le 5 \le 7 \le 8.66$ holds.
+@wrap
+- $\|\cdot\|_\infty \le \|\cdot\|_2 \le \|\cdot\|_1 \le \sqrt n\|\cdot\|_2$.
+- $\ell_1$ appears in lasso, $\ell_2$ in ridge and distances.
+
+@ex 3-c 3.2 Matrix–vector products as column combinations
+$A = \begin{pmatrix}1 & 2\\ 3 & 4\\ 0 & 1\end{pmatrix}$, $\mathbf{x} = (2, -1)$.
+@step
+What is the shape of $A\mathbf{x}$?
+?pick
+- [x] $3$ entries
+- [ ] $2$ entries
+- [ ] $3\times2$
+@show
+$(3\times2)(2\times1) = 3\times1$.
+@step
+$A\mathbf{x} = 2\cdot(\text{col }1) - 1\cdot(\text{col }2)$. What is its second entry?
+?num 2
+@show
+$2(1, 3, 0) - (2, 4, 1) = (0, 2, -1)$.
+@step
+With $B = \begin{pmatrix}1 & 0\\ 2 & 1\end{pmatrix}$ and $C = \begin{pmatrix}0 & 1\\ 1 & 1\end{pmatrix}$, compute $\operatorname{tr}(BC)$.
+?num 3
+@show
+$BC = \begin{pmatrix}0 & 1\\ 1 & 3\end{pmatrix}$, trace $3$. $CB = \begin{pmatrix}2 & 1\\ 3 & 1\end{pmatrix}$ is a different matrix, but its trace is also $3$.
+@step
+Is $BC = CB$?
+?pick
+- [ ] Yes
+- [x] No
+@show
+Matrix multiplication is not commutative; only the trace matches. Also $(BC)^\top = C^\top B^\top$, with the order reversed.
+@wrap
+- $A\mathbf{x}$ mixes the columns of $A$.
+- $AB \ne BA$ in general, but $\operatorname{tr}(AB) = \operatorname{tr}(BA)$.
+
+@ex 3-d 3.3 Building the matrix of a linear map
+$R$ rotates the plane by $90°$ counterclockwise; $F$ reflects across the $x_1$-axis.
+
+```diagram
+p = Plot(xlim=(-2.5, 2.5), ylim=(-2.5, 2.5), equal=True, w=260, xticks=[-2, 0, 2], yticks=[-2, 0, 2])
+p.arrow((0, 0), (2, 1), "arr2")
+p.arrow((0, 0), (-1, 2), "arr")
+p.text(2, 1, "x", dx=6, dy=4)
+p.text(-1, 2, "Rx", dx=-26, dy=0)
+emit(p, "Rotating x = (2, 1) by 90° gives (−1, 2).")
+```
+@step
+$R\mathbf{e}_1 = (0, 1)$ and $R\mathbf{e}_2 = (-1, 0)$. Which matrix is $R$?
+?pick
+- [x] $\begin{pmatrix}0 & -1\\ 1 & 0\end{pmatrix}$
+- [ ] $\begin{pmatrix}0 & 1\\ -1 & 0\end{pmatrix}$
+- [ ] $\begin{pmatrix}1 & 0\\ 0 & -1\end{pmatrix}$
+@show
+The columns of the matrix are the images of $\mathbf{e}_1$ and $\mathbf{e}_2$.
+@step
+$R(2, 1)$: enter its first coordinate.
+?num -1
+@show
+$2\cdot(0, 1) + 1\cdot(-1, 0) = (-1, 2)$.
+@step
+"First reflect, then rotate" is the matrix $RF$. Apply it to $(2, 1)$: first coordinate?
+?num 1
+@show
+$F(2, 1) = (2, -1)$, then $R(2, -1) = (1, 2)$. Indeed $RF = \begin{pmatrix}0 & 1\\ 1 & 0\end{pmatrix}$ swaps coordinates (a reflection across $x_1 = x_2$). The rightmost matrix acts first.
+@wrap
+- Columns = images of the basis vectors.
+- Composition multiplies matrices, right to left.

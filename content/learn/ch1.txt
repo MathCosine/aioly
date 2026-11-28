@@ -1,0 +1,125 @@
+@ref 1.1
+- Notebook = code cells + text (Markdown) cells. Run a cell: Shift+Enter.
+- State = whatever cells ran, **in the order they ran**. The `[n]` counter shows the order.
+- Before submitting: Runtime → Restart session and run all.
+- `!cmd` runs a shell command (`!pip install ...`, `!ls`).
+- Runtime type: CPU / GPU. Files in `/content` vanish when the runtime is recycled.
+
+@ref 1.2
+- Markdown: blank line = new paragraph; `#`, `##` headings; `**bold**`, `*italic*`; `-` lists; `` `code` ``.
+- Inline math `$...$`; display math `$$...$$` on its own lines.
+- Braces for multi-character exponents/subscripts: `x^{10}`, `w_{ij}`.
+
+| want | LaTeX |
+|---|---|
+| $\frac{a}{b}$ | `\frac{a}{b}` |
+| $\sum_{i=1}^{n} x_i$ | `\sum_{i=1}^{n} x_i` |
+| $\mathbf{w}^\top\mathbf{x}$ | `\mathbf{w}^\top \mathbf{x}` |
+| $\lVert\mathbf{x}\rVert_2$ | `\lVert \mathbf{x} \rVert_2` |
+| $\hat{y}$, $\bar{x}$ | `\hat{y}`, `\bar{x}` |
+| $\nabla_{\mathbf{w}} L$ | `\nabla_{\mathbf{w}} L` |
+| $\arg\min$ | `\arg\min` |
+
+- Derivations: `\begin{aligned} ... &= ... \\ ... \end{aligned}`, one step per line, justify steps, make the answer stand out.
+
+@ex 1-a 1.1 Hidden state in a notebook
+A notebook has two cells:
+
+```python
+# cell A
+x = 1
+```
+```python
+# cell B
+x = x + 1
+print(x)
+```
+You run A, then B, then B again.
+@step
+What does the second run of B print?
+?num 3
+@show
+First B: $x = 2$. Second B: $x = 3$. The notebook remembers $x$ between runs.
+@step
+You now edit cell A to `x = 10` but do **not** run it, and run B once more. What prints?
+?num 4
+@show
+Editing a cell does not run it. $x$ is still $3$ in memory, so B gives $4$. The screen shows `x = 10`, but the state says otherwise.
+@step
+Finally: Restart session and run all (A, then B once). What prints?
+?num 11
+@show
+A fresh run executes A ($x = 10$) then B ($11$). Only this result is reproducible, which is why you restart and run all before submitting.
+@wrap
+- State = cells run, in run order, not the order on screen.
+- Restart and run all before trusting a result.
+
+@ex 1-b 1.2 Writing formulas in LaTeX
+You want the mean squared error
+$$\mathrm{MSE} = \frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2$$
+in a Markdown cell.
+@step
+Which source writes the fraction correctly?
+?pick
+- [ ] `\frac1n`
+- [x] `\frac{1}{n}`
+- [ ] `1/n\frac`
+- [ ] `\frac(1)(n)`
+@show
+`\frac{numerator}{denominator}`. (`\frac1n` happens to work for single characters, but braces always work.)
+@step
+Which source writes the sum's limits?
+?pick
+- [x] `\sum_{i=1}^{n}`
+- [ ] `\sum_i=1^n`
+- [ ] `\sum(i=1, n)`
+- [ ] `\sum^{i=1}_{n}`
+@show
+Subscript `_{...}` below, superscript `^{...}` above. Without braces, `_i=1` would subscript only the `i`.
+@step
+Which writes the estimated value $\hat{y}_i$?
+?pick
+- [ ] `y_i\hat`
+- [x] `\hat{y}_i`
+- [ ] `y\hat_i`
+@show
+`\hat{y}_i` puts the hat on $y$ only. `\hat{y_i}` would put a wide hat over $y_i$, which also renders but is less standard.
+@step
+The whole formula should be centred on its own line. Which delimiters?
+?pick
+- [ ] Single `$ ... $`
+- [x] Double `$$ ... $$` on their own lines
+- [ ] Backticks
+@show
+Display math uses `$$`. Single dollars are for math inside a sentence.
+
+Full source: `$$\mathrm{MSE} = \frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2$$`
+@wrap
+- Braces around anything longer than one character in `_`, `^`, `\frac`.
+- `$...$` inline, `$$...$$` display.
+
+@ex 1-c 1.2 An aligned derivation
+Show in a Markdown cell that the gradient of $f(w) = (2w - 3)^2$ is $8w - 12$, one justified step per line.
+@step
+Which is the right structure for a multi-line derivation?
+?pick
+- [x] `$$\begin{aligned} f'(w) &= ... \\ &= ... \end{aligned}$$`
+- [ ] Several separate `$...$` lines with no alignment
+- [ ] A Python comment
+@show
+`aligned` lines up the `&=` signs; `\\` ends a line.
+@step
+First line: by the chain rule, $f'(w) = 2(2w - 3)\cdot\,?$. What is the missing factor?
+?num 2
+@show
+The derivative of the inside, $2w - 3$, is $2$.
+@step
+Simplify $2(2w - 3)\cdot2$. What is the coefficient of $w$?
+?num 8
+@show
+$4(2w - 3) = 8w - 12$.
+
+$$\begin{aligned} f'(w) &= 2(2w - 3)\cdot 2 && \text{(chain rule)}\\ &= 8w - 12. \end{aligned}$$
+@wrap
+- One step per line, each with a short reason in `\text{...}`.
+- End with the answer clearly visible.

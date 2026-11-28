@@ -1,0 +1,109 @@
+@ref 6.1
+- $A\mathbf{v} = \lambda\mathbf{v}$, $\mathbf{v} \ne \mathbf{0}$. Eigenvalues: roots of $\det(A - \lambda I) = 0$.
+- $\sum\lambda_i = \operatorname{tr}A$, $\prod\lambda_i = \det A$. $2\times2$: $\lambda^2 - (\operatorname{tr}A)\lambda + \det A = 0$.
+- Eigenvectors for $\lambda$: $\operatorname{null}(A - \lambda I)$. Triangular: eigenvalues on the diagonal.
+- $A^k$ has eigenvalues $\lambda^k$; $A^{-1}$ has $1/\lambda$; $A + cI$ has $\lambda + c$.
+
+@ref 6.2
+- $n$ independent eigenvectors ⇒ $A = PDP^{-1}$ ($P$ = eigenvectors as columns, $D$ = eigenvalues).
+- $A^k = PD^kP^{-1}$. Distinct eigenvalues ⇒ diagonalizable. Some matrices are not (e.g. $\begin{pmatrix}1&1\\0&1\end{pmatrix}$).
+
+@ref 6.3
+- Symmetric ⇒ real eigenvalues, orthonormal eigenvectors: $A = Q\Lambda Q^\top = \sum_i\lambda_i\mathbf{q}_i\mathbf{q}_i^\top$.
+- Rayleigh quotient $\frac{\mathbf{x}^\top A\mathbf{x}}{\mathbf{x}^\top\mathbf{x}} \in [\lambda_{\min}, \lambda_{\max}]$.
+
+@ref 6.4
+- Quadratic form $\mathbf{x}^\top A\mathbf{x}$ ($A$ symmetric).
+- PD: $\mathbf{x}^\top A\mathbf{x} > 0$ for $\mathbf{x} \ne \mathbf{0}$ ⇔ all $\lambda > 0$ ⇔ all leading principal minors $> 0$ (Sylvester). PSD: $\ge 0$, all $\lambda \ge 0$.
+- $X^\top X$ is always PSD (and PD iff columns independent). Indefinite: eigenvalues of both signs (saddle).
+
+@ref 6.5
+- SVD $A = U\Sigma V^\top$, $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$. $A^\top A = V\Sigma^2V^\top$: $\sigma_i = \sqrt{\lambda_i(A^\top A)}$.
+- $\operatorname{rank}A$ = number of nonzero $\sigma$. $\|A\|_2 = \sigma_1$, $\|A\|_F^2 = \sum\sigma_i^2$.
+- Eckart–Young: best rank-$k$ approximation $A_k = \sum_{i\le k}\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$; error $\|A - A_k\|_2 = \sigma_{k+1}$, $\|A - A_k\|_F^2 = \sum_{i>k}\sigma_i^2$.
+- Condition number $\kappa = \sigma_{\max}/\sigma_{\min}$.
+
+@ref 6.6
+- `np.linalg.eig` (general, may be complex, unsorted), `np.linalg.eigh` (symmetric, ascending, real).
+- `U, s, Vt = np.linalg.svd(A, full_matrices=False)`: `s` is a 1-D array, `Vt` is $V^\top$. Reconstruct `U @ np.diag(s) @ Vt`.
+- Eigenvectors/singular vectors are defined up to sign.
+
+@ex 6-a 6.1 Eigenvalues of a 2×2 matrix
+$A = \begin{pmatrix}4 & 1\\ 2 & 3\end{pmatrix}$.
+@step
+$\operatorname{tr}A$ and $\det A$: enter $\det A$.
+?num 10
+@show
+$\operatorname{tr}A = 7$, $\det A = 12 - 2 = 10$.
+@step
+Solve $\lambda^2 - 7\lambda + 10 = 0$. Larger eigenvalue?
+?num 5
+@show
+$(\lambda - 5)(\lambda - 2) = 0$: $\lambda = 5, 2$. Check: $5 + 2 = 7$, $5\cdot2 = 10$.
+@step
+Eigenvector for $\lambda = 5$: $(A - 5I)\mathbf{v} = \begin{pmatrix}-1 & 1\\ 2 & -2\end{pmatrix}\mathbf{v} = \mathbf{0}$. With $v_1 = 1$, what is $v_2$?
+?num 1
+@show
+$-v_1 + v_2 = 0$, so $\mathbf{v} = (1, 1)$. For $\lambda = 2$: $\begin{pmatrix}2&1\\2&1\end{pmatrix}\mathbf{v} = \mathbf{0}$ gives $(1, -2)$.
+@step
+What is $\operatorname{tr}(A^3)$?
+?num 133
+@show
+$A^3$ has eigenvalues $5^3$ and $2^3$: trace $125 + 8 = 133$. (And $\det A^3 = 10^3 = 1000$.) No need to multiply matrices.
+@wrap
+- $2\times2$: eigenvalues from trace and determinant.
+- Powers and functions of $A$ act on eigenvalues.
+
+@ex 6-b 6.4 Is it positive definite?
+@step
+$A = \begin{pmatrix}2 & -1\\ -1 & 2\end{pmatrix}$. Leading principal minors: $2$ and $\det A$. What is $\det A$?
+?num 3
+@show
+Both minors ($2$ and $3$) are positive, so $A$ is positive definite by Sylvester's criterion. Its eigenvalues are $1$ and $3$.
+@step
+Evaluate $\mathbf{x}^\top A\mathbf{x} = 2x_1^2 - 2x_1x_2 + 2x_2^2$ at $\mathbf{x} = (1, 1)$.
+?num 2
+@show
+$2 - 2 + 2 = 2 > 0$. Along $(1, 1)$ the form equals $\lambda_{\min}\|\mathbf{x}\|^2 = 1\cdot2$: it is an eigenvector for $\lambda = 1$.
+@step
+$B = \begin{pmatrix}1 & 2\\ 2 & 1\end{pmatrix}$. Evaluate $\mathbf{x}^\top B\mathbf{x}$ at $\mathbf{x} = (1, -1)$.
+?num -2
+@show
+$1 - 4 + 1 = -2 < 0$, while at $(1, 1)$ it is $6 > 0$. $B$ is **indefinite** (eigenvalues $3$ and $-1$; $\det B = -3 < 0$).
+@step
+For any matrix $X$, why is $X^\top X$ PSD?
+?pick
+- [x] $\mathbf{v}^\top X^\top X\mathbf{v} = \|X\mathbf{v}\|^2 \ge 0$
+- [ ] Because it is symmetric
+- [ ] Because its entries are squares
+@show
+Symmetry alone is not enough ($B$ is symmetric). The quadratic form is a squared length, so it cannot be negative. This is why covariance matrices and OLS Hessians are PSD.
+@wrap
+- PD ⇔ positive eigenvalues ⇔ positive leading minors.
+- One vector with $\mathbf{x}^\top A\mathbf{x} < 0$ proves "not PSD".
+
+@ex 6-c 6.5 Singular values by hand
+$A = \begin{pmatrix}3 & 0\\ 4 & 5\end{pmatrix}$.
+@step
+Compute $A^\top A$. What is its off-diagonal entry?
+?num 20
+@show
+$A^\top A = \begin{pmatrix}9 + 16 & 0 + 20\\ 20 & 0 + 25\end{pmatrix} = \begin{pmatrix}25 & 20\\ 20 & 25\end{pmatrix}$.
+@step
+Its eigenvalues are $25 \pm 20$. What is $\sigma_1 = \sqrt{\lambda_{\max}}$? (Three decimals.)
+?num 6.708
+@show
+$\sqrt{45} \approx 6.708$ and $\sigma_2 = \sqrt5 \approx 2.236$.
+@step
+Check: $\|A\|_F^2 = \sum_{ij}A_{ij}^2$ should equal $\sigma_1^2 + \sigma_2^2$. Enter $\|A\|_F^2$.
+?num 50
+@show
+$9 + 0 + 16 + 25 = 50 = 45 + 5$.
+@step
+Best rank-1 approximation $A_1$: what is $\|A - A_1\|_2$? (Three decimals.)
+?num 2.236
+@show
+Eckart–Young: the error is $\sigma_2 = \sqrt5 \approx 2.236$ in the spectral norm (and also in Frobenius, since only one singular value is dropped).
+@wrap
+- $\sigma_i = \sqrt{\lambda_i(A^\top A)}$; $\|A\|_F^2 = \sum\sigma_i^2$.
+- Truncating the SVD is the best low-rank approximation; the error is the first dropped $\sigma$.
