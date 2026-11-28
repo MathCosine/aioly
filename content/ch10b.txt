@@ -1,0 +1,493 @@
+# Chapter 10 — The Learning Problem and Linear Regression (10.4–10.6)
+
+=== q10-051 10.4 fill 2
+Q: Fit $y \approx wx$ (no intercept) to the points $(1, 2)$ and $(2, 4)$ by ridge regression, minimizing $\sum_i (y_i - wx_i)^2 + \lambda w^2$. For which $\lambda$ is the ridge weight exactly half the OLS weight?
+A: 5
+H: With one weight, $\hat w_\lambda = \sum x_i y_i / (\sum x_i^2 + \lambda)$.
+S: $\sum x_i y_i = 2 + 8 = 10$ and $\sum x_i^2 = 1 + 4 = 5$. OLS: $\hat w = 10/5 = 2$. Ridge: $\hat w_\lambda = 10/(5 + \lambda)$, which equals $1$ when $\lambda = 5$. In general $\lambda = \sum x_i^2$ halves the weight.
+
+=== q10-052 10.4 mcq 2
+Q: Why does the ridge solution $(X^\top X + \lambda I)^{-1}X^\top\mathbf{y}$ exist for **every** data matrix $X$ when $\lambda > 0$, even one with duplicate columns?
+- [x] $\mathbf{v}^\top(X^\top X + \lambda I)\mathbf{v} = \|X\mathbf{v}\|^2 + \lambda\|\mathbf{v}\|^2 > 0$ for $\mathbf{v} \ne \mathbf{0}$, so the matrix is positive definite and invertible
+- [ ] Because $X^\top X$ is always invertible
+- [ ] Because $\lambda I$ removes the duplicate columns
+- [ ] Because ridge ignores the columns of $X$
+- [ ] It does not; ridge also fails for duplicate columns
+H: Test the quadratic form of $X^\top X + \lambda I$.
+S: For any nonzero $\mathbf{v}$, $\|X\mathbf{v}\|^2 \ge 0$ and $\lambda\|\mathbf{v}\|^2 > 0$, so the sum is positive: the matrix is positive definite, hence invertible. The penalty also makes the objective strictly convex, so the minimizer is unique. With duplicate columns, ridge splits the weight equally between the copies.
+
+=== q10-053 10.4 mcq 2
+Q: Viewed as MAP estimation with Gaussian noise, which priors on the weights give ridge and lasso?
+- [x] Ridge: Gaussian prior. Lasso: Laplace prior.
+- [ ] Ridge: Laplace prior. Lasso: Gaussian prior.
+- [ ] Both: uniform prior
+- [ ] Ridge: uniform prior. Lasso: Gaussian prior.
+- [ ] Neither has a prior interpretation
+H: The penalty is the negative log of the prior.
+S: A Gaussian prior $p(w) \propto e^{-w^2/(2\tau^2)}$ contributes $w^2/(2\tau^2)$ to the negative log-posterior: an $\ell_2$ penalty. A Laplace prior $p(w) \propto e^{-|w|/b}$ contributes $|w|/b$: an $\ell_1$ penalty. The Laplace density has a sharp peak at $0$, matching lasso's exact zeros.
+
+=== q10-054 10.4 mcq 2
+Q: In a ridge problem, $X^\top X = \begin{pmatrix}4 & 0\\ 0 & 1\end{pmatrix}$ and $X^\top\mathbf{y} = \binom{8}{2}$. What is the ridge solution with $\lambda = 4$?
+- [x] $(1,\ 0.4)$
+- [ ] $(2,\ 2)$
+- [ ] $(1,\ 1)$
+- [ ] $(0.5,\ 0.4)$
+- [ ] $(2,\ 0.4)$
+H: The matrix $X^\top X + \lambda I$ is diagonal, so each weight is solved separately.
+S: $X^\top X + 4I = \operatorname{diag}(8, 5)$, so $\hat{\mathbf{w}} = (8/8,\ 2/5) = (1,\ 0.4)$. The OLS solution was $(2, 2)$. The weaker direction (eigenvalue $1$) is shrunk much more, by a factor $1/5$, than the stronger one (factor $1/2$).
+
+=== q10-055 10.4 multi 2
+Q: Which statements about ridge and lasso are true? Select all that apply.
+- [x] Lasso can set some weights exactly to zero
+- [x] Ridge has a closed-form solution
+- [x] Both objectives are convex
+- [x] Both should be fitted on standardized features
+- [ ] Ridge typically sets many weights exactly to zero
+- [ ] Lasso has a closed-form solution for general $X$
+H: Think about the shape of each penalty: smooth bowl or sharp corners.
+S: Ridge's penalty is smooth, so its solution is a closed-form linear solve and weights shrink without hitting zero. Lasso's penalty has a kink at zero, which produces exact zeros but no general closed form; it is solved iteratively (e.g. coordinate descent). Both are convex, and both penalize weights according to the features' units, so features should be standardized.
+
+=== q10-056 10.4 mcq 2
+Q: Two features carry the same information, but one is in **metres** and the other in **millimetres**, and the features are not standardized. Under a ridge penalty, which is regularized more strongly in effect?
+- [x] The metre feature: it needs a weight $1000\times$ larger, which costs $10^6\times$ more penalty
+- [ ] The millimetre feature
+- [ ] Both equally
+- [ ] Neither; ridge is unit-free
+- [ ] It depends only on $\lambda$, not on units
+H: To make the same contribution to the prediction, how large must each weight be?
+S: The millimetre column has values $1000$ times larger, so the same effect needs a weight $1000$ times smaller. The penalty $\lambda w^2$ on the metre feature's weight is therefore $10^6$ times bigger for the same effect, and ridge pushes that weight toward zero far harder. Standardizing first puts every feature on the same footing.
+
+=== q10-057 10.4 mcq 2
+Q: Why is the intercept **not** penalized in ridge and lasso?
+- [x] Penalizing it would pull predictions toward $0$, so shifting every target by a constant would change the fitted slopes and predictions in an arbitrary way
+- [ ] Because the intercept is always zero
+- [ ] Because the intercept has no gradient
+- [ ] Because penalizing it makes the problem non-convex
+- [ ] It is, in scikit-learn
+H: What should happen if all temperatures are reported in Kelvin instead of Celsius?
+S: The intercept only sets the level of the predictions. If $y$ is shifted by $c$, the best model should simply shift by $c$. With a penalized intercept the model would prefer to keep $b$ near $0$ and distort the other weights to compensate, so the answer would depend on an arbitrary choice of origin. scikit-learn centres the data and leaves the intercept unpenalized.
+
+=== q10-058 10.4 mcq 1
+Q: As the ridge strength goes from $\lambda \to 0$ to $\lambda \to \infty$, the weights go from:
+- [x] The OLS solution toward $\mathbf{0}$
+- [ ] $\mathbf{0}$ toward the OLS solution
+- [ ] The OLS solution toward infinity
+- [ ] The lasso solution toward the OLS solution
+- [ ] They do not depend on $\lambda$
+H: Look at $(X^\top X + \lambda I)^{-1}X^\top\mathbf{y}$ at both extremes.
+S: At $\lambda = 0$ the formula is OLS. As $\lambda$ grows, $(X^\top X + \lambda I)^{-1} \approx \lambda^{-1}I$, so the weights behave like $X^\top\mathbf{y}/\lambda \to \mathbf{0}$. Somewhere in between, chosen by cross-validation, is the best bias–variance balance.
+
+=== q10-059 10.4 mcq 1
+Q: Increasing the ridge penalty $\lambda$ typically:
+- [x] Increases bias and decreases variance
+- [ ] Decreases bias and increases variance
+- [ ] Decreases both
+- [ ] Increases both
+- [ ] Changes only the noise term
+H: A heavily penalized model barely reacts to the data.
+S: A stronger penalty makes the weights smaller and less sensitive to which training set you drew (less variance), at the cost of being pulled away from the best fit (more bias).
+
+=== q10-060 10.4 mcq 2
+Q: What is the gradient of the ridge objective $\|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|^2$?
+- [x] $2X^\top(X\mathbf{w} - \mathbf{y}) + 2\lambda\mathbf{w}$
+- [ ] $2X^\top(X\mathbf{w} - \mathbf{y}) + \lambda\mathbf{w}$
+- [ ] $2X(X^\top\mathbf{w} - \mathbf{y}) + 2\lambda\mathbf{w}$
+- [ ] $2X^\top(X\mathbf{w} - \mathbf{y}) + 2\lambda$
+- [ ] $X^\top(X\mathbf{w} - \mathbf{y}) + \lambda\,\operatorname{sign}(\mathbf{w})$
+H: Add the gradient of $\lambda\mathbf{w}^\top\mathbf{w}$ to the OLS gradient.
+S: $\nabla\|X\mathbf{w} - \mathbf{y}\|^2 = 2X^\top(X\mathbf{w} - \mathbf{y})$ and $\nabla(\lambda\mathbf{w}^\top\mathbf{w}) = 2\lambda\mathbf{w}$. Setting the sum to zero gives $(X^\top X + \lambda I)\mathbf{w} = X^\top\mathbf{y}$, the ridge normal equations.
+
+=== q10-061 10.4 fill 3
+Q: For each $j$, minimize $\tfrac12(w_j - z_j)^2 + \alpha|w_j|$ with $\alpha = 1$ and
+$$\mathbf{z} = (3,\ -0.4,\ -2,\ 1.5,\ 0.8).$$
+Give $10\times\sum_j \hat w_j$.
+A: 15
+H: For $w > 0$ the derivative is $w - z + \alpha$; for $w < 0$ it is $w - z - \alpha$. When can neither be zero?
+S: For $w > 0$: $w = z - \alpha$, valid if $z > \alpha$. For $w < 0$: $w = z + \alpha$, valid if $z < -\alpha$. Otherwise ($|z| \le \alpha$) the minimum is at $w = 0$. This is soft thresholding.
+
+- $3 \to 2$, $\;-0.4 \to 0$, $\;-2 \to -1$, $\;1.5 \to 0.5$, $\;0.8 \to 0$.
+
+Sum $= 2 + 0 - 1 + 0.5 + 0 = 1.5$, so the answer is $15$. Two of the five weights are exactly zero.
+
+=== q10-062 10.4 mcq 3
+Q: A feature is accidentally included twice, so columns $1$ and $2$ of $X$ are identical. How do ridge and lasso treat the two copies?
+- [x] Ridge gives them equal weights; lasso only pins down their sum, so its split between them is not unique
+- [ ] Both give all the weight to the first copy
+- [ ] Ridge gives all the weight to one copy; lasso splits it equally
+- [ ] Both set both copies to zero
+- [ ] Both fail to produce any solution
+H: The fit depends only on $w_1 + w_2$. Which penalty is smallest for a fixed sum $s$?
+S: The predictions depend only on $s = w_1 + w_2$. For fixed $s$, $w_1^2 + w_2^2$ is minimized uniquely at $w_1 = w_2 = s/2$, so ridge splits evenly. But $|w_1| + |w_2| = |s|$ for **every** split with both weights of the same sign, so lasso's objective is flat along that segment and many solutions tie. In practice, coordinate descent then tends to put the weight on one copy.
+
+=== q10-063 10.4 mcq 2
+Q: Picture minimizing the loss subject to $\|\mathbf{w}\|_1 \le t$ in two dimensions. Why does the solution often have a coordinate exactly equal to zero?
+- [x] The $\ell_1$ ball is a diamond whose corners lie on the axes, and the loss's level sets usually touch it first at a corner
+- [ ] The $\ell_1$ ball is a circle
+- [ ] The loss is minimized at the origin
+- [ ] Because the $\ell_1$ norm is differentiable everywhere
+- [ ] Because $t$ is always zero
+H: Draw $\{|w_1| + |w_2| \le t\}$ and an ellipse growing until it touches it.
+S: The constraint set $|w_1| + |w_2| \le t$ is a square rotated $45°$, with corners at $(\pm t, 0)$ and $(0, \pm t)$. Expanding elliptical contours of the loss are most likely to meet a diamond at a corner, where one coordinate is $0$. The $\ell_2$ ball is round, with no corners, so ridge solutions almost never sit exactly on an axis.
+
+=== q10-064 10.4 mcq 2
+Q: Only the first of six features matters. What does this print?
+```python
+import numpy as np
+from sklearn.linear_model import Lasso
+rng = np.random.default_rng(1)
+X = rng.normal(size=(100, 6))
+y = 4 * X[:, 0] + 0.1 * rng.normal(size=100)
+m = Lasso(alpha=0.5).fit(X, y)
+int((m.coef_ != 0).sum())
+```
+- [x] `1`
+- [ ] `0`
+- [ ] `6`
+- [ ] `5`
+- [ ] `3`
+H: The irrelevant features have tiny correlations with $y$, well below $\alpha$.
+S: Lasso keeps the first coefficient (shrunk from $4$ to about $3.4$) and sets the five irrelevant ones exactly to $0$, so one coefficient is nonzero. Ridge with any penalty would leave all six nonzero.
+
+=== q10-065 10.4 mcq 3
+Q: You minimize $L(\mathbf{w}) + \tfrac{\lambda}{2}\|\mathbf{w}\|^2$ by gradient descent with step size $\eta$. One step can be written as:
+- [x] $\mathbf{w} \leftarrow (1 - \eta\lambda)\mathbf{w} - \eta\nabla L(\mathbf{w})$
+- [ ] $\mathbf{w} \leftarrow (1 + \eta\lambda)\mathbf{w} - \eta\nabla L(\mathbf{w})$
+- [ ] $\mathbf{w} \leftarrow \mathbf{w} - \eta\lambda\nabla L(\mathbf{w})$
+- [ ] $\mathbf{w} \leftarrow (1 - \lambda)\mathbf{w} - \eta\nabla L(\mathbf{w})$
+- [ ] $\mathbf{w} \leftarrow \mathbf{w} - \eta(\nabla L(\mathbf{w}) + \lambda)$
+H: The penalty's gradient is $\lambda\mathbf{w}$.
+S: $\mathbf{w} - \eta(\nabla L + \lambda\mathbf{w}) = (1 - \eta\lambda)\mathbf{w} - \eta\nabla L$. Each step first shrinks the weights by a factor slightly below $1$, then takes the ordinary step. This is why an $\ell_2$ penalty is called **weight decay** in neural-network training (Chapter 16).
+
+=== q10-066 10.4 mcq 3
+Q: You fit ridge with a fixed $\lambda$, using the objective $\|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|^2$. Then you accidentally duplicate every row of the dataset and refit with the same $\lambda$. The new solution equals the old data's ridge solution with penalty:
+- [x] $\lambda/2$
+- [ ] $\lambda$
+- [ ] $2\lambda$
+- [ ] $\lambda^2$
+- [ ] $0$
+H: Both $X^\top X$ and $X^\top\mathbf{y}$ double.
+S: $\hat{\mathbf{w}} = (2X^\top X + \lambda I)^{-1}\,2X^\top\mathbf{y} = (X^\top X + \tfrac{\lambda}{2}I)^{-1}X^\top\mathbf{y}$. With a *summed* loss, more data automatically weakens a fixed penalty. That is one reason lasso in scikit-learn scales its loss by $\frac1{2n}$: then $\alpha$ means the same thing for any $n$.
+
+=== q10-067 10.4 mcq 2
+Q: A classmate finds `Ridge(alpha=1.0)` works well and concludes that `Lasso(alpha=1.0)` applies "the same amount" of regularization. What is wrong?
+- [x] The two classes scale the loss differently (lasso divides by $2n$), so equal `alpha` values are not comparable
+- [ ] Nothing; `alpha` means the same in both
+- [ ] Lasso has no `alpha` parameter
+- [ ] Ridge's `alpha` is the learning rate
+- [ ] Lasso's `alpha` must be negative
+H: Compare the book's two objectives.
+S: Ridge minimizes $\|X\mathbf{w} - \mathbf{y}\|^2 + \alpha\|\mathbf{w}\|_2^2$, while lasso minimizes $\frac1{2n}\|X\mathbf{w} - \mathbf{y}\|^2 + \alpha\|\mathbf{w}\|_1$. The loss term differs by a factor $2n$, and the penalties are different norms. Each `alpha` has to be tuned separately, by cross-validation.
+
+=== q10-068 10.5 multi 1
+Q: Which of these are **hyperparameters** rather than learned parameters? Select all that apply.
+- [x] The polynomial degree
+- [x] The ridge penalty $\lambda$
+- [x] The number of folds $k$ in cross-validation
+- [ ] The regression weights $\mathbf{w}$
+- [ ] The intercept $b$
+H: Which numbers does `fit` compute, and which must you choose before calling it?
+S: `fit` learns $\mathbf{w}$ and $b$ from data. The degree and $\lambda$ are choices made before fitting, so they must be selected on held-out data; $k$ is a choice about the evaluation procedure itself.
+
+=== q10-069 10.5 mcq 1
+Q: Why can't you choose the polynomial degree by picking the one with the lowest **training** error?
+- [x] Training error never increases with the degree, so it would always pick the most flexible model
+- [ ] Training error cannot be computed for polynomials
+- [ ] Training error always picks degree 1
+- [ ] Training error is random
+- [ ] It is allowed, as long as the data are standardized
+H: Is the degree-$p$ class contained in the degree-$(p+1)$ class?
+S: Bigger classes contain smaller ones, so training error is monotone in the degree and always votes for the biggest model, which is exactly the one most likely to overfit.
+
+=== q10-070 10.5 fill 1
+Q: With $n = 100$ examples and $5$-fold cross-validation, how many examples is each of the five models trained on?
+A: 80
+H: Each fold holds out one-fifth of the data.
+S: Each fold holds out $100/5 = 20$ examples, so each model trains on the remaining $80$.
+
+=== q10-071 10.5 fill 2
+Q: `GridSearchCV` with `cv=5` searches a grid of $5$ degrees $\times$ $4$ penalty values, with the default `refit=True`. How many times is the model fitted in total?
+A: 101
+H: Every grid point is fitted once per fold, then one more fit happens at the end.
+S: $5 \times 4 = 20$ settings, each fitted $5$ times: $100$ fits. With `refit=True`, the best setting is then fitted once more on all the training data: $101$.
+
+=== q10-072 10.5 mcq 1
+Q: Leave-one-out cross-validation on $n$ examples is $k$-fold cross-validation with:
+- [x] $k = n$
+- [ ] $k = 1$
+- [ ] $k = 2$
+- [ ] $k = n - 1$
+- [ ] $k = \sqrt{n}$
+H: How big is each held-out fold?
+S: Each fold holds out a single example, so there are $n$ folds, each training on $n - 1$ examples. It uses the data maximally but needs $n$ fits in general.
+
+=== q10-073 10.5 multi 2
+Q: Which of these cause **data leakage** into the validation score? Select all that apply.
+- [x] Filling missing values with the mean of the whole dataset before splitting
+- [x] Choosing the 20 features most correlated with $y$ using all the data, then cross-validating
+- [x] The same patient appearing in both the training and validation folds
+- [ ] Fitting `StandardScaler` inside a pipeline passed to `cross_val_score`
+- [ ] Setting `random_state` in `KFold`
+H: Leakage = the validation data influenced training in any way.
+S: The global mean and the feature selection both used the validation folds' values. A patient in both folds lets the model recognize them instead of generalizing. A scaler inside a pipeline is refitted on training folds only, which is the cure. A fixed `random_state` only makes the split reproducible.
+
+=== q10-074 10.5 mcq 2
+Q: You have daily sales data and want to estimate how well a model will predict **next month**. Which validation scheme is appropriate?
+- [x] Train on earlier periods and validate on later ones, never the reverse (e.g. `TimeSeriesSplit`)
+- [ ] Shuffled 10-fold cross-validation
+- [ ] Leave-one-out cross-validation on shuffled days
+- [ ] Validate on the training data
+- [ ] Any scheme; time order does not matter
+H: At prediction time, will you have data from the future?
+S: Shuffled folds let the model train on days after the ones it is tested on, and nearby days are strongly correlated, so the score is optimistic. Validating on later periods mimics how the model will be used.
+
+=== q10-075 10.5 fill 1
+Q: Five folds give validation MSEs of $0.20, 0.30, 0.25, 0.35, 0.40$. Give $100\times$ the cross-validated MSE.
+A: 30
+H: Cross-validation averages the fold scores.
+S: $(0.20 + 0.30 + 0.25 + 0.35 + 0.40)/5 = 1.50/5 = 0.30$, so $100\times$ is $30$.
+
+=== q10-076 10.5 mcq 2
+Q: After `GridSearchCV(..., scoring="neg_mean_squared_error").fit(X, y)`, `search.best_score_` is `-0.149`. What does this mean?
+- [x] The best setting's mean cross-validated MSE is $0.149$
+- [ ] The test MSE is $-0.149$
+- [ ] The best setting's training MSE is $0.149$
+- [ ] The model's $R^2$ is $-0.149$
+- [ ] Something went wrong, since MSE cannot be negative
+H: scikit-learn always **maximizes** scores.
+S: To fit the "higher is better" convention, errors are reported negated. The best (largest) score $-0.149$ is the smallest mean validation MSE across folds, $0.149$. It is still not a test error: it was selected as the best of many.
+
+=== q10-077 10.5 mcq 1
+Q: What does `cross_val_score(model, X, y, cv=5)` return?
+- [x] An array of $5$ scores, one per held-out fold
+- [ ] A single averaged score
+- [ ] The fitted model
+- [ ] The best hyperparameters
+- [ ] The predictions for every example
+H: Take `.mean()` of it yourself.
+S: It returns the $k$ fold scores (by default $R^2$ for a regressor, accuracy for a classifier). Their mean is the CV estimate, and their spread gives a rough sense of its uncertainty.
+
+=== q10-078 10.5 mcq 3
+Q: You want **both** to tune $\lambda$ by cross-validation **and** to get an honest performance estimate, but you have too little data for a separate test set. What does nested cross-validation do?
+- [x] An outer CV loop holds out folds for evaluation; inside each outer training split, an inner CV chooses $\lambda$
+- [ ] It runs the same CV twice and averages
+- [ ] It tunes $\lambda$ on the outer folds and reports the inner score
+- [ ] It uses the training error as the estimate
+- [ ] It doubles the number of folds
+H: The number you report must come from data that played no part in choosing $\lambda$.
+S: In each outer fold, the whole tuning procedure (inner CV + refit) runs on the outer training part only, then the chosen model is scored on the outer held-out fold. Averaging the outer scores estimates the performance of *the procedure*, including its tuning, without the optimism of reporting the best inner score.
+
+=== q10-079 10.5 fill 3
+Q: What does this print?
+```python
+import numpy as np
+from sklearn.model_selection import KFold
+X = np.zeros((95, 1))
+min(len(tr) for tr, te in KFold(n_splits=10).split(X))
+```
+A: 85
+H: $95$ does not divide by $10$. scikit-learn makes the first $95 \bmod 10$ folds one larger.
+S: $95 = 9 \cdot 10 + 5$, so five folds have $10$ examples and five have $9$. The smallest training set occurs when a size-10 fold is held out: $95 - 10 = 85$.
+
+=== q10-080 10.5 fill 2
+Q: How many test examples does this produce?
+```python
+import numpy as np
+from sklearn.model_selection import train_test_split
+X, y = np.zeros((101, 3)), np.zeros(101)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=0)
+len(X_te)
+```
+A: 21
+H: scikit-learn rounds the test size **up**.
+S: $0.2 \times 101 = 20.2$, and the test size is $\lceil 20.2\rceil = 21$; the training set gets the other $80$.
+
+=== q10-081 10.5 mcq 2
+Q: Which workflow is **wrong**?
+- [x] Try 30 values of $\lambda$, pick the one with the lowest test error, and report that test error
+- [ ] Choose $\lambda$ by 5-fold CV on the training set, refit, and report test error once
+- [ ] Split into train / validation / test; choose $\lambda$ on validation; report test once
+- [ ] Use nested CV when there is no room for a test set
+- [ ] Fix $\lambda$ in advance and report test error once
+H: Was the test set used to make a choice?
+S: Picking $\lambda$ by test error turns the test set into a validation set, and the reported minimum of 30 noisy numbers is optimistic. Every other workflow keeps the reported number untouched by any choice.
+
+=== q10-082 10.5 mcq 2
+Q: With only $60$ examples, why is $5$-fold CV usually preferred to a single $80/20$ train/validation split?
+- [x] Every example is used for validation once, so the estimate averages over five splits and depends less on one lucky or unlucky split
+- [ ] It trains on more data in every fold than the single split
+- [ ] It is faster
+- [ ] It needs no hyperparameters
+- [ ] It removes the noise term
+H: A single 12-point validation set is a very small sample.
+S: Each fold trains on $48$ points, the same as an $80/20$ split, so training size is not the gain. The gain is in the estimate: all $60$ points contribute a validation error, so the average is far less noisy than a score from $12$ points.
+
+=== q10-083 10.5 mcq 3
+Q: Twenty candidate models have exactly the same true risk. You estimate each by 5-fold CV and report the best CV score. On average, the reported score is:
+- [x] Better than the true risk, because the minimum of 20 noisy estimates is biased downward
+- [ ] Exactly the true risk
+- [ ] Worse than the true risk
+- [ ] Unbiased, because CV is unbiased
+- [ ] Equal to the training error
+H: Each estimate is unbiased on its own. Is their minimum?
+S: Each CV estimate equals the true risk plus noise with mean zero, but the smallest of 20 such estimates is the one whose noise happened to be most negative. $\mathbb{E}[\min_j \hat R_j] < \min_j \mathbb{E}[\hat R_j]$. This is why the selected model's score must be confirmed on untouched data.
+
+=== q10-084 10.6 mcq 1
+Q: After `m = LinearRegression().fit(X, y)`, where are the learned weights stored?
+- [x] `m.coef_` (and the intercept in `m.intercept_`)
+- [ ] `m.weights`
+- [ ] `m.fit_intercept`
+- [ ] `m.params()`
+- [ ] The return value of `predict`
+H: Learned attributes end in an underscore.
+S: scikit-learn stores what `fit` learned in attributes with a trailing underscore: `coef_` for the weights and `intercept_` for $b$. `fit_intercept` (no underscore) is a setting you choose in the constructor.
+
+=== q10-085 10.6 multi 1
+Q: Which of these attributes exist only **after** calling `fit`? Select all that apply.
+- [x] `LinearRegression().coef_`
+- [x] `StandardScaler().mean_`
+- [x] `StandardScaler().scale_`
+- [ ] `Ridge().alpha`
+- [ ] `LinearRegression().fit_intercept`
+H: Trailing underscore = learned from data.
+S: `coef_`, `mean_` and `scale_` are computed from the training data by `fit`. `alpha` and `fit_intercept` are constructor arguments (hyperparameters), available before any fitting.
+
+=== q10-086 10.6 mcq 1
+Q: `x` has shape `(50,)` (one feature). `LinearRegression().fit(x, y)` raises an error. What is the fix?
+- [x] `LinearRegression().fit(x.reshape(-1, 1), y)`
+- [ ] `LinearRegression().fit(x.T, y)`
+- [ ] `LinearRegression().fit(x, y.reshape(-1, 1))`
+- [ ] `LinearRegression().fit([x], y)`
+- [ ] `LinearRegression(features=1).fit(x, y)`
+H: scikit-learn wants `(n_samples, n_features)`.
+S: A 1-D array is ambiguous (one sample with 50 features, or 50 samples with one feature?), so scikit-learn insists on a 2-D `X`. `x.reshape(-1, 1)` gives shape `(50, 1)`. `x.T` does nothing to a 1-D array, and `[x]` would mean one sample with 50 features.
+
+=== q10-087 10.6 multi 2
+Q: Which of these are **transformers** (they have `transform`)? Select all that apply.
+- [x] `StandardScaler`
+- [x] `PolynomialFeatures`
+- [ ] `LinearRegression`
+- [ ] `Ridge`
+- [ ] `Lasso`
+H: Does it output new features or predictions?
+S: Scalers and feature generators map `X` to a new `X` with `fit` / `transform`. Regression models are estimators: `fit` then `predict`. In a pipeline, every step but the last must be a transformer.
+
+=== q10-088 10.6 mcq 2
+Q: `model = make_pipeline(StandardScaler(), Ridge())`. Which call sets the ridge penalty to $10$?
+- [x] `model.set_params(ridge__alpha=10)`
+- [ ] `model.set_params(alpha=10)`
+- [ ] `model.set_params(Ridge__alpha=10)`
+- [ ] `model.set_params(ridge_alpha=10)`
+- [ ] `model.alpha = 10`
+H: Step names come from lowercase class names; nesting uses `__`.
+S: `make_pipeline` names the steps `"standardscaler"` and `"ridge"`. A parameter of a step is addressed as `step__param`, so `ridge__alpha`. The same key is used in a `GridSearchCV` grid.
+
+=== q10-089 10.6 mcq 1
+Q: By default, `score(X, y)` returns:
+- [x] $R^2$ for a regressor and accuracy for a classifier
+- [ ] MSE for every model
+- [ ] The negative MSE for a regressor
+- [ ] Accuracy for every model
+- [ ] The training loss
+H: Higher should be better.
+S: Regressors report $R^2$ and classifiers report accuracy. For other metrics use `sklearn.metrics` (for example `mean_squared_error`) or a `scoring=` string in CV functions.
+
+=== q10-090 10.6 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+from sklearn.preprocessing import StandardScaler
+sc = StandardScaler().fit(np.array([[1.0], [2.0], [3.0]]))
+sc.transform(np.array([[4.0]]))
+```
+- [x] `array([[2.44948974]])`
+- [ ] `array([[2.]])`
+- [ ] `array([[1.]])`
+- [ ] `array([[4.]])`
+- [ ] `array([[1.22474487]])`
+H: Mean $2$. Does `StandardScaler` divide by $n$ or $n - 1$?
+S: `mean_` $= 2$. `StandardScaler` uses the population standard deviation (divides by $n$): $\sqrt{(1 + 0 + 1)/3} = \sqrt{2/3} \approx 0.8165$. So $(4 - 2)/0.8165 \approx 2.449$. Dividing by $n - 1$ would give exactly $2$.
+
+=== q10-091 10.6 mcq 2
+Q: You have a fitted scaler `sc` from the training set. What is the correct way to prepare the test set?
+- [x] `sc.transform(X_test)`
+- [ ] `sc.fit_transform(X_test)`
+- [ ] `StandardScaler().fit_transform(X_test)`
+- [ ] `sc.fit(X_test)`
+- [ ] Standardize the test set with its own mean and standard deviation
+H: The test set must be treated exactly like new data in deployment.
+S: The model was trained on features scaled with the **training** mean and standard deviation, so test data must use those same numbers. Refitting on the test set changes the meaning of the features and also uses test data to fit something.
+
+=== q10-092 10.6 fill 2
+Q: How many columns does this produce?
+```python
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures
+PolynomialFeatures(degree=3, include_bias=False).fit_transform(np.zeros((4, 2))).shape[1]
+```
+A: 9
+H: Count the monomials of degree $1$, $2$ and $3$ in two variables.
+S: Degree 1: $x_1, x_2$ (2). Degree 2: $x_1^2, x_1x_2, x_2^2$ (3). Degree 3: $x_1^3, x_1^2x_2, x_1x_2^2, x_2^3$ (4). Total $9$; with the bias column it would be $10 = \binom{2+3}{3}$.
+
+=== q10-093 10.6 mcq 2
+Q: `LinearRegression` is fitted to `X` of shape `(100, 5)` and a target `Y` of shape `(100, 2)` (two outputs at once). What is the shape of `coef_`?
+- [x] `(2, 5)`
+- [ ] `(5, 2)`
+- [ ] `(5,)`
+- [ ] `(10,)`
+- [ ] `(100, 2)`
+H: scikit-learn stores one row of weights per target.
+S: With several targets, scikit-learn fits an independent regression for each and stacks their weight vectors as rows: shape `(n_targets, n_features)` $= (2, 5)$. `intercept_` then has shape `(2,)`.
+
+=== q10-094 10.6 mcq 2
+Q: After `search = GridSearchCV(model, grid, cv=5).fit(X_train, y_train)` with the default `refit=True`, what is `search.best_estimator_`?
+- [x] The pipeline with the best parameters, refitted on all of `X_train`
+- [ ] The model from the best single fold
+- [ ] An average of the five fold models
+- [ ] The model fitted on the test set
+- [ ] An unfitted copy of the best model
+H: Count the fits: grid $\times$ folds, plus one.
+S: After the search picks the best setting by mean CV score, it fits that setting once more on the full training data. `best_estimator_` is that fitted model, and `search.predict` delegates to it.
+
+=== q10-095 10.6 mcq 2
+Q: A pipeline `make_pipeline(StandardScaler(), Ridge())` has been fitted. What happens on `pipe.predict(X_new)`?
+- [x] `X_new` is transformed with the fitted scaler, then passed to the fitted ridge model's `predict`
+- [ ] The scaler is refitted on `X_new`, then ridge predicts
+- [ ] Both steps are refitted on `X_new`
+- [ ] Ridge predicts on the raw `X_new`
+- [ ] The scaler predicts and ridge transforms
+H: Prediction never fits anything.
+S: `predict` calls `transform` on each transformer in order, using what they learned in `fit`, then `predict` on the final estimator. No step learns from `X_new`, which is exactly what makes the pipeline leakage-free.
+
+=== q10-096 10.6 fill 2
+Q: The targets follow $y = 2x_1 - 3x_2 + 5$ exactly. What does this print?
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
+X = np.array([[0, 0], [1, 0], [0, 1], [2, 3]], dtype=float)
+y = 2 * X[:, 0] - 3 * X[:, 1] + 5
+m = LinearRegression().fit(X, y)
+int(round(m.predict(np.array([[1.0, 1.0]]))[0]))
+```
+A: 4
+H: An exact linear relation is recovered exactly.
+S: OLS with an intercept finds $\mathbf{w} = (2, -3)$ and $b = 5$, since these fit all four points with zero residual and the columns are independent. At $(1, 1)$: $2 - 3 + 5 = 4$.
+
+=== q10-097 10.6 mcq 2
+Q: `cross_val_score(LinearRegression(), X, y, cv=5)` returns `[0.81, 0.77, -0.35, 0.79, 0.84]`. What is the most reasonable reading?
+- [x] Scores are $R^2$ by default; on one fold the model did worse than predicting that fold's mean, so look for outliers or a fold unlike the others
+- [ ] The scores are MSEs, so the third fold is the best
+- [ ] A negative score is impossible and indicates a bug in scikit-learn
+- [ ] The model is perfect on average
+- [ ] The scores are accuracies
+H: What is the default scoring for a regressor, and can it be negative?
+S: The default is $R^2$, which can be negative on held-out data. One fold far below the others suggests the data are not exchangeable: maybe the data were sorted and that fold covers an unusual range, or it contains outliers. Shuffling with `KFold(shuffle=True)` or investigating that fold is the next step.
+
+=== q10-098 10.6 mcq 1
+Q: A regression model has been fitted. Which line computes its **test MSE**?
+- [x] `mean_squared_error(y_test, model.predict(X_test))`
+- [ ] `model.score(X_test, y_test)`
+- [ ] `mean_squared_error(model.predict(X_test), X_test)`
+- [ ] `model.fit(X_test, y_test).score(X_test, y_test)`
+- [ ] `cross_val_score(model, X_test, y_test)`
+H: `score` is not MSE, and the test set must not be fitted.
+S: `mean_squared_error` from `sklearn.metrics` compares true targets with predictions (argument order `y_true, y_pred`). `score` gives $R^2$, refitting on the test set leaks it, and `cross_val_score` would retrain the model on parts of the test set.

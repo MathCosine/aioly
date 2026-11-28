@@ -484,5 +484,259 @@
         "subs": []
       }
     ]
+  },
+  {
+    "n": 10,
+    "title": "The Learning Problem and Linear Regression",
+    "sections": [
+      {
+        "id": "10.1",
+        "title": "The supervised learning problem",
+        "subs": []
+      },
+      {
+        "id": "10.2",
+        "title": "Linear regression",
+        "subs": []
+      },
+      {
+        "id": "10.3",
+        "title": "Underfitting, overfitting, and the bias–variance tradeoff",
+        "subs": []
+      },
+      {
+        "id": "10.4",
+        "title": "Regularization: ridge and lasso",
+        "subs": []
+      },
+      {
+        "id": "10.5",
+        "title": "Model selection and cross-validation",
+        "subs": []
+      },
+      {
+        "id": "10.6",
+        "title": "The scikit-learn interface",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 11,
+    "title": "Classification: Logistic Regression and Nearest Neighbours",
+    "sections": [
+      {
+        "id": "11.1",
+        "title": "The classification problem",
+        "subs": []
+      },
+      {
+        "id": "11.2",
+        "title": "Logistic regression",
+        "subs": []
+      },
+      {
+        "id": "11.3",
+        "title": "k-nearest neighbours",
+        "subs": []
+      },
+      {
+        "id": "11.4",
+        "title": "Evaluating classifiers",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "title": "Support Vector Machines and Kernels",
+    "sections": [
+      {
+        "id": "12.1",
+        "title": "The maximum-margin classifier",
+        "subs": []
+      },
+      {
+        "id": "12.2",
+        "title": "The soft margin and the hinge loss",
+        "subs": []
+      },
+      {
+        "id": "12.3",
+        "title": "The dual problem and support vectors",
+        "subs": []
+      },
+      {
+        "id": "12.4",
+        "title": "Kernels",
+        "subs": []
+      },
+      {
+        "id": "12.5",
+        "title": "SVMs in practice",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 13,
+    "title": "Decision Trees and Ensembles",
+    "sections": [
+      {
+        "id": "13.1",
+        "title": "Decision trees",
+        "subs": []
+      },
+      {
+        "id": "13.2",
+        "title": "Bagging and random forests",
+        "subs": []
+      },
+      {
+        "id": "13.3",
+        "title": "Boosting",
+        "subs": []
+      },
+      {
+        "id": "13.4",
+        "title": "Comparing tree methods",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 14,
+    "title": "Unsupervised Learning: k-Means and PCA",
+    "sections": [
+      {
+        "id": "14.1",
+        "title": "k-means clustering",
+        "subs": []
+      },
+      {
+        "id": "14.2",
+        "title": "Principal component analysis",
+        "subs": []
+      },
+      {
+        "id": "14.3",
+        "title": "PCA from scratch",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 15,
+    "title": "Neural Networks and Backpropagation",
+    "sections": [
+      {
+        "id": "15.1",
+        "title": "From linear models to neural networks",
+        "subs": []
+      },
+      {
+        "id": "15.2",
+        "title": "Forward and backward propagation",
+        "subs": []
+      },
+      {
+        "id": "15.3",
+        "title": "Backpropagation by hand",
+        "subs": []
+      },
+      {
+        "id": "15.4",
+        "title": "A neural network from scratch",
+        "subs": []
+      },
+      {
+        "id": "15.5",
+        "title": "Initialization and gradient flow",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 16,
+    "title": "PyTorch and Training Deep Networks",
+    "sections": [
+      {
+        "id": "16.1",
+        "title": "Tensors",
+        "subs": []
+      },
+      {
+        "id": "16.2",
+        "title": "Automatic differentiation",
+        "subs": []
+      },
+      {
+        "id": "16.3",
+        "title": "Modules",
+        "subs": []
+      },
+      {
+        "id": "16.4",
+        "title": "The training loop",
+        "subs": []
+      },
+      {
+        "id": "16.5",
+        "title": "Batch normalization",
+        "subs": []
+      },
+      {
+        "id": "16.6",
+        "title": "Dropout",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 17,
+    "title": "Convolutional Neural Networks",
+    "sections": [
+      {
+        "id": "17.1",
+        "title": "Convolution",
+        "subs": []
+      },
+      {
+        "id": "17.2",
+        "title": "Convolution is a linear layer: gradients",
+        "subs": []
+      },
+      {
+        "id": "17.3",
+        "title": "CNN architectures",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 18,
+    "title": "Contest Day: Format, Strategy, and Workflow",
+    "sections": [
+      {
+        "id": "18.1",
+        "title": "The Round 1 format",
+        "subs": []
+      },
+      {
+        "id": "18.2",
+        "title": "Part 1: answering strategy",
+        "subs": []
+      },
+      {
+        "id": "18.3",
+        "title": "Part 2: a reliable coding workflow",
+        "subs": []
+      },
+      {
+        "id": "18.4",
+        "title": "Contest-day checklist",
+        "subs": []
+      }
+    ]
   }
 ]

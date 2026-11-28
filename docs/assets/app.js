@@ -272,6 +272,7 @@
 
   // ------------------------------------------------------------ router
   let current = "practice";
+  let currentKey = "";
   let routedAt = 0;
   const VIEWS = {};
   function route() {
@@ -280,8 +281,10 @@
     if (r === "quiz" && (!S || S.finished)) r = S && S.finished ? "results" : "practice";
     if (r === "results" && (!S || !S.finished)) r = "practice";
     stopTimer();
-    const changed = r !== current || Date.now() - routedAt > 400;
+    const key = r === "learn" ? location.hash.split("?")[0] : r;
+    const changed = key !== currentKey || Date.now() - routedAt > 400;
     current = r;
+    currentKey = key;
     routedAt = Date.now();
     const tab = r === "quiz" || r === "results" ? (S && S.mode) || "practice" : r;
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -455,8 +458,14 @@
         </aside>
       </div>`;
   };
-  function startPractice() {
-    const pool = practicePool();
+  function startPractice(leaves, title) {
+    let pool = practicePool();
+    if (leaves) {
+      const set = new Set(leaves);
+      const all = QS.filter((q) => set.has(q.sub));
+      pool = all.filter((q) => U.diffs.includes(q.diff) && U.types.includes(q.type));
+      if (!pool.length) pool = all;
+    }
     if (!pool.length) return;
     const n = U.count ? Math.min(U.count, pool.length) : pool.length;
     let pick;
@@ -467,7 +476,7 @@
       pick = shuffle(pool.slice()).slice(0, n);
     }
     pick = U.order === "book" ? pick.sort(bookOrder) : shuffle(pick);
-    makeSession("practice", describeLeaves(U.sel), pick, U.feedback);
+    makeSession("practice", title || describeLeaves(U.sel), pick, U.feedback);
   }
 
   // ------------------------------------------------------------ review
@@ -906,6 +915,255 @@
     typeset(body);
   }
 
+  // ------------------------------------------------------------ learn
+  const LEARN = window.AIO_LEARN || {};
+  const EX = {};
+  for (const [n, d] of Object.entries(LEARN)) d.ex.forEach((e, i) => (EX[e.id] = Object.assign(e, { ch: +n, idx: i })));
+  const KEY_L = "aio-learn-v1";
+  let L = readJSON(KEY_L, null);
+  if (!L || typeof L !== "object" || typeof L.done !== "object" || !L.done) L = { done: {}, at: {} };
+  if (!L.at || typeof L.at !== "object") L.at = {};
+  for (const id of Object.keys(L.at)) if (!EX[id] || !Array.isArray(L.at[id].log)) delete L.at[id];
+  const saveL = () => writeJSON(KEY_L, L);
+  const learnParts = () => location.hash.replace(/^#\/?/, "").split(/[/?]/).slice(1);
+  const exState = (id) => L.at[id] || (L.at[id] = { open: 0, log: [], miss: {}, cur: null });
+  function learnChStats(n) {
+    const exs = LEARN[n] ? LEARN[n].ex : [];
+    return { n: exs.length, done: exs.filter((e) => L.done[e.id]).length };
+  }
+  let walkId = null;
+
+  VIEWS.learn = () => {
+    const [a, b] = learnParts();
+    walkId = null;
+    if (a === "ex" && EX[b]) return walkView(EX[b]);
+    if (a && LEARN[a]) return learnChapterView(+a, b === "ref" ? "ref" : "ex");
+    learnIndexView();
+  };
+
+  function learnIndexView() {
+    const cards = CH_NUMS.map((n) => {
+      const st = learnChStats(n);
+      if (!LEARN[n]) {
+        return `<div class="lch glass is-empty"><div class="lch-n">Chapter ${n}</div><div class="lch-t">${esc(CH[n].title)}</div>
+          <div class="lch-m"><span class="muted small">Not written yet</span></div></div>`;
+      }
+      return `<a class="lch glass" href="#/learn/${n}"><div class="lch-n">Chapter ${n}</div><div class="lch-t">${esc(CH[n].title)}</div>
+        <div class="lch-m"><span class="muted small">${st.done ? `${st.done} of ${st.n} done` : plural(st.n, "example")}</span>
+        <span class="mbar" title="${st.done} of ${st.n} done"><i style="width:${pct(st.done, st.n)}%"></i></span></div></a>`;
+    }).join("");
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Learn</div><h1>Worked examples</h1>
+        <p>Step-by-step examples for each chapter, plus a one-page reference sheet. Each step asks you to try it first, then shows the working.</p></div></div>
+      <div class="lgrid${A()}">${cards}</div>`;
+  }
+
+  function exRow(e) {
+    const st = L.at[e.id];
+    const done = !!L.done[e.id];
+    const going = !done && st && st.log.length > 0;
+    const icon = done ? `<span class="rs ok">${I.check}</span>` : going ? `<span class="rs part"><i></i></span>` : `<span class="rs skip"></span>`;
+    const meta = done ? "Done" : going ? `Step ${Math.min(st.open + 1, e.steps.length)} of ${e.steps.length}` : plural(e.steps.length, "step");
+    return `<a class="exrow" href="#/learn/ex/${e.id}">${icon}<span class="ext">${esc(e.title)}</span><span class="exm">${meta}</span><span class="exc">${I.chev}</span></a>`;
+  }
+
+  function learnChapterView(n, tab) {
+    const d = LEARN[n];
+    const st = learnChStats(n);
+    let body;
+    if (tab === "ref") {
+      body = d.ref.length
+        ? d.ref.map((r) => `<section class="card glass refsec${A()}"><h2><span class="tnum">${r.sec}</span>${esc(r.title)}</h2><div class="prose">${r.html}</div></section>`).join("")
+        : `<section class="card glass"><div class="empty"><h3>No reference sheet yet</h3></div></section>`;
+    } else {
+      const groups = [];
+      for (const e of d.ex) {
+        let g = groups[groups.length - 1];
+        if (!g || g.sec !== e.sec) groups.push((g = { sec: e.sec, list: [] }));
+        g.list.push(e);
+      }
+      body = `<section class="card glass${A()}">${groups.map((g) => `<div class="exgroup">
+          <div class="exsec"><span><span class="tnum">${g.sec}</span>${esc(SEC[g.sec].title)}</span>
+            ${SEC[g.sec].leaves.some((l) => (QBY_LEAF[l] || []).length) ? `<button class="btn btn-sm btn-ghost" data-act="learn-practice" data-scope="sec:${g.sec}">Practice ${g.sec}</button>` : ""}</div>
+          ${g.list.map(exRow).join("")}</div>`).join("")}</section>`;
+    }
+    const nq = scopeStats(CH[n].leaves).total;
+    app.innerHTML = `<div class="learn-page">
+      <div class="page-head${A()}"><div><div class="eyebrow"><a class="crumb" href="#/learn">Learn</a> · Chapter ${n}</div><h1>${esc(CH[n].title)}</h1>
+        <p>${plural(st.n, "worked example")}${st.done ? `, ${st.done} done` : ""}. ${nq} practice questions.</p></div>
+        <div class="seg"><a href="#/learn/${n}" ${tab === "ex" ? 'aria-current="page"' : ""}>Examples</a><a href="#/learn/${n}/ref" ${tab === "ref" ? 'aria-current="page"' : ""}>Reference sheet</a></div>
+      </div>
+      <div class="learn-col">${body}
+        <div class="learn-foot"><button class="btn" data-act="learn-practice" data-scope="ch:${n}">Practice Chapter ${n}</button></div>
+      </div></div>`;
+  }
+
+  function parseNum(s) {
+    const t = String(s).trim().replace(/−/g, "-").replace(/,/g, "");
+    if (!t) return NaN;
+    const fr = t.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+    if (fr) return parseFloat(fr[1]) / parseFloat(fr[2]);
+    return /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(t) ? parseFloat(t) : NaN;
+  }
+  const numOk = (s, v) => { const x = parseNum(s.cur); return Number.isFinite(x) && Math.abs(x - v.ans) <= v.tol + 1e-9; };
+  const fmtNum = (v) => (v.dp ? v.ans.toFixed(v.dp) : String(v.ans));
+
+  function stepInput(e, k, st) {
+    const v = e.steps[k];
+    const done = !!st.log[k];
+    const wrong = !done && st.miss[k] && st.miss[k].last;
+    if (v.kind === "num") {
+      const val = done ? st.log[k].a || "" : st.cur || "";
+      const cls = done ? (st.log[k].r === "ok" ? "is-right" : "") : wrong ? "is-wrong" : "";
+      const note = done ? (st.log[k].r === "ok" ? "Correct" : `Answer: <b class="mono">${fmtNum(v)}</b>`) : v.dp ? `Number, ${v.dp} decimal place${v.dp > 1 ? "s" : ""}` : "Number";
+      return `<div class="fill lfill"><input type="text" inputmode="decimal" autocomplete="off" placeholder="${v.dp ? "0." + "0".repeat(v.dp) : "0"}" aria-label="Your answer"
+        data-lnum value="${esc(val)}" class="${cls}" ${done ? "disabled" : ""}><span class="note">${note}</span></div>`;
+    }
+    if (v.kind === "pick") {
+      const picked = done ? st.log[k].a : st.cur;
+      const tried = (st.miss[k] && st.miss[k].tried) || [];
+      return `<div class="choices">${v.choices.map((c, i) => {
+        let cls = "", mark = "";
+        if (done) {
+          if (i === v.correct) { cls = "is-right"; mark = st.log[k].r === "ok" ? "Your answer" : "Answer"; }
+          else if (tried.includes(i)) cls = "is-tried";
+        } else if (tried.includes(i)) { cls = "is-wrong"; mark = "Not this"; }
+        return `<button type="button" class="choice ${cls}" data-act="lpick" data-i="${i}" aria-pressed="${!done && picked === i}" ${done || tried.includes(i) ? "disabled" : ""}>
+          <span class="key">${LETTERS[i]}</span><span class="ctext">${c}</span>${mark ? `<span class="mark">${mark}</span>` : ""}</button>`;
+      }).join("")}</div>`;
+    }
+    return "";
+  }
+
+  function stepHTML(e, k, st) {
+    const v = e.steps[k];
+    const done = !!st.log[k];
+    const cur = !done && k === st.open;
+    const n = e.steps.length;
+    let actions = "";
+    if (cur) {
+      const wrong = st.miss[k] && st.miss[k].last;
+      const can = v.kind === "think" || (v.kind === "num" ? !!(st.cur && st.cur.trim()) : st.cur != null);
+      actions = `${wrong ? `<div class="lmsg">Not quite. Try again, or show the step.</div>` : ""}
+        <div class="qactions">
+          ${v.kind === "think" ? "" : `<button class="btn btn-ghost" data-act="lreveal">Show step</button>`}
+          <span class="spacer"></span>
+          ${v.kind === "think"
+            ? `<button class="btn btn-primary" data-act="lreveal">Show step<span class="kbd" style="color:inherit;opacity:.7">↵</span></button>`
+            : `<button class="btn btn-primary" data-act="lcheck" ${can ? "" : "disabled"}>Check<span class="kbd" style="color:inherit;opacity:.7">↵</span></button>`}
+        </div>`;
+    } else if (done && k === st.open && k < n - 1) {
+      actions = `<div class="qactions"><span class="spacer"></span><button class="btn btn-primary" data-act="lnext">Next step<span class="kbd" style="color:inherit;opacity:.7">↵</span></button></div>`;
+    }
+    const r = done ? st.log[k].r : "";
+    const badge = !done ? "" : r === "ok" ? `<span class="sbadge ok">${I.check}${st.miss[k] && st.miss[k].n ? "After a retry" : "Correct"}</span>` : r === "think" ? "" : `<span class="sbadge skip">Shown</span>`;
+    return `<article class="lstep glass${cur ? " is-cur" : ""}${done ? " is-done" : ""}${A()}" id="lstep-${k}">
+      <div class="lstep-head"><span class="lstep-n">Step ${k + 1}<span class="muted"> of ${n}</span></span>${badge}</div>
+      <div class="qtext">${v.q}</div>
+      ${stepInput(e, k, st)}
+      ${done ? `<div class="panel lshow"><div class="prose">${v.show}</div></div>` : ""}
+      ${actions}
+    </article>`;
+  }
+
+  function walkView(e) {
+    walkId = e.id;
+    const st = exState(e.id);
+    const n = e.steps.length;
+    const finished = st.log.length === n && st.log.every(Boolean);
+    const chEx = LEARN[e.ch].ex;
+    const nextEx = chEx[e.idx + 1];
+    const doneCount = st.log.filter(Boolean).length;
+    let steps = "";
+    for (let k = 0; k <= Math.min(st.open, n - 1); k++) steps += stepHTML(e, k, st);
+    const hasQ = SEC[e.sec].leaves.some((l) => (QBY_LEAF[l] || []).length);
+    const wrap = finished ? `<article class="lstep glass lwrap${A()}">
+        <div class="lstep-head"><span class="lstep-n">Done</span></div>
+        ${e.wrap ? `<div class="prose">${e.wrap}</div>` : `<p class="muted" style="margin:0">That is the whole example.</p>`}
+        <div class="qactions wrap-actions">
+          <button class="btn btn-ghost" data-act="lrestart">Start over</button><span class="spacer"></span>
+          ${hasQ ? `<button class="btn" data-act="learn-practice" data-scope="sec:${e.sec}">Practice ${e.sec}</button>` : ""}
+          ${nextEx ? `<a class="btn btn-primary" href="#/learn/ex/${nextEx.id}">Next example</a>` : `<a class="btn btn-primary" href="#/learn/${e.ch}">Back to chapter</a>`}
+        </div></article>` : "";
+    app.innerHTML = `
+      <div class="quiz learn">
+        <div class="quiz-top"><a class="btn btn-sm btn-ghost back" href="#/learn/${e.ch}">${I.left}Chapter ${e.ch}</a><span class="spacer"></span>
+          <span class="muted small num">${doneCount} / ${n}</span>
+          ${doneCount ? `<button class="btn btn-sm btn-ghost" data-act="lrestart">Restart</button>` : ""}</div>
+        <div class="pbar"><i style="width:${pct(doneCount, n)}%"></i></div>
+        <article class="qcard glass lintro${A()}">
+          <div class="qmeta"><span class="tag mono">§${e.sec}</span><span>${esc(SEC[e.sec].title)}</span></div>
+          <h2 class="ex-title">${esc(e.title)}</h2>
+          <div class="qtext">${e.intro}</div>
+        </article>
+        ${steps}${wrap}
+      </div>`;
+  }
+
+  function walkFocus(k) {
+    const el = document.getElementById("lstep-" + k);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.6 || r.top < 70) window.scrollTo({ top: window.scrollY + r.top - 96, behavior: "smooth" });
+    const inp = el.querySelector("input[data-lnum]:not(:disabled)");
+    if (inp && matchMedia("(pointer: fine)").matches) inp.focus({ preventScroll: true });
+  }
+  function lcheck() {
+    const e = EX[walkId];
+    const st = exState(walkId);
+    const k = st.open;
+    const v = e.steps[k];
+    if (!v || st.log[k]) return;
+    if (v.kind === "think") return lreveal();
+    if (st.cur == null || st.cur === "") return;
+    const ok = v.kind === "num" ? numOk(st, v) : st.cur === v.correct;
+    const m = st.miss[k] || (st.miss[k] = { n: 0, tried: [] });
+    if (ok) {
+      st.log[k] = { r: "ok", a: v.kind === "num" ? st.cur : st.cur };
+      m.last = false;
+      st.cur = null;
+    } else {
+      if (v.kind === "num" && !Number.isFinite(parseNum(st.cur))) return toast("Enter a number, like 2.5 or -3 or 7/4.");
+      m.n++;
+      m.last = true;
+      if (v.kind === "pick") { m.tried.push(st.cur); st.cur = null; }
+    }
+    stepDone(e, st);
+  }
+  function lreveal() {
+    const e = EX[walkId];
+    const st = exState(walkId);
+    const k = st.open;
+    if (!e.steps[k] || st.log[k]) return;
+    st.log[k] = { r: e.steps[k].kind === "think" ? "think" : "shown", a: e.steps[k].kind === "pick" ? e.steps[k].correct : st.cur };
+    if (st.miss[k]) st.miss[k].last = false;
+    st.cur = null;
+    stepDone(e, st);
+  }
+  function stepDone(e, st) {
+    const n = e.steps.length;
+    if (st.log.length === n && st.log.every(Boolean) && !L.done[e.id]) L.done[e.id] = Date.now();
+    saveL();
+    render();
+    const k = st.open;
+    requestAnimationFrame(() => {
+      if (st.log[k] && k === n - 1) {
+        const w = app.querySelector(".lwrap");
+        if (w) window.scrollTo({ top: window.scrollY + w.getBoundingClientRect().top - 96, behavior: "smooth" });
+      } else walkFocus(k);
+    });
+  }
+  function lnext() {
+    const e = EX[walkId];
+    const st = exState(walkId);
+    if (!st.log[st.open] || st.open >= e.steps.length - 1) return;
+    st.open++;
+    st.cur = null;
+    saveL();
+    render();
+    requestAnimationFrame(() => walkFocus(st.open));
+  }
+
   // ------------------------------------------------------------ progress
   VIEWS.progress = () => {
     const all = scopeStats(LEAVES.map((l) => l.id));
@@ -961,7 +1219,7 @@
       </div>`;
   };
   function exportData() {
-    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P })], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P, learn: L })], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `aio-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -987,6 +1245,10 @@
         for (const h of inc.hist || []) if (h && typeof h.t === "number" && !seen.has(h.t)) P.hist.push(h);
         P.hist.sort((a, b) => a.t - b.t);
         if (P.hist.length > 200) P.hist = P.hist.slice(-200);
+        if (obj.learn && typeof obj.learn.done === "object" && obj.learn.done) {
+          for (const [id, t] of Object.entries(obj.learn.done)) if (EX[id] && typeof t === "number" && !L.done[id]) L.done[id] = t;
+          saveL();
+        }
         saveP();
         render();
         toast(`Imported ${plural(k, "question record")}.`);
@@ -1079,7 +1341,28 @@
     },
     "sel-all"() { U.sel = LEAVES.map((l) => l.id); saveU(); render(); },
     "sel-none"() { U.sel = []; saveU(); render(); },
-    "start-practice": startPractice,
+    "start-practice"() { startPractice(); },
+    "learn-practice"(el) {
+      const [kind, id] = el.dataset.scope.split(":");
+      startPractice(scopeLeaves(el.dataset.scope), kind === "ch" ? `Chapter ${id}` : `§${id} ${SEC[id].title}`);
+    },
+    lpick(el) {
+      const st = exState(walkId);
+      if (st.log[st.open]) return;
+      st.cur = +el.dataset.i;
+      if (st.miss[st.open]) st.miss[st.open].last = false;
+      saveL();
+      render();
+    },
+    lcheck() { lcheck(); },
+    lreveal() { lreveal(); },
+    lnext() { lnext(); },
+    async lrestart() {
+      L.at[walkId] = { open: 0, log: [], miss: {}, cur: null };
+      saveL();
+      render();
+      window.scrollTo({ top: 0 });
+    },
     "start-review": startReview,
     "start-mistakes": startMistakes,
     "start-contest": startContest,
@@ -1134,10 +1417,12 @@
     export: exportData,
     import() { document.getElementById("import-file").click(); },
     async reset() {
-      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list and your session history in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
+      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list, your session history and your worked-example progress in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
       if (!ok) return;
       P = { v: 1, q: {}, hist: [] };
+      L = { done: {}, at: {} };
       saveP();
+      saveL();
       render();
       toast("Progress reset.");
     },
@@ -1159,6 +1444,20 @@
   });
   app.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.matches("input[data-lnum]") && walkId) {
+      const st = exState(walkId);
+      st.cur = t.value;
+      if (st.miss[st.open] && st.miss[st.open].last) {
+        st.miss[st.open].last = false;
+        t.classList.remove("is-wrong");
+        const msg = t.closest(".lstep").querySelector(".lmsg");
+        if (msg) msg.remove();
+      }
+      saveL();
+      const chk = app.querySelector('[data-act="lcheck"]');
+      if (chk) chk.disabled = !t.value.trim();
+      return;
+    }
     if (!t.matches("input[data-fill]")) return;
     const v = t.value.replace(/\D/g, "").slice(0, 3);
     if (t.value !== v) t.value = v;
@@ -1180,6 +1479,28 @@
   }, true);
 
   document.addEventListener("keydown", (e) => {
+    if (current === "learn" && walkId) {
+      if (document.querySelector(".modal-back") || e.metaKey || e.ctrlKey || e.altKey) return;
+      const e2 = EX[walkId];
+      const st = exState(walkId);
+      const v = e2.steps[st.open];
+      if (e.key === "Enter") {
+        if (e.target.closest && (e.target.closest(".topbar") || e.target.closest("a, button:not([data-act])"))) return;
+        e.preventDefault();
+        if (!st.log[st.open]) (v.kind === "think" ? lreveal() : lcheck());
+        else if (st.open < e2.steps.length - 1) lnext();
+        return;
+      }
+      if (e.target.matches && e.target.matches("input, textarea")) return;
+      const d = "abcdef".indexOf(e.key.toLowerCase());
+      if (d >= 0 && e.key.length === 1 && v && v.kind === "pick" && !st.log[st.open] && d < v.choices.length) {
+        const tried = (st.miss[st.open] && st.miss[st.open].tried) || [];
+        if (tried.includes(d)) return;
+        e.preventDefault();
+        ACTIONS.lpick({ dataset: { i: d } });
+      }
+      return;
+    }
     if (current !== "quiz" || !S || S.finished) return;
     if (document.querySelector(".modal-back")) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;

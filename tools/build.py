@@ -23,9 +23,13 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import diagrams  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
 OUT = ROOT / "docs" / "data" / "questions.js"
+LEARN_OUT = ROOT / "docs" / "data" / "learn.js"
 
 HEADER = re.compile(r"^===\s+(q\d+-\d+)\s+(\d+\.\d+(?:\.\d+)?)\s+(mcq|fill|multi)\s+([123])((?:\s+\w+)*)\s*$")
 CHOICE = re.compile(r"^- \[( |x)\] ?(.*)$")
@@ -181,6 +185,8 @@ def md(text, inline=False):
         if b[0] == "p":
             inner = md_inline(" ".join(b[1]))
             html_parts.append(inner if (inline and len(blocks) == 1) else f"<p>{inner}</p>")
+        elif b[0] == "code" and b[1] == "diagram":
+            html_parts.append(diagrams.render(b[2]))
         elif b[0] == "code":
             lang, code = b[1], b[2]
             body = highlight_py(code) if lang in ("python", "py") else html.escape(code, quote=False)
@@ -304,6 +310,149 @@ def parse_file(path, leaves):
     return out, errors
 
 
+# ---------------------------------------------------------------- learn pages
+DIRECTIVE = re.compile(r"^@(ref|ex|step|show|wrap)\b\s*(.*)$")
+NUM = re.compile(r"^\?num\s+(-?\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?(?:e-?\d+)?))?\s*$")
+
+
+def parse_learn(path, sec_titles):
+    """Learn source: reference sections and step-by-step worked examples.
+
+        @ref 10.2                      reference notes for a section (Markdown)
+        @ex 10-a 10.2 Title            worked example: problem statement follows
+        @step                          a step's prompt; then one of
+        ?num 23 [tol]                    numeric answer (tolerance optional)
+        ?pick                            choices follow as - [ ] / - [x] lines
+                                         (neither: a work-it-out step)
+        @show                          the worked step, revealed after trying
+        @wrap                          takeaway shown at the end
+    """
+    errors, refs, exs = [], [], []
+    cur, field, in_fence = None, None, False
+    ch = int(re.search(r"ch(\d+)", path.name).group(1))
+
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        line = raw.rstrip()
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+        d = None if in_fence or line.strip().startswith("```") else DIRECTIVE.match(line)
+        where = f"{path.name}:{lineno}"
+        if d:
+            kind, rest = d.group(1), d.group(2).strip()
+            if kind == "ref":
+                parts = rest.split(None, 1)
+                if not parts or parts[0] not in sec_titles:
+                    errors.append(f"{where}: unknown section in @ref {rest!r}")
+                    parts = parts or ["?"]
+                cur = {"kind": "ref", "sec": parts[0], "title": parts[1] if len(parts) > 1 else sec_titles.get(parts[0], ""), "body": [], "_w": where}
+                refs.append(cur)
+                field = "body"
+            elif kind == "ex":
+                m = re.match(r"^(\d+-[a-z0-9]+)\s+(\d+\.\d+)\s+(.+)$", rest)
+                if not m:
+                    errors.append(f"{where}: @ex needs 'id section title'")
+                    continue
+                if m.group(2) not in sec_titles:
+                    errors.append(f"{where}: unknown section {m.group(2)}")
+                cur = {"kind": "ex", "id": m.group(1), "sec": m.group(2), "title": m.group(3), "intro": [], "steps": [], "wrap": [], "_w": where}
+                exs.append(cur)
+                field = "intro"
+            elif cur is None or cur["kind"] != "ex":
+                errors.append(f"{where}: @{kind} outside an example")
+            elif kind == "step":
+                cur["steps"].append({"q": [], "show": [], "choices": [], "num": None, "pick": False, "_w": where})
+                field = "q"
+            elif kind == "show":
+                if not cur["steps"]:
+                    errors.append(f"{where}: @show before @step")
+                field = "show"
+            elif kind == "wrap":
+                field = "wrap"
+            continue
+        if cur is None:
+            continue
+        if cur["kind"] == "ref":
+            cur["body"].append(line)
+            continue
+        if field == "q" and not in_fence:
+            st = cur["steps"][-1]
+            n = NUM.match(line.strip())
+            if n:
+                st["num"] = (float(n.group(1)), n.group(1), float(n.group(2)) if n.group(2) else None)
+                continue
+            if line.strip() == "?pick":
+                st["pick"] = True
+                field = "c"
+                continue
+        if field == "c":
+            c = CHOICE.match(line)
+            if c:
+                cur["steps"][-1]["choices"].append({"ok": c.group(1) == "x", "t": c.group(2)})
+                continue
+            if line.strip():
+                errors.append(f"{where}: text after choices; use @show")
+            continue
+        if field == "intro":
+            cur["intro"].append(line)
+        elif field in ("q", "show"):
+            cur["steps"][-1][field].append(line)
+        elif field == "wrap":
+            cur["wrap"].append(line)
+
+    out_refs = []
+    for r in refs:
+        body = "\n".join(r["body"]).strip()
+        if not body:
+            errors.append(f"{r['_w']}: empty @ref")
+        out_refs.append({"sec": r["sec"], "title": r["title"], "html": md(body)})
+    out_ex = []
+    for e in exs:
+        steps = []
+        if not e["steps"]:
+            errors.append(f"{e['_w']}: example has no steps")
+        for st in e["steps"]:
+            q, show = "\n".join(st["q"]).strip(), "\n".join(st["show"]).strip()
+            if not q or not show:
+                errors.append(f"{st['_w']}: step needs a prompt and an @show")
+            rec = {"q": md(q), "show": md(show)}
+            if st["num"] is not None:
+                val, txt, tol = st["num"]
+                if tol is None:
+                    dec = len(txt.split(".")[1]) if "." in txt else 0
+                    tol = 0.5 * 10 ** -dec if dec else 0
+                rec.update(kind="num", ans=val, tol=tol, dp=(len(txt.split(".")[1]) if "." in txt else 0))
+            elif st["pick"]:
+                ch_ = st["choices"]
+                if not (2 <= len(ch_) <= 6) or sum(c["ok"] for c in ch_) != 1:
+                    errors.append(f"{st['_w']}: ?pick needs 2-6 choices with exactly one correct")
+                rec.update(kind="pick", choices=[md(c["t"], inline=True) for c in ch_],
+                           correct=next((i for i, c in enumerate(ch_) if c["ok"]), 0))
+            else:
+                rec["kind"] = "think"
+            steps.append(rec)
+        out_ex.append({"id": e["id"], "sec": e["sec"], "title": e["title"], "intro": md("\n".join(e["intro"]).strip()),
+                       "steps": steps, "wrap": md("\n".join(e["wrap"]).strip()) if "".join(e["wrap"]).strip() else ""})
+    return ch, {"ref": out_refs, "ex": out_ex}, errors
+
+
+def build_learn(outline):
+    sec_titles = {s["id"]: s["title"] for c in outline for s in c["sections"]}
+    learn, errors, ids = {}, [], set()
+    for path in sorted((CONTENT / "learn").glob("ch*.txt")):
+        try:
+            ch, data, errs = parse_learn(path, sec_titles)
+        except Exception as e:  # diagram code errors
+            errors.append(f"{path.name}: {type(e).__name__}: {e}")
+            continue
+        errors += errs
+        for ex in data["ex"]:
+            if ex["id"] in ids:
+                errors.append(f"duplicate example id {ex['id']}")
+            ids.add(ex["id"])
+        learn[str(ch)] = data
+    return learn, errors
+
+
 def main():
     outline = json.loads((CONTENT / "outline.json").read_text(encoding="utf-8"))
     leaves = set()
@@ -323,6 +472,8 @@ def main():
         if q["id"] in seen:
             errors.append(f"duplicate id {q['id']}")
         seen[q["id"]] = 1
+    learn, lerr = build_learn(outline)
+    errors += lerr
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -337,6 +488,10 @@ def main():
     payload = {"outline": outline, "questions": questions}
     OUT.write_text("window.AIO_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
+    LEARN_OUT.write_text("window.AIO_LEARN = " + json.dumps(learn, ensure_ascii=False, separators=(",", ":")) + ";\n",
+                         encoding="utf-8")
+    nex = sum(len(v["ex"]) for v in learn.values())
+    print(f"learn: {len(learn)} chapters, {nex} worked examples")
     types = {}
     for q in questions:
         types[q["type"]] = types.get(q["type"], 0) + 1

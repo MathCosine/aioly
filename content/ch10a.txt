@@ -1,0 +1,499 @@
+# Chapter 10 — The Learning Problem and Linear Regression (10.1–10.3)
+
+=== q10-001 10.1 mcq 1
+Q: In supervised learning, which quantity can you actually **compute** from the training set?
+- [x] The empirical risk $\hat R(h) = \frac1n \sum_i \ell(h(\mathbf{x}_i), y_i)$
+- [ ] The true risk $R(h) = \mathbb{E}_{(\mathbf{x}, y) \sim \mathcal{D}}\,\ell(h(\mathbf{x}), y)$
+- [ ] The generalization gap $R(\hat h) - \hat R(\hat h)$
+- [ ] The noise variance $\sigma^2$ of the data-generating process
+- [ ] The best possible risk over all functions
+H: Which of these needs the unknown distribution $\mathcal{D}$?
+S: Only the empirical risk uses nothing but the $n$ training pairs. The true risk is an expectation over the unknown $\mathcal{D}$, and the generalization gap contains the true risk, so neither can be computed directly. They can only be **estimated**, using held-out data.
+
+=== q10-002 10.1 fill 1
+Q: A model predicts $\hat{\mathbf{y}} = (4, 0, 2, 2, 7)$ for targets $\mathbf{y} = (2, 0, 5, 1, 3)$. What is its empirical risk under the squared loss (the training MSE)?
+A: 6
+H: Square each residual $\hat y_i - y_i$, then average.
+S: The residuals are $2, 0, -3, 1, 4$, so the squares are $4, 0, 9, 1, 16$. They sum to $30$, and $30/5 = 6$.
+
+=== q10-003 10.1 mcq 2
+Q: Why is the training error $\hat R(\hat h)$ of the ERM solution usually an **optimistic** estimate of its true risk?
+- [x] $\hat h$ was chosen *because* it fits these particular points well, so they are no longer a fair sample for judging it
+- [ ] The training set is always smaller than the test set
+- [ ] The squared loss is biased
+- [ ] Averages of i.i.d. terms are biased estimates of their mean
+- [ ] Training data contain no noise
+H: For a fixed $h$ chosen in advance, $\hat R(h)$ is unbiased. What changes for $\hat h$?
+S: For a function fixed **before** seeing the data, $\hat R(h)$ is an average of i.i.d. losses and is unbiased for $R(h)$. But $\hat h$ depends on the training set: among all candidates it is the one whose training loss happened to be smallest, including through fitting noise. Its training loss is then biased downward, and the size of that bias is the generalization gap.
+
+=== q10-004 10.1 mcq 2
+Q: Before looking at any data, you fix the rule $h(x) = 2x + 1$. On a fresh i.i.d. sample of size $n$, its average squared loss $\hat R(h)$ is:
+- [x] An unbiased estimate of $R(h)$ whose spread shrinks as $n$ grows
+- [ ] Always smaller than $R(h)$
+- [ ] Always larger than $R(h)$
+- [ ] Equal to $R(h)$ for every sample
+- [ ] Meaningless, because $h$ was not trained
+H: Nothing about $h$ depends on this sample.
+S: Each term $\ell(h(\mathbf{x}_i), y_i)$ is an independent draw with mean $R(h)$, so their average has mean $R(h)$ and variance $\operatorname{Var}(\ell)/n$. This is exactly why a held-out test set, untouched during training and selection, gives an honest estimate.
+
+=== q10-005 10.1 fill 1
+Q: For the targets $1, 2, 3, 10, 24$, which **constant** prediction $c$ minimizes the training squared loss $\sum_i (y_i - c)^2$?
+A: 8
+H: Differentiate in $c$ and set the derivative to zero.
+S: $\frac{d}{dc}\sum_i (y_i - c)^2 = -2\sum_i (y_i - c) = 0$ gives $c = \bar y$. The mean is $(1 + 2 + 3 + 10 + 24)/5 = 40/5 = 8$.
+
+=== q10-006 10.1 mcq 2
+Q: For the same targets $1, 2, 3, 10, 24$, which constant prediction minimizes the **absolute** loss $\sum_i |y_i - c|$?
+- [x] $3$
+- [ ] $8$
+- [ ] $2$
+- [ ] $10$
+- [ ] Any value between $1$ and $24$
+H: Moving $c$ to the right lowers each term with $y_i > c$ and raises each term with $y_i < c$.
+S: The derivative of $\sum |y_i - c|$ is (number of points below $c$) $-$ (number above $c$). It is zero, changing sign, at the **median**, which is $3$. Unlike the mean $8$, the median ignores how far the large values $10$ and $24$ are, which is why MAE is robust to outliers.
+
+=== q10-007 10.1 fill 2
+Q: The Huber loss with threshold $\delta$ is $\tfrac12 r^2$ for $|r| \le \delta$ and $\delta\big(|r| - \tfrac12\delta\big)$ otherwise. What is its value at residual $r = 5$ with $\delta = 2$?
+A: 8
+H: $|r| > \delta$, so use the linear branch.
+S: $\delta(|r| - \tfrac12\delta) = 2(5 - 1) = 8$. The squared loss would give $\tfrac12 \cdot 25 = 12.5$ for the same residual; Huber grows only linearly in the tails, so outliers pull on the fit less.
+
+=== q10-008 10.1 multi 2
+Q: Which statements about the Huber loss $L_\delta(r)$ are true? Select all that apply.
+- [x] It is continuous at $|r| = \delta$, where both branches equal $\tfrac12\delta^2$
+- [x] Its derivative is continuous at $|r| = \delta$, where both branches give slope $\pm\delta$
+- [x] For large $|r|$ it grows linearly, like the absolute loss
+- [ ] It is not differentiable at $r = 0$
+- [ ] It is more sensitive to outliers than the squared loss
+H: Check the value and the slope of each branch at $r = \delta$.
+S: At $r = \delta$: the quadratic branch gives $\tfrac12\delta^2$ and the linear branch gives $\delta(\delta - \tfrac12\delta) = \tfrac12\delta^2$, so the value matches. The slopes are $r = \delta$ and $\delta$, so the derivative matches too.
+
+- Near $0$ it is $\tfrac12 r^2$, which is smooth, so it *is* differentiable at $0$ (unlike MAE).
+- In the tails it is linear, so it is *less* sensitive to outliers than the squared loss.
+
+=== q10-009 10.1 fill 1
+Q: Targets $\mathbf{y} = (1, 2, 3, 4, 5)$ are predicted as $\hat{\mathbf{y}} = (2, 2, 3, 4, 4)$. If $R^2 = 1 - \frac{\sum (y_i - \hat y_i)^2}{\sum (y_i - \bar y)^2}$, what is $100R^2$?
+A: 80
+H: Compute the residual sum of squares and the total sum of squares separately.
+S: Residuals: $-1, 0, 0, 0, 1$, so $\sum (y_i - \hat y_i)^2 = 2$. With $\bar y = 3$, $\sum (y_i - \bar y)^2 = 4 + 1 + 0 + 1 + 4 = 10$. So $R^2 = 1 - 2/10 = 0.8$, and $100R^2 = 80$.
+
+=== q10-010 10.1 mcq 2
+Q: On a test set whose targets have total sum of squares $\sum (y_i - \bar y)^2 = 10$, a model's squared errors sum to $15$. Its test $R^2$ is:
+- [x] $-0.5$, meaning it does worse than predicting the test mean
+- [ ] $0.5$
+- [ ] $1.5$
+- [ ] $0$, because $R^2$ cannot be negative
+- [ ] Undefined
+H: Plug into $1 - \text{SSE}/\text{SST}$.
+S: $R^2 = 1 - 15/10 = -0.5$. On training data, OLS with an intercept always has $R^2 \ge 0$, because predicting the mean is one of the models it could have chosen. On new data nothing stops a model from doing worse than the mean, and then $R^2 < 0$.
+
+=== q10-011 10.1 multi 2
+Q: Which statements about $R^2$ are true? Select all that apply.
+- [x] $R^2 = 1$ means every prediction equals its target
+- [x] It can be negative on test data
+- [x] Multiplying all targets and all predictions by the same nonzero constant leaves it unchanged
+- [ ] It is always between $0$ and $1$
+- [ ] A higher training $R^2$ always means a better model on new data
+H: $R^2$ is a ratio of two sums of squares of the same data.
+S: $R^2 = 1$ exactly when the residual sum of squares is $0$. Scaling $y$ and $\hat y$ by $c$ multiplies both sums of squares by $c^2$, so the ratio, and hence $R^2$, is unchanged.
+
+- On test data $R^2$ can be negative.
+- A degree-15 polynomial can have training $R^2$ near $1$ and still predict terribly.
+
+=== q10-012 10.1 mcq 2
+Q: Suppose $y = f(\mathbf{x}) + \varepsilon$ where the noise has the Laplace density $p(\varepsilon) \propto e^{-|\varepsilon|/b}$. Maximum likelihood estimation of $f$ is then equivalent to minimizing which loss?
+- [x] The absolute loss $|\hat y - y|$
+- [ ] The squared loss $(\hat y - y)^2$
+- [ ] The Huber loss
+- [ ] The cross-entropy loss
+- [ ] The 0–1 loss
+H: Take the negative log of the likelihood of one example.
+S: $-\log p(y_i - f(\mathbf{x}_i)) = |y_i - f(\mathbf{x}_i)|/b + \text{const}$. Summing over examples, maximizing the likelihood is the same as minimizing $\sum_i |y_i - f(\mathbf{x}_i)|$. The same argument with Gaussian noise gives the squared loss.
+
+=== q10-013 10.1 multi 1
+Q: Which of these are **regression** problems (real-valued targets)? Select all that apply.
+- [x] Predicting tomorrow's temperature in degrees
+- [x] Predicting a house's sale price
+- [x] Predicting a patient's blood pressure
+- [ ] Deciding whether an email is spam
+- [ ] Recognizing which digit $0$–$9$ is in an image
+H: Is the target a number on a continuous scale, or a label?
+S: Temperature, price and blood pressure are real numbers, so these are regression. Spam/not spam and digit recognition have a finite set of labels, so they are classification (Chapter 11). A digit label is not a quantity: predicting $7$ when the truth is $8$ is no "closer" than predicting $1$.
+
+=== q10-014 10.1 mcq 2
+Q: You train a model on stock data from 2023 and test it on a random $20\%$ of days from the **same** year. Which assumption makes the test score suspicious?
+- [x] Nearby days are strongly dependent, so random test days are not independent of the training days
+- [ ] The squared loss is undefined for prices
+- [ ] Test sets must be at least $50\%$ of the data
+- [ ] Prices are not real numbers
+- [ ] The model has no intercept
+H: The theory assumes examples are drawn independently from one distribution.
+S: Today's price is very close to yesterday's, so a test day sandwiched between training days is almost given away. The examples are not independent, and the score overstates how well the model will do on genuinely future data. For time series, test on a later period than you train on.
+
+=== q10-015 10.1 mcq 1
+Q: What is the derivative of the squared loss $(\hat y - y)^2$ with respect to the prediction $\hat y$?
+- [x] $2(\hat y - y)$
+- [ ] $(\hat y - y)$
+- [ ] $2(y - \hat y)^2$
+- [ ] $\operatorname{sign}(\hat y - y)$
+- [ ] $2\hat y$
+H: Chain rule on $u^2$ with $u = \hat y - y$.
+S: $\frac{d}{d\hat y}(\hat y - y)^2 = 2(\hat y - y)$. It is proportional to the residual, so big errors pull hard on the fit. The absolute loss has derivative $\operatorname{sign}(\hat y - y)$ instead, the same size for every error.
+
+=== q10-016 10.1 fill 2
+Q: Data: $2, 4, 6, 8, 100$. By how much does the **mean** exceed the **median**?
+A: 18
+H: One outlier moves one of these a lot.
+S: Mean $= 120/5 = 24$; median $= 6$. The difference is $18$. Squared loss is minimized by the mean and absolute loss by the median, which is the practical meaning of "MSE is sensitive to outliers".
+
+=== q10-017 10.1 mcq 1
+Q: Empirical risk minimization means:
+- [x] Choosing the hypothesis in $\mathcal{H}$ with the smallest average training loss
+- [ ] Choosing the hypothesis with the smallest test loss
+- [ ] Choosing the simplest hypothesis in $\mathcal{H}$
+- [ ] Minimizing the true risk directly
+- [ ] Choosing $\mathcal{H}$ to contain every function
+H: The word *empirical* refers to the training sample.
+S: ERM is $\hat h = \arg\min_{h\in\mathcal{H}} \hat R(h)$, the minimizer of the training-set average loss. Choosing by test loss would contaminate the test set, and the true risk cannot be computed.
+
+=== q10-018 10.2 mcq 1
+Q: The data matrix $X$ has shape $(100, 3)$. After the bias trick, the matrix passed to least squares has shape:
+- [x] $(100, 4)$
+- [ ] $(101, 3)$
+- [ ] $(100, 3)$
+- [ ] $(4, 100)$
+- [ ] $(101, 4)$
+H: The trick adds a column, not a row.
+S: Appending a column of ones gives $X_1 = [\mathbf{1}\; X]$ of shape $(100, 4)$. The first entry of the fitted vector is then the intercept $b$, because $[\mathbf{1}\; X]\binom{b}{\mathbf{w}} = b\mathbf{1} + X\mathbf{w}$.
+
+=== q10-019 10.2 fill 2
+Q: Fit $y \approx b + wx$ by least squares to the points $(0, 3), (1, 6), (2, 5), (3, 10), (4, 11)$. What does the fitted line predict at $x = 10$?
+A: 23
+H: $\hat w = \sum (x_i - \bar x)(y_i - \bar y) / \sum (x_i - \bar x)^2$, and the line passes through $(\bar x, \bar y)$.
+S: $\bar x = 2$, $\bar y = 7$. Deviations: $x$: $-2, -1, 0, 1, 2$; $y$: $-4, -1, -2, 3, 4$.
+
+- $\sum (x_i - \bar x)(y_i - \bar y) = 8 + 1 + 0 + 3 + 8 = 20$ and $\sum (x_i - \bar x)^2 = 10$, so $\hat w = 2$.
+- $\hat b = \bar y - \hat w\bar x = 7 - 4 = 3$.
+
+So $\hat y(10) = 3 + 2\cdot 10 = 23$. Check: residuals $0, 1, -2, 1, 0$ sum to zero, as they must with an intercept.
+
+=== q10-020 10.2 multi 2
+Q: Let $\hat{\mathbf{w}}$ be the OLS solution for a data matrix $X$ that includes a column of ones, and let $\mathbf{r} = \mathbf{y} - X\hat{\mathbf{w}}$ be the residual vector. Which statements are true? Select all that apply.
+- [x] $X^\top \mathbf{r} = \mathbf{0}$
+- [x] $\sum_i r_i = 0$
+- [x] $\mathbf{r}$ is orthogonal to the fitted values $X\hat{\mathbf{w}}$
+- [ ] Every residual $r_i$ is zero
+- [ ] $\mathbf{r}$ is parallel to $\mathbf{y}$
+H: The normal equations are $X^\top(X\hat{\mathbf{w}} - \mathbf{y}) = \mathbf{0}$.
+S: The normal equations say exactly $X^\top\mathbf{r} = \mathbf{0}$: the residual is orthogonal to every column.
+
+- The column of ones gives $\mathbf{1}^\top\mathbf{r} = \sum_i r_i = 0$.
+- $X\hat{\mathbf{w}}$ is a combination of columns, so $(X\hat{\mathbf{w}})^\top\mathbf{r} = \hat{\mathbf{w}}^\top X^\top\mathbf{r} = 0$.
+
+Residuals are zero only if $\mathbf{y}$ happens to lie in $\operatorname{col}(X)$.
+
+=== q10-021 10.2 mcq 1
+Q: Geometrically, the OLS fitted vector $X\hat{\mathbf{w}}$ is:
+- [x] The orthogonal projection of $\mathbf{y}$ onto the column space of $X$
+- [ ] The orthogonal projection of $\mathbf{y}$ onto the null space of $X$
+- [ ] The vector $\mathbf{y}$ itself
+- [ ] The first principal component of $X$
+- [ ] The projection of each row of $X$ onto $\mathbf{y}$
+H: Every candidate prediction $X\mathbf{w}$ lies in one particular subspace.
+S: As $\mathbf{w}$ varies, $X\mathbf{w}$ ranges over $\operatorname{col}(X)$. Minimizing $\|X\mathbf{w} - \mathbf{y}\|$ picks the point of that subspace closest to $\mathbf{y}$, which is the orthogonal projection (Theorem 4.37).
+
+=== q10-022 10.2 mcq 2
+Q: The OLS problem $\min_\mathbf{w} \|X\mathbf{w} - \mathbf{y}\|^2$ has a **unique** minimizer exactly when:
+- [x] The columns of $X$ are linearly independent
+- [ ] The rows of $X$ are linearly independent
+- [ ] $\mathbf{y}$ is in the column space of $X$
+- [ ] $X$ is square
+- [ ] $n < d$
+H: The Hessian is $2X^\top X$. When is it positive definite?
+S: The objective is convex with Hessian $2X^\top X$. If the columns are independent, $X\mathbf{v} \ne \mathbf{0}$ for $\mathbf{v} \ne \mathbf{0}$, so $\mathbf{v}^\top X^\top X\mathbf{v} = \|X\mathbf{v}\|^2 > 0$ and the minimizer is unique. If some $X\mathbf{v} = \mathbf{0}$ with $\mathbf{v} \ne \mathbf{0}$, then $\hat{\mathbf{w}} + t\mathbf{v}$ fits equally well for every $t$.
+
+=== q10-023 10.2 mcq 2
+Q: Two columns of $X$ are identical (a feature was accidentally included twice). What happens to least squares?
+- [x] $X^\top X$ is singular, there are infinitely many minimizers, and `np.linalg.lstsq` returns the one of smallest norm
+- [ ] `lstsq` raises an error
+- [ ] The minimum training error becomes larger
+- [ ] There is no minimizer at all
+- [ ] The duplicate column's weight is always exactly zero
+H: Moving weight from one copy to the other does not change $X\mathbf{w}$.
+S: If columns $j$ and $k$ are equal, $\mathbf{w}$ and $\mathbf{w} + t(\mathbf{e}_j - \mathbf{e}_k)$ give the same predictions, so the minimizer is not unique and $X^\top X$ is singular. The minimum error is still attained and unchanged. `lstsq` uses the SVD and returns the minimum-norm solution, which splits the weight equally between the two copies.
+
+=== q10-024 10.2 mcq 2
+Q: Why does the book fit OLS with `np.linalg.lstsq` instead of computing `np.linalg.inv(X.T @ X) @ X.T @ y`?
+- [x] Forming $X^\top X$ squares the condition number, so the explicit inverse loses accuracy when features are nearly collinear
+- [ ] `inv` does not work on symmetric matrices
+- [ ] The two formulas give different answers even in exact arithmetic
+- [ ] `lstsq` does not need $X$ to have independent columns because it ignores some rows
+- [ ] `inv` only works for $2\times 2$ matrices
+H: Recall $\kappa(X^\top X) = \kappa(X)^2$ from §5.1.7.
+S: In exact arithmetic both give $(X^\top X)^{-1}X^\top\mathbf{y}$. Numerically, $\kappa(X^\top X) = \kappa(X)^2$: if $X$ has condition number $10^6$, the normal-equation route works with $10^{12}$ and can lose about twelve digits. `lstsq` uses an SVD-based solver on $X$ directly, and also copes with rank-deficient $X$.
+
+=== q10-025 10.2 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
+X = np.array([[0.0], [1.0], [2.0], [3.0]])
+y = 3 * X[:, 0] + 2
+m = LinearRegression().fit(X, y)
+print(round(m.intercept_, 6), np.round(m.coef_, 6))
+```
+- [x] `2.0 [3.]`
+- [ ] `3.0 [2.]`
+- [ ] `[2. 3.]`
+- [ ] `2.0 3.0`
+- [ ] `0.0 [3.]`
+H: The data lie exactly on a line. Which attribute is an array?
+S: The fit is exact: intercept $2$, slope $3$. `intercept_` is a scalar for a single target, while `coef_` is always an array with one entry per feature, so it prints as `[3.]`.
+
+=== q10-026 10.2 multi 2
+Q: Which of these models can be fitted with **ordinary linear regression** on suitable features? (Unknowns are the $w$'s.) Select all that apply.
+- [x] $w_0 + w_1 x + w_2 x^2$
+- [x] $w_1 \sin x + w_2 \cos x$
+- [x] $w_0 + w_1 \log x$
+- [ ] $w_1 e^{w_2 x}$
+- [ ] $1/(1 + e^{-w_1 x})$
+H: "Linear" means linear in the parameters, not in $x$.
+S: Each of the first three is $\mathbf{w}^\top\boldsymbol\phi(x)$ for a fixed feature map: $(1, x, x^2)$, $(\sin x, \cos x)$ and $(1, \log x)$. Least squares on those features fits them exactly as before.
+
+In $w_1 e^{w_2 x}$ the parameter $w_2$ sits inside the exponential, and in the sigmoid $w_1$ sits inside a nonlinearity, so neither is linear in its parameters.
+
+=== q10-027 10.2 fill 2
+Q: How many columns does this produce?
+```python
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures
+X = np.zeros((5, 3))
+PolynomialFeatures(degree=2).fit_transform(X).shape[1]
+```
+A: 10
+H: Count the monomials of degree $0$, $1$ and $2$ in three variables. `include_bias` defaults to `True`.
+S: Degree 0: $1$. Degree 1: $x_1, x_2, x_3$ ($3$). Degree 2: $x_1^2, x_2^2, x_3^2, x_1x_2, x_1x_3, x_2x_3$ ($6$). Total $1 + 3 + 6 = 10 = \binom{3 + 2}{2}$.
+
+=== q10-028 10.2 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+np.vander(np.array([2, 3]), 3)
+```
+- [x] `array([[4, 2, 1], [9, 3, 1]])`
+- [ ] `array([[1, 2, 4], [1, 3, 9]])`
+- [ ] `array([[2, 4, 8], [3, 9, 27]])`
+- [ ] `array([[4, 9], [2, 3], [1, 1]])`
+- [ ] `array([[1, 1], [2, 3], [4, 9]])`
+H: The book: `np.vander(x, m)` has columns $x^{m-1}, \dots, x, 1$.
+S: With $m = 3$ the columns are $x^2, x, 1$, highest power first. Row for $2$: $(4, 2, 1)$; row for $3$: $(9, 3, 1)$. This is why `poly_fit` returns coefficients from the highest power down.
+
+=== q10-029 10.2 fill 2
+Q: Fit $y \approx wx$ (no intercept) to the points $(1, 3), (2, 4), (2, 8)$. What is $\hat w$?
+A: 3
+H: With one feature and no intercept, $\hat w = \sum x_i y_i / \sum x_i^2$.
+S: $\sum x_i y_i = 3 + 8 + 16 = 27$ and $\sum x_i^2 = 1 + 4 + 4 = 9$, so $\hat w = 3$. This is the normal equation $\mathbf{x}^\top\mathbf{x}\,w = \mathbf{x}^\top\mathbf{y}$ with a single column.
+
+=== q10-030 10.2 fill 2
+Q: Fit $y \approx b + wx$ by least squares to $(0, 1), (1, 1), (2, 7)$. What is the minimum sum of squared residuals?
+A: 6
+H: Solve the $2\times 2$ normal equations $X^\top X\binom{b}{w} = X^\top\mathbf{y}$, with rows $(1, x_i)$.
+S: $X^\top X = \begin{pmatrix}3 & 3\\ 3 & 5\end{pmatrix}$ and $X^\top\mathbf{y} = \binom{9}{15}$. The solution is $b = 0$, $w = 3$.
+
+Fitted values are $0, 3, 6$; residuals $1, -2, 1$ (summing to zero), so the residual sum of squares is $1 + 4 + 1 = 6$.
+
+=== q10-031 10.2 mcq 2
+Q: A feature measured in metres is re-expressed in millimetres (multiplied by $1000$), and OLS is refitted. What changes?
+- [x] Its coefficient is divided by $1000$; predictions and training error are unchanged
+- [ ] Its coefficient is multiplied by $1000$
+- [ ] All predictions are multiplied by $1000$
+- [ ] The intercept is divided by $1000$
+- [ ] Nothing at all changes, including the coefficient
+H: The column space of $X$ does not change when a column is rescaled.
+S: Rescaling a column leaves $\operatorname{col}(X)$ unchanged, so the projection $X\hat{\mathbf{w}}$ is the same. To produce the same predictions from a column $1000$ times larger, that coefficient must be $1000$ times smaller. OLS is unaffected by units; ridge and lasso are **not** (§10.4).
+
+=== q10-032 10.2 fill 3
+Q: $X$ has $n = 50$ rows: a column of ones plus $4$ independent features. What is the trace of the hat matrix $H = X(X^\top X)^{-1}X^\top$?
+A: 5
+H: Use $\operatorname{tr}(AB) = \operatorname{tr}(BA)$.
+S: $\operatorname{tr}(X(X^\top X)^{-1}X^\top) = \operatorname{tr}((X^\top X)^{-1}X^\top X) = \operatorname{tr}(I_5) = 5$. The hat matrix is the projection onto $\operatorname{col}(X)$, whose dimension is $5$, and a projection's trace is its rank. The diagonal entries $h_{ii}$ ("leverages") therefore average $5/50 = 0.1$.
+
+=== q10-033 10.2 mcq 3
+Q: A colour feature with three categories is one-hot encoded into three $0/1$ columns, and **all three** are kept together with an intercept column. What goes wrong with OLS?
+- [x] The three dummy columns sum to the ones column, so $X$ has dependent columns and the coefficients are not unique
+- [ ] Nothing: one-hot columns are always independent
+- [ ] The residuals no longer sum to zero
+- [ ] The training error becomes infinite
+- [ ] OLS cannot handle $0/1$ features
+H: Add the three dummy columns together.
+S: Every row has exactly one $1$ among the dummies, so their sum is $\mathbf{1}$, the intercept column. Then $X\mathbf{v} = \mathbf{0}$ for $\mathbf{v} = (1, -1, -1, -1)$, and adding $t$ to the intercept while subtracting $t$ from each category coefficient gives identical predictions. Fixes: drop one category (`OneHotEncoder(drop="first")`) or drop the intercept.
+
+=== q10-034 10.2 mcq 2
+Q: OLS with an intercept is fitted to $(\mathbf{x}_i, y_i)$. Every target is then shifted to $y_i + 5$ and the model is refitted. What happens?
+- [x] The intercept increases by $5$ and the slope coefficients are unchanged
+- [ ] Every coefficient increases by $5$
+- [ ] The slopes increase by $5$ and the intercept is unchanged
+- [ ] All coefficients are multiplied by $5$
+- [ ] The fit must be recomputed from scratch and can change arbitrarily
+H: Because the column of ones is in $X$, $\mathbf{y} + 5\cdot\mathbf{1}$ projects to its old projection plus what?
+S: $5\cdot\mathbf{1}$ lies in $\operatorname{col}(X)$, so the projection of $\mathbf{y} + 5\cdot\mathbf{1}$ is the old projection plus $5\cdot\mathbf{1}$. That is produced by adding $5$ to the intercept and leaving the rest alone. The residuals are identical.
+
+=== q10-035 10.2 mcq 2
+Q: With $X = \begin{pmatrix}1&0\\0&1\\1&1\end{pmatrix}$ and $\mathbf{y} = (1, 2, 3)$, what is the gradient of $\|X\mathbf{w} - \mathbf{y}\|^2$ at $\mathbf{w} = \mathbf{0}$?
+- [x] $(-8, -10)$
+- [ ] $(-4, -5)$
+- [ ] $(8, 10)$
+- [ ] $(-2, -4, -6)$
+- [ ] $(0, 0)$
+H: $\nabla = 2X^\top(X\mathbf{w} - \mathbf{y})$.
+S: At $\mathbf{w} = \mathbf{0}$ the gradient is $-2X^\top\mathbf{y}$. $X^\top\mathbf{y} = (1 + 3,\; 2 + 3) = (4, 5)$, so the gradient is $(-8, -10)$. It has one entry per **weight** (2), not per example (3).
+
+=== q10-036 10.2 multi 3
+Q: OLS has three derivations in the book. Match what each **explains**. Which pairings are correct? Select all that apply.
+- [x] Geometry: the residual is orthogonal to every feature
+- [x] Calculus: the Hessian $2X^\top X \succeq 0$, so the critical point is a global minimum
+- [x] Probability: OLS is the maximum-likelihood estimate under i.i.d. Gaussian noise
+- [ ] Probability: OLS is the maximum-likelihood estimate under any noise distribution
+- [ ] Calculus: the minimizer is always unique
+H: One derivation each: projection, gradient, likelihood. Two options overclaim.
+S: The projection picture gives orthogonality of residuals; the gradient picture gives convexity and the normal equations; the likelihood picture ties squared loss to Gaussian noise.
+
+- With Laplace noise the MLE minimizes absolute loss, so the probability claim needs Gaussian noise.
+- The minimizer is unique only when $X^\top X$ is invertible; convexity alone does not give uniqueness.
+
+=== q10-037 10.2 mcq 1
+Q: In the book's `LinearRegressionScratch.fit`, why does the method end with `return self`?
+- [x] So that calls can be chained, as in `LinearRegressionScratch().fit(X, y).predict(X_new)`, matching scikit-learn
+- [ ] Python methods must return `self`
+- [ ] It stores the training data
+- [ ] It makes `fit` run faster
+- [ ] It resets the coefficients
+H: Look at the line `ours = LinearRegressionScratch().fit(X, y)`.
+S: scikit-learn's `fit` returns the estimator itself, so you can write one-liners like `LinearRegression().fit(X, y).coef_`. The scratch class imitates the interface so it can be swapped for the real one.
+
+=== q10-038 10.3 mcq 1
+Q: As the polynomial degree increases on a fixed training set, the **training** MSE of the least-squares fit:
+- [x] Never increases
+- [ ] Always increases
+- [ ] First decreases, then increases
+- [ ] Stays constant
+- [ ] Is unrelated to the degree
+H: Is every degree-$p$ polynomial also a degree-$(p+1)$ polynomial?
+S: The degree-$(p+1)$ class contains the degree-$p$ class (set the top coefficient to $0$), so its best training fit can only be as good or better. This is why training error alone always votes for the most flexible model, and why test error, which is U-shaped, must be used instead.
+
+=== q10-039 10.3 mcq 1
+Q: Training and test MSE for polynomials of several degrees:
+
+| degree | train | test |
+|---|---|---|
+| 1 | 0.41 | 0.44 |
+| 2 | 0.12 | 0.15 |
+| 4 | 0.09 | 0.11 |
+| 8 | 0.05 | 0.38 |
+| 12 | 0.01 | 9.70 |
+
+Based only on this table, which degree generalizes best?
+- [x] 4
+- [ ] 1
+- [ ] 2
+- [ ] 8
+- [ ] 12
+H: Generalization is judged on held-out data.
+S: The test MSE is smallest ($0.11$) at degree 4. Degree 12 has the lowest training MSE but its test error has exploded, the classic sign of overfitting. (In practice you would make this choice on validation data and keep the test set for the final report.)
+
+=== q10-040 10.3 mcq 1
+Q: Data are generated as $y = f(x) + \varepsilon$ with noise standard deviation $0.3$. The lowest test MSE any model can expect is about:
+- [x] $0.09$
+- [ ] $0.3$
+- [ ] $0$
+- [ ] $0.03$
+- [ ] $0.6$
+H: The noise term of the decomposition is a variance.
+S: Even the true function $f$ has expected squared error $\mathbb{E}[\varepsilon^2] = \sigma^2 = 0.3^2 = 0.09$. A test MSE well below that on a large test set would be a red flag for a bug or leakage.
+
+=== q10-041 10.3 fill 2
+Q: At a test input $x$, the true value is $f(x) = 3$. Over many training sets the average prediction is $\bar f(x) = 2.5$, with variance $0.4$. The noise variance is $\sigma^2 = 1$. Give $100\times$ the expected squared error $\mathbb{E}[(y - \hat f_S(x))^2]$.
+A: 165
+H: Noise $+$ bias$^2$ $+$ variance.
+S: Bias$^2 = (3 - 2.5)^2 = 0.25$. Total $= 1 + 0.25 + 0.4 = 1.65$, so $100\times$ is $165$.
+
+=== q10-042 10.3 fill 2
+Q: A model is trained on four independent training sets. At a test input where the true value is $f(x) = 5$, the four fitted models predict $1, 3, 2, 6$. Treat these four as the whole distribution of $\hat f_S(x)$. With noise variance $\sigma^2 = 0.5$, what is the expected squared error noise $+$ bias$^2$ $+$ variance?
+A: 8
+H: Average prediction first; variance uses squared deviations from it (divide by 4).
+S: $\bar f = (1 + 3 + 2 + 6)/4 = 3$. Bias$^2 = (5 - 3)^2 = 4$. Variance $= \tfrac14\big(4 + 0 + 1 + 9\big) = 3.5$. Total $= 0.5 + 4 + 3.5 = 8$.
+
+=== q10-043 10.3 mcq 1
+Q: A model has training MSE $2.1$ and test MSE $2.2$, while the noise variance is known to be $0.1$. The most likely diagnosis is:
+- [x] Underfitting (high bias): the model is too rigid
+- [ ] Overfitting (high variance)
+- [ ] A perfect fit
+- [ ] Data leakage
+- [ ] Too much training data
+H: Compare both errors with each other and with the noise floor.
+S: Training and test error are close (small gap, so variance is not the problem) but both are far above the noise floor $0.1$. The model cannot even fit the training data: high bias. More flexible features or less regularization would help; more data would not.
+
+=== q10-044 10.3 multi 2
+Q: A model has training MSE $0.02$ and test MSE $1.9$. Which changes are likely to **reduce** its test error? Select all that apply.
+- [x] Collecting more training data
+- [x] Adding a ridge penalty, or increasing it
+- [x] Using a less flexible model (e.g. lower polynomial degree)
+- [ ] Increasing the polynomial degree
+- [ ] Reporting the training error instead
+H: The huge gap says variance is the problem.
+S: Low training and high test error is overfitting. Variance falls with more data, with stronger regularization and with a simpler model. A higher degree makes the model even more flexible, and reporting training error only hides the problem.
+
+=== q10-045 10.3 mcq 2
+Q: A "model" ignores its training data and always predicts $0$. At an input where $f(x) = 2$, what are its bias$^2$ and variance?
+- [x] Bias$^2 = 4$, variance $= 0$
+- [ ] Bias$^2 = 0$, variance $= 4$
+- [ ] Bias$^2 = 2$, variance $= 2$
+- [ ] Both are $0$
+- [ ] Both are $4$
+H: Does its prediction change from one training set to another?
+S: Its prediction is $0$ for every training set, so $\bar f(x) = 0$ and the variance is $0$. The bias is $f(x) - \bar f(x) = 2$, so bias$^2 = 4$. This is the extreme of rigidity: zero variance, as much bias as you like.
+
+=== q10-046 10.3 fill 2
+Q: You have $12$ training points with distinct $x$-values. What is the **smallest** polynomial degree that is guaranteed to reach training MSE exactly $0$ (if the arithmetic were exact)?
+A: 11
+H: How many coefficients does a degree-$p$ polynomial have?
+S: A degree-$p$ polynomial has $p + 1$ coefficients. With $12$ distinct points, the Vandermonde system has a unique solution once there are $12$ coefficients, i.e. $p = 11$: the polynomial interpolates every point. Zero training error says nothing about test error; this is the extreme of overfitting.
+
+=== q10-047 10.3 mcq 3
+Q: In the proof of the bias–variance decomposition, $y - \hat f_S = \varepsilon + (f - \bar f) + (\bar f - \hat f_S)$. Why does the cross term $2\,\mathbb{E}[(f - \bar f)(\bar f - \hat f_S)]$ vanish?
+- [x] $f - \bar f$ is a constant, and $\mathbb{E}_S[\bar f - \hat f_S] = 0$ by the definition of $\bar f$
+- [ ] Because $\varepsilon$ has mean zero
+- [ ] Because $f = \bar f$ for every model
+- [ ] Because $\hat f_S$ is independent of $f$
+- [ ] It does not vanish; it is part of the variance
+H: Which of the two factors is random?
+S: At a fixed $x$, $f(x)$ and $\bar f(x)$ are numbers, so $\mathbb{E}[(f - \bar f)(\bar f - \hat f_S)] = (f - \bar f)\,\mathbb{E}_S[\bar f - \hat f_S]$. Since $\bar f = \mathbb{E}_S[\hat f_S]$, that expectation is $0$. The two cross terms involving $\varepsilon$ vanish for a different reason: $\varepsilon$ has mean zero and is independent of $S$.
+
+=== q10-048 10.3 fill 3
+Q: At some input, a model's expected test squared error is $0.30$, the noise variance is $0.09$ and the variance of the model is $0.05$. Give $100\times|f(x) - \bar f(x)|$, the size of its bias.
+A: 40
+H: Solve the decomposition for bias$^2$, then take a square root.
+S: Bias$^2 = 0.30 - 0.09 - 0.05 = 0.16$, so $|\text{bias}| = 0.4$, and $100\times$ is $40$.
+
+=== q10-049 10.3 mcq 3
+Q: You could train the same model on $B$ **independent** training sets and average the $B$ predictions. Compared with a single model, the averaged predictor has:
+- [x] The same bias and $1/B$ of the variance
+- [ ] $1/B$ of the bias and the same variance
+- [ ] Both bias and variance divided by $B$
+- [ ] Lower noise $\sigma^2$
+- [ ] Higher bias and lower variance
+H: What is the mean of the average? What is the variance of an average of independent copies?
+S: Each copy has mean $\bar f(x)$, so their average also has mean $\bar f(x)$: same bias. The variance of an average of $B$ independent copies is $\operatorname{Var}/B$. Noise is untouched. Real data give you only one training set; **bagging** (Chapter 13) imitates this with bootstrap resamples, which are not independent, so the reduction is smaller.
+
+=== q10-050 10.3 multi 2
+Q: Which statements about bias and variance are true? Select all that apply.
+- [x] Stronger regularization typically raises bias and lowers variance
+- [x] A flexible model fitted to very little data tends to have high variance
+- [x] The decomposition holds for any learning algorithm, under squared loss
+- [ ] More training data mainly reduces the noise term
+- [ ] Very large neural networks violate the decomposition
+H: The decomposition is an identity; double descent concerns how its terms behave.
+S: Regularization and rigid models trade variance for bias; flexible models on small data have high variance. The decomposition is just algebra on expectations, so it holds for every learner under squared loss.
+
+- Noise is irreducible: data reduce variance, not $\sigma^2$.
+- "Double descent" in huge networks changes the *shape* of the test-error curve, not the identity.
