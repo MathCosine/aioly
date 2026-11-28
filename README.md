@@ -1,6 +1,6 @@
 # AIO Practice
 
-A practice site for *The AI Olympiad Book*, Chapters 1–18 (the Round 1 syllabus): 1506 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions, plus a Learn mode with a reference sheet and step-by-step worked examples for each chapter. It is a static site served from `docs/`.
+A practice site for *The AI Olympiad Book*, Chapters 1–20 (the Round 1 syllabus plus the first two Round 2 chapters): 1573 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions; a Learn mode with a reference sheet and step-by-step worked examples for each chapter; and 74 coding exercises that run Python (NumPy, pandas, scikit-learn) in the browser with Pyodide and check the code against tests. It is a static site served from `docs/`.
 
 Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, a timed Round 1 contest simulation (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring), a progress dashboard, and export/import of progress. Light and dark themes.
 
@@ -11,6 +11,9 @@ Features: Learn mode (reference sheets, worked examples that ask you to try each
 - `content/learn/ch*.txt`: Learn pages: `@ref` reference notes and `@ex` worked examples (format in `parse_learn` in `tools/build.py`)
 - `tools/build.py`: validates the sources and writes `docs/data/questions.js` and `docs/data/learn.js`
 - `tools/diagrams.py`: small SVG plotting helpers used by ```` ```diagram ```` blocks in Learn pages
+- `content/code/ch*.txt`: coding exercises (`@code`, `@task`, `@starter`, `@tests`, `@hint`, `@solution`; format in `parse_code` in `tools/build.py`), built into `docs/data/code.js`
+- `docs/assets/harness.py`, `docs/assets/py-worker.js`: the test harness and the Pyodide web worker that run exercises in the browser
+- `tools/check_code.py`: runs every reference solution (must pass its tests) and starter (must fail) with local Python
 - `tools/verify.py`: runs the Python snippets in question stems and prints their output next to the keyed answer
 - `docs/`: the site (`index.html`, `assets/app.css`, `assets/app.js`)
 
@@ -21,6 +24,7 @@ Append blocks to a `content/ch*.txt` file, keeping IDs unique and never reusing 
 ```bash
 python3 tools/build.py -v
 python3 tools/verify.py content/ch5a.txt
+python3 tools/check_code.py
 ```
 
 To preview locally, run `python3 -m http.server -d docs` and open http://localhost:8000.

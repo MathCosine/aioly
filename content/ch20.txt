@@ -1,0 +1,336 @@
+# Chapter 20 — Attention and the Transformer
+
+=== q20-001 20.1 fill 2
+Q: One query $\mathbf{q} = (1, 1, 1, 1)$ attends to two keys $\mathbf{k}_1 = (1, 1, 0, 0)$ and $\mathbf{k}_2 = (0, 0, 0, 0)$, with values $v_1 = 100$, $v_2 = 0$ and $d_k = 4$. What is the attention output, to the nearest integer?
+A: 73
+H: Scores $\mathbf{q}\cdot\mathbf{k}_j/\sqrt{d_k}$, then softmax.
+S: Scores: $2/2 = 1$ and $0$. Weights: $\frac{e}{e + 1} \approx 0.731$ and $0.269$. Output $\approx 0.731\cdot100 + 0.269\cdot0 \approx 73$.
+
+=== q20-002 20.1 mcq 1
+Q: With $n$ queries and $m$ keys, what is the shape of the attention weight matrix $A = \operatorname{softmax}(QK^\top/\sqrt{d_k})$?
+- [x] $n\times m$
+- [ ] $m\times n$
+- [ ] $n\times d_k$
+- [ ] $m\times d_v$
+- [ ] $d_k\times d_k$
+H: One row per query, one column per key.
+S: $QK^\top$ is $(n\times d_k)(d_k\times m) = n\times m$. Multiplying by $V$ ($m\times d_v$) gives the output, $n\times d_v$.
+
+=== q20-003 20.1 mcq 2
+Q: In **self**-attention on a sequence $X \in \mathbb{R}^{n\times d}$, where do $Q$, $K$ and $V$ come from?
+- [x] All three are learned projections of the same $X$: $Q = XW_Q$, $K = XW_K$, $V = XW_V$
+- [ ] $Q = X$, and $K$, $V$ are fixed random matrices
+- [ ] $Q$ from $X$, $K$ and $V$ from another sequence
+- [ ] All three equal $X$ exactly
+- [ ] From the positional encodings only
+H: "Self" means the sequence attends to itself.
+S: Each token produces a query, a key and a value through three learned matrices. In cross-attention the keys and values come from a different sequence.
+
+=== q20-004 20.1 fill 2
+Q: Query and key entries are independent with mean $0$ and variance $1$, and $d_k = 256$. What is the **standard deviation** of the raw dot product $\mathbf{q}\cdot\mathbf{k}$?
+A: 16
+H: The variance of a sum of $d_k$ independent terms, each of variance $1$.
+S: $\operatorname{Var}(\mathbf{q}\cdot\mathbf{k}) = d_k = 256$, so the standard deviation is $16$. Dividing by $\sqrt{d_k} = 16$ brings it back to $1$.
+
+=== q20-005 20.1 mcq 3
+Q: What goes wrong if the scores are **not** divided by $\sqrt{d_k}$ and $d_k$ is large?
+- [x] Scores are large, the softmax becomes nearly one-hot, its Jacobian $\operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$ is nearly zero, and learning stalls
+- [ ] The weights no longer sum to $1$
+- [ ] The output has the wrong shape
+- [ ] Attention becomes causal
+- [ ] Nothing; the scaling is cosmetic
+H: Think about softmax of $(30, 0, 0)$.
+S: With huge scores, almost all weight sits on one key, and small changes in the scores barely change the weights, so the gradients through the softmax vanish. The scaling keeps scores at unit variance.
+
+=== q20-006 20.1 mcq 2
+Q: A causal mask sets disallowed scores to $-\infty$ before the softmax. What weight do those positions get?
+- [x] Exactly $0$
+- [ ] A small positive weight
+- [ ] $-\infty$
+- [ ] $1/m$
+- [ ] It depends on the values
+H: $e^{-\infty} = 0$.
+S: Masked positions contribute $e^{-\infty} = 0$ to the softmax numerator and denominator, so the remaining weights still sum to $1$ over the allowed positions.
+
+=== q20-007 20.1 mcq 1
+Q: What does this print?
+```python
+import torch
+torch.tril(torch.ones(3, 3, dtype=torch.bool))
+```
+- [x] `tensor([[True, False, False], [True, True, False], [True, True, True]])`
+- [ ] `tensor([[True, True, True], [False, True, True], [False, False, True]])`
+- [ ] `tensor([[True, False, False], [False, True, False], [False, False, True]])`
+- [ ] `tensor([[True, True, True], [True, True, True], [True, True, True]])`
+- [ ] `tensor([[False, True, True], [False, False, True], [False, False, False]])`
+H: `tril` keeps the lower triangle, including the diagonal.
+S: Row $i$ allows keys $j \le i$: position 0 sees only itself, position 2 sees everything up to itself. This is the causal mask.
+
+=== q20-008 20.1 fill 2
+Q: A causal mask for a sequence of $n = 6$ tokens allows how many (query, key) pairs in total?
+A: 21
+H: Row $i$ allows $i$ keys (counting from 1).
+S: $1 + 2 + \cdots + 6 = 21 = \frac{6\cdot7}{2}$, out of $36$.
+
+=== q20-009 20.1 mcq 2
+Q: Sequences of different lengths are padded to the same length in a batch. What does a padding mask do?
+- [x] Stops every token from attending to the `[PAD]` positions
+- [ ] Removes the padded sequences from the batch
+- [ ] Makes attention causal
+- [ ] Averages the padded tokens
+- [ ] Doubles the sequence length
+H: Padding should not influence real tokens.
+S: Scores toward padding positions are set to $-\infty$, so they get zero weight. Otherwise the outputs would depend on how much padding the batch needed.
+
+=== q20-010 20.1 fill 3
+Q: A single attention head on $n = 2048$ tokens stores its $n\times n$ score matrix in 32-bit floats. How many mebibytes (MiB, $2^{20}$ bytes) is that?
+A: 16
+H: $n^2$ entries, 4 bytes each.
+S: $2048^2\cdot4 = 2^{22}\cdot4 = 2^{24}$ bytes $= 16$ MiB, per head, per layer, per sequence. The $O(n^2)$ memory is what limits very long contexts.
+
+=== q20-011 20.1 mcq 2
+Q: All keys in an attention layer are identical. What is each output row?
+- [x] The plain average of the value vectors
+- [ ] The first value vector
+- [ ] Zero
+- [ ] The query itself
+- [ ] The sum of the values
+H: Equal scores give equal weights.
+S: Each query scores every key the same, so the softmax weights are uniform, $1/m$, and the output is the mean of the values.
+
+=== q20-012 20.1 mcq 2
+Q: In cross-attention, a decoder sequence of length $n$ attends to an encoder output of length $m$. What is the shape of the attention weights?
+- [x] $n\times m$
+- [ ] $m\times n$
+- [ ] $n\times n$
+- [ ] $m\times m$
+- [ ] $(n + m)\times(n + m)$
+H: Queries from the decoder, keys from the encoder.
+S: Each of the $n$ decoder positions distributes weight over the $m$ encoder positions. The output has one row per decoder position.
+
+=== q20-013 20.1 mcq 2
+Q: What does this print (rounded to 3 decimals)?
+```python
+import numpy as np
+Q = np.array([[0.0, 0.0]])
+K = np.array([[1.0, 0.0], [0.0, 1.0]])
+V = np.array([[2.0], [4.0]])
+S = Q @ K.T / np.sqrt(2)
+A = np.exp(S) / np.exp(S).sum(axis=1, keepdims=True)
+np.round(A @ V, 3)
+```
+- [x] `array([[3.]])`
+- [ ] `array([[2.]])`
+- [ ] `array([[4.]])`
+- [ ] `array([[6.]])`
+- [ ] `array([[0.]])`
+H: The zero query scores every key equally.
+S: Scores are $(0, 0)$, weights $(\tfrac12, \tfrac12)$, output $\tfrac12\cdot2 + \tfrac12\cdot4 = 3$.
+
+=== q20-014 20.1 mcq 2
+Q: What is the time cost of self-attention over $n$ tokens of width $d$, and what part dominates for long sequences?
+- [x] $O(n^2d)$, from the $n\times n$ scores and their product with $V$
+- [ ] $O(nd)$, from the projections
+- [ ] $O(d^3)$, from the softmax
+- [ ] $O(n\log n)$
+- [ ] $O(n)$, since each token is processed once
+H: Every token interacts with every token.
+S: Computing $QK^\top$ and $AV$ costs $O(n^2d)$. The projections and feed-forward layers cost $O(nd^2)$, so attention dominates once $n$ exceeds $d$.
+
+=== q20-015 20.2 mcq 1
+Q: A multi-head attention layer has width $d = 512$ and $h = 8$ heads. What is the per-head dimension $d_k$?
+- [x] $64$
+- [ ] $512$
+- [ ] $8$
+- [ ] $4096$
+- [ ] $256$
+H: The heads split the width.
+S: $d_k = d/h = 512/8 = 64$. Each head attends in its own 64-dimensional subspace; their outputs are concatenated back to width 512.
+
+=== q20-016 20.2 fill 2
+Q: What does this print?
+```python
+import torch.nn as nn
+sum(p.numel() for p in nn.MultiheadAttention(8, 2).parameters())
+```
+A: 288
+H: $4d^2 + 4d$ with $d = 8$.
+S: Q, K, V and output projections: $4\cdot8^2 = 256$ weights plus $4\cdot8 = 32$ biases, total $288$, regardless of the number of heads.
+
+=== q20-017 20.2 mcq 2
+Q: In the book's `MultiHeadAttention`, after `split`, what is the shape of each of `q`, `k`, `v` for input of shape $(B, n, d)$ with $h$ heads?
+- [x] $(B, h, n, d/h)$
+- [ ] $(B, n, h, d/h)$
+- [ ] $(B, n, d)$
+- [ ] $(h, B, n, d)$
+- [ ] $(B, h, d/h, n)$
+H: `view(B, n, h, dk).transpose(1, 2)`.
+S: The view splits the last axis into $(h, d_k)$, and the transpose moves the head axis next to the batch, so `attention` treats $(B, h)$ as batch dimensions and works on $(n, d_k)$ matrices for every head at once.
+
+=== q20-018 20.2 mcq 3
+Q: Multi-head attention with $h$ heads has the same parameter count as a single full-width head. What does it gain?
+- [x] Several independent attention patterns per layer (each head can attend to different positions for different purposes)
+- [ ] Fewer parameters
+- [ ] Linear instead of quadratic cost
+- [ ] Order sensitivity without positional encodings
+- [ ] Exact equivalence to a feed-forward layer
+H: One softmax row gives one distribution over keys.
+S: A single head yields one weighting of the keys per query. With $h$ heads, a token can, for example, look at its subject in one head and at the previous word in another, in separate subspaces; the output projection then mixes them.
+
+=== q20-019 20.2 mcq 2
+Q: The book computes Q, K and V with a single `nn.Linear(d_model, 3 * d_model)` followed by `.chunk(3, dim=-1)`. Why?
+- [x] It is equivalent to three separate projections, but one larger matrix product is more efficient
+- [ ] It ties Q, K and V to be equal
+- [ ] It reduces the parameter count to $d^2$
+- [ ] It is required by the softmax
+- [ ] It implements the causal mask
+H: Stacking three weight matrices side by side.
+S: `Linear(d, 3d)` holds $W_Q, W_K, W_V$ concatenated; splitting its output gives exactly $XW_Q$, $XW_K$, $XW_V$. One big matrix multiply uses hardware better than three small ones.
+
+=== q20-020 20.2 mcq 2
+Q: After the heads are computed, what does multi-head attention do?
+- [x] Concatenates the head outputs back to width $d$ and applies the output projection $W_O$
+- [ ] Averages the heads
+- [ ] Keeps only the best head
+- [ ] Adds the heads to the input
+- [ ] Applies a softmax across heads
+H: $\operatorname{MHA}(X) = [\text{head}_1 \cdots \text{head}_h]W_O$.
+S: The $h$ outputs of width $d/h$ are concatenated into width $d$ and mixed by $W_O$, which lets information from different heads combine.
+
+=== q20-021 20.3 fill 2
+Q: Using $12d^2 + 13d$, how many parameters does a pre-norm transformer block with $d = 8$ and $d_{ff} = 4d$ have?
+A: 872
+H: $12\cdot64 + 13\cdot8$.
+S: $768 + 104 = 872$: $4d^2 + 4d = 288$ in attention, $8d^2 + 5d = 552$ in the feed-forward network, and $4d = 32$ in the two layer norms.
+
+=== q20-022 20.3 mcq 2
+Q: Which equations describe a **pre-norm** transformer block?
+- [x] $X' = X + \operatorname{MHA}(\operatorname{LN}(X))$, then $X'' = X' + \operatorname{FFN}(\operatorname{LN}(X'))$
+- [ ] $X' = \operatorname{LN}(X + \operatorname{MHA}(X))$, then $X'' = \operatorname{LN}(X' + \operatorname{FFN}(X'))$
+- [ ] $X' = \operatorname{MHA}(X)$, then $X'' = \operatorname{FFN}(X')$
+- [ ] $X' = X\cdot\operatorname{MHA}(X)$
+- [ ] $X'' = \operatorname{FFN}(\operatorname{MHA}(\operatorname{LN}(X)))$
+H: "Pre-norm": normalize before each sublayer, add the residual after.
+S: Each sublayer reads a normalized copy of the residual stream and adds its result back. (The second option is the original post-norm arrangement.)
+
+=== q20-023 20.3 mcq 2
+Q: In a block with $d_{ff} = 4d$, roughly what fraction of the parameters is in the feed-forward network?
+- [x] About two-thirds
+- [ ] About one-third
+- [ ] About one-tenth
+- [ ] All of them
+- [ ] None
+H: $8d^2$ out of $12d^2$.
+S: Attention has about $4d^2$ parameters and the FFN about $8d^2$, so the FFN holds about $2/3$.
+
+=== q20-024 20.3 mcq 2
+Q: Which statement contrasts the roles of a block's two sublayers correctly?
+- [x] Attention moves information between positions; the feed-forward network processes each position's information separately
+- [ ] Attention processes each position separately; the FFN mixes positions
+- [ ] Both mix positions
+- [ ] Neither mixes positions
+- [ ] The FFN implements the positional encoding
+H: Which one looks at other tokens?
+S: Attention is the only place tokens interact. The FFN is the same small MLP applied to every position independently.
+
+=== q20-025 20.3 mcq 2
+Q: Which kinds of positional information does the book mention?
+- [x] Fixed sinusoids, learned position embeddings, and rotary embeddings
+- [ ] Only learned position embeddings
+- [ ] Only sorting the tokens
+- [ ] Causal masks
+- [ ] Layer normalization
+H: Order must be added because attention ignores it.
+S: The original transformer adds sinusoids of many frequencies; many models learn a position table; recent ones rotate queries and keys by position-dependent angles.
+
+=== q20-026 20.3 mcq 2
+Q: In the sinusoidal encoding $P_{t,2i} = \sin(t/10000^{2i/d})$, what is the frequency of the first pair ($i = 0$)?
+- [x] $1$ (the encoding is $\sin t$ and $\cos t$), the fastest-varying pair
+- [ ] $1/10000$, the slowest pair
+- [ ] $0$
+- [ ] $d$
+- [ ] It depends on $t$
+H: $10000^0 = 1$.
+S: For $i = 0$ the angle is just $t$. Higher $i$ give slower frequencies, down to about $1/10000$, so together the pairs give each position a unique code.
+
+=== q20-027 20.3 mcq 2
+Q: Which model family uses causal self-attention and generates text one token at a time?
+- [x] Decoder-only models such as GPT
+- [ ] Encoder-only models such as BERT
+- [ ] Encoder–decoder models only
+- [ ] Convolutional networks
+- [ ] Bag-of-words models
+H: Generation must not look at future tokens.
+S: Decoders use a causal mask, so each position sees only earlier ones. Encoders like BERT see the whole input; encoder–decoders (original transformer, T5) add cross-attention.
+
+=== q20-028 20.3 mcq 2
+Q: What is the "residual stream" in a transformer?
+- [x] The running representation that every sublayer reads from (after layer norm) and adds its output to
+- [ ] The stream of input tokens
+- [ ] The attention weights
+- [ ] The gradient of the loss
+- [ ] The output logits
+H: $X' = X + \text{sublayer}(\dots)$.
+S: Each sublayer writes an update into the same stream through a residual connection. This keeps gradients healthy through dozens of blocks (the identity path of §17.3) and lets layers build on each other.
+
+=== q20-029 20.3 mcq 3
+Q: Why do transformers use **layer** normalization rather than batch normalization?
+- [x] Layer norm normalizes each token's features on its own, so it does not depend on the batch or on sequence padding and behaves the same in training and generation
+- [ ] Batch norm has no learnable parameters
+- [ ] Layer norm is a form of attention
+- [ ] Batch norm cannot be applied to vectors
+- [ ] Layer norm removes the need for residual connections
+H: Generation often runs one sequence at a time.
+S: Batch statistics would mix different sequences and padding, and would change between training and inference. Layer norm's statistics are per token.
+
+=== q20-030 20.3 fill 3
+Q: A tiny model has a token embedding for a vocabulary of $10$, a learned position embedding for $8$ positions, and width $d = 32$. How many parameters do the two embeddings have together?
+A: 576
+H: Each is a table with one row of length $d$ per entry.
+S: $10\cdot32 + 8\cdot32 = 320 + 256 = 576$.
+
+=== q20-031 20.4 mcq 1
+Q: Before training, the book's transformer predicts each of 10 digits with roughly equal probability. What initial cross-entropy loss should you expect?
+- [x] About $\ln10 \approx 2.30$
+- [ ] About $0$
+- [ ] About $10$
+- [ ] About $0.1$
+- [ ] About $1$
+H: $-\ln(1/10)$.
+S: A uniform prediction gives every target probability $0.1$, so the loss is $\ln10 \approx 2.30$. The book's first printed loss is $2.48$, close to this.
+
+=== q20-032 20.4 mcq 2
+Q: Why is reversing a sequence impossible for the book's transformer **without** position embeddings?
+- [x] Without positions, self-attention is permutation-equivariant, so the model cannot tell which token is first or last
+- [ ] Because the vocabulary is too small
+- [ ] Because two layers are not enough
+- [ ] Because the loss is not convex
+- [ ] Because reversing needs a causal mask
+H: What does a permutation of the input do to the outputs?
+S: Each output would be the same function of the multiset of tokens around it, permuted along with the input. Reversal requires knowing positions, which the learned position embeddings provide.
+
+=== q20-033 20.4 mcq 2
+Q: The book computes `F.cross_entropy(model(ids).reshape(-1, vocab), target.reshape(-1))`. Why reshape?
+- [x] The logits $(B, n, \text{vocab})$ become $(Bn, \text{vocab})$ and the targets $(B, n)$ become $(Bn,)$, so each position counts as one classification example
+- [ ] To apply a causal mask
+- [ ] To reverse the sequence
+- [ ] To remove padding
+- [ ] Because cross-entropy needs 3-D inputs
+H: `cross_entropy` expects (examples, classes) and (examples,).
+S: Flattening batch and position makes every position a separate example; the default mean then averages the loss over all $Bn$ predictions.
+
+=== q20-034 20.4 fill 2
+Q: With batch size $64$ and sequence length $8$, how many next-token (per-position) predictions does one training step average over?
+A: 512
+H: One prediction per position per sequence.
+S: $64\times8 = 512$.
+
+=== q20-035 20.4 mcq 2
+Q: The training loop draws `torch.randint(vocab, (64, n))` fresh at every step. What is a consequence?
+- [x] The model never sees the same batch twice, so it cannot overfit to a fixed training set
+- [ ] Training becomes non-differentiable
+- [ ] The loss cannot go below $\ln10$
+- [ ] The model must use dropout
+- [ ] The targets become random
+H: An unlimited supply of fresh examples.
+S: With new random sequences every step, training data are effectively infinite; the targets are still deterministic (the reversed input), so the model must learn the actual rule.

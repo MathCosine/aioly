@@ -738,5 +738,52 @@
         "subs": []
       }
     ]
+  },
+  {
+    "n": 19,
+    "title": "Tokens and Embeddings",
+    "sections": [
+      {
+        "id": "19.1",
+        "title": "Tokenization",
+        "subs": []
+      },
+      {
+        "id": "19.2",
+        "title": "Word embeddings",
+        "subs": []
+      },
+      {
+        "id": "19.3",
+        "title": "Language models before transformers",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 20,
+    "title": "Attention and the Transformer",
+    "sections": [
+      {
+        "id": "20.1",
+        "title": "Attention",
+        "subs": []
+      },
+      {
+        "id": "20.2",
+        "title": "Multi-head attention",
+        "subs": []
+      },
+      {
+        "id": "20.3",
+        "title": "The transformer block",
+        "subs": []
+      },
+      {
+        "id": "20.4",
+        "title": "Training a transformer",
+        "subs": []
+      }
+    ]
   }
 ]

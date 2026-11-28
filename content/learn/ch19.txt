@@ -1,0 +1,144 @@
+@ref 19.1
+- Granularities: words (huge vocab, `[UNK]`), characters (long sequences), **subwords** (used everywhere).
+- BPE training: words as characters + `</w>`; repeatedly merge the most frequent adjacent pair (weighted by word counts); record merges. Encoding: apply merges in learned order.
+- Vocab grows by one symbol per merge. Typical sizes 30k–200k. Special tokens `[CLS]`, `[SEP]`, `[PAD]`, `[MASK]`, end-of-sequence.
+- Variants: byte-level BPE (GPT), WordPiece (BERT), SentencePiece unigram.
+
+```python
+pairs = Counter()
+for word, freq in vocab.items():
+    for a, b in zip(word, word[1:]):
+        pairs[(a, b)] += freq
+best = max(pairs, key=pairs.get)
+```
+
+@ref 19.2
+- One-hot $\mathbf{e}_i \in \mathbb{R}^{|V|}$: huge, all words orthogonal.
+- Embedding matrix $E \in \mathbb{R}^{|V|\times d}$; lookup row $i$ $= \mathbf{e}_i^\top E$. `nn.Embedding(V, d)`; output shape = id shape + $(d,)$. Gradient touches only looked-up rows.
+- Distributional hypothesis: similar contexts → similar meaning.
+- Skip-gram with negative sampling (centre $\mathbf{v}_c$, context $\mathbf{u}_o$, $k$ negatives):
+$$\ell = -\ln\sigma(\mathbf{u}_o^\top\mathbf{v}_c) - \sum_{j=1}^{k}\ln\sigma(-\mathbf{u}_{n_j}^\top\mathbf{v}_c).$$
+- Compare with cosine similarity (normalize, then dot). Analogies: king − man + woman ≈ queen. GloVe: $\mathbf{v}_i^\top\mathbf{u}_j + b_i + b_j \approx \log X_{ij}$.
+- Static embeddings ignore context ("bank"); transformers give contextual vectors. Tied output layer: logits $= E\mathbf{h}$.
+
+@ref 19.3
+- Chain rule: $p(w_1, \dots, w_T) = \prod_t p(w_t \mid w_{<t})$.
+- Perplexity $= \exp\big(-\frac1T\sum_t\ln p(w_t\mid w_{<t})\big)$ $= (\prod p_t)^{-1/T}$. Uniform over $V$: $V$. Perfect: $1$. Cross-entropy $H$ nats ↔ PPL $e^H$.
+- $n$-gram: condition on the last $n - 1$ words, estimate by counts; add-one smoothing $\frac{c + 1}{c_{\text{prev}} + |V|}$.
+- RNN: $\mathbf{h}_t = \tanh(W\mathbf{h}_{t-1} + U\mathbf{x}_t + \mathbf{b})$, same weights each step. BPTT multiplies by $W^\top$ (and $\tanh'$) per step → vanishing/exploding. LSTM/GRU gates help. Sequential → slow; transformers fix both.
+
+@ex 19-a 19.1 Byte-pair encoding by hand
+Corpus: `cat` ×4, `cats` ×3, `hat` ×2. Each word starts as characters plus `</w>`:
+
+| word | symbols | count |
+|---|---|---|
+| cat | `c a t </w>` | 4 |
+| cats | `c a t s </w>` | 3 |
+| hat | `h a t </w>` | 2 |
+@step
+Count every adjacent pair, weighted by word counts. How often does the most frequent pair occur?
+?num 9
+@show
+`(a, t)`: $4 + 3 + 2 = 9$. Others: `(c, a)` 7, `(t, </w>)` 6, `(t, s)` 3, `(s, </w>)` 3, `(h, a)` 2. Merge 1: `a t` → `at`.
+@step
+After merge 1 the words are `c at </w>`, `c at s </w>`, `h at </w>`. Which pair is merged next?
+?pick
+- [x] `(c, at)`, count 7
+- [ ] `(at, </w>)`, count 6
+- [ ] `(h, at)`, count 2
+@show
+`(c, at)` occurs $4 + 3 = 7$ times. Merge 2 creates `cat`.
+@step
+Now `cat </w>` ×4, `cat s </w>` ×3, `h at </w>` ×2. Count of the next merge?
+?num 4
+@show
+`(cat, </w>)`: 4; `(cat, s)` and `(s, </w>)`: 3; `(h, at)` and `(at, </w>)`: 2. Merge 3 creates `cat</w>`, a whole-word token.
+@step
+With merges `(a,t)`, `(c,at)`, `(cat,</w>)`, how is the word `cats` encoded?
+?pick
+- [ ] `cats</w>`
+- [x] `cat`, `s`, `</w>`
+- [ ] `c`, `at`, `s</w>`
+- [ ] `[UNK]`
+@show
+`c a t s </w>` → `c at s </w>` → `cat s </w>`. Merge 3 needs `cat` followed by `</w>`, which does not happen here. With more merges, `s </w>` would likely merge too.
+@wrap
+- Count pairs weighted by frequency; merge the top one; repeat.
+- Encode new words by replaying the merges in order.
+
+@ex 19-b 19.2 Embeddings are one-hot times a matrix
+A vocabulary of 3 tokens with $d = 2$:
+$$E = \begin{pmatrix}1 & 0\\ 0 & 1\\ 2 & -1\end{pmatrix}.$$
+@step
+Token id $2$ (rows numbered from $0$). Compute $\mathbf{e}_2^\top E$ with $\mathbf{e}_2 = (0, 0, 1)$. What is its first entry?
+?num 2
+@show
+The one-hot vector selects row 2: $(2, -1)$. `nn.Embedding` does this as a table lookup instead of a matrix product.
+@step
+A batch of token ids has shape $(4, 10)$ (4 sequences of 10 tokens). What is the shape of the embedded batch?
+?pick
+- [x] $(4, 10, 2)$
+- [ ] $(4, 10)$
+- [ ] $(3, 2)$
+- [ ] $(40, 3)$
+@show
+Each id becomes a vector of length $d = 2$.
+@step
+The output layer is **tied** to $E$: logits $= E\mathbf{h}$. For $\mathbf{h} = (1, 1)$, what is the logit of token 2?
+?num 1
+@show
+$E\mathbf{h} = (1, 1, 2 - 1) = (1, 1, 1)$. All three logits are equal, so the softmax gives probability $\tfrac13$ to each token.
+@wrap
+- Lookup row $i$ = one-hot $\mathbf{e}_i^\top E$.
+- With tying, the output layer reuses $E$: logit $i$ = embedding of $i$ dotted with $\mathbf{h}$.
+
+@ex 19-c 19.2 The negative-sampling loss
+Centre vector $\mathbf{v}_c = (1, 0)$, true context $\mathbf{u}_o = (2, 0)$, two negatives $\mathbf{u}_{n_1} = (0, 1)$ and $\mathbf{u}_{n_2} = (-1, 0)$.
+@step
+Positive score $\mathbf{u}_o^\top\mathbf{v}_c$?
+?num 2
+@show
+$2\cdot1 + 0\cdot0 = 2$. Its loss term is $-\ln\sigma(2) \approx 0.127$: the model already likes this pair.
+@step
+Negative scores $\mathbf{u}_{n_j}^\top\mathbf{v}_c$: $0$ and $-1$. Term for the first negative, $-\ln\sigma(-0)$? (Three decimals.)
+?num 0.693
+@show
+$-\ln\sigma(0) = \ln2 \approx 0.693$: the model cannot tell this random word apart from a real context yet.
+@step
+Term for the second negative, $-\ln\sigma(-(-1)) = -\ln\sigma(1)$? (Three decimals.)
+?num 0.313
+@show
+$\sigma(1) \approx 0.731$, so $\approx 0.313$.
+@step
+Total loss? (Three decimals.)
+?num 1.133
+@show
+$0.127 + 0.693 + 0.313 \approx 1.133$. Training raises $\mathbf{u}_o^\top\mathbf{v}_c$ and lowers the negatives' scores: logistic regression on "real or random?".
+@wrap
+- Positive pair: push $\sigma(\text{score}) \to 1$. Negatives: push $\sigma(-\text{score}) \to 1$.
+- $k$ negatives replace a softmax over the whole vocabulary.
+
+@ex 19-d 19.3 Perplexity and an RNN's memory
+@step
+A model gives the actual tokens of a 4-token text the probabilities $\tfrac12, \tfrac14, \tfrac14, \tfrac18$. Product of the probabilities: $1/c$. Enter $c$.
+?num 256
+@show
+$2\cdot4\cdot4\cdot8 = 256$.
+@step
+Perplexity $= (\prod p_t)^{-1/T}$?
+?num 4
+@show
+$256^{1/4} = 4$. Equivalent to a uniform choice among 4 tokens at each step.
+@step
+A uniform model over a vocabulary of $50{,}000$ tokens. Its perplexity?
+?num 50000
+@show
+Every $p_t = 1/50{,}000$, so the perplexity is exactly $50{,}000$: perplexity is an "effective number of choices".
+@step
+In an RNN, ignore $\tanh$ and suppose each step scales gradients by $0.9$. After $50$ steps, the factor is $0.9^{50}$. About how large? (Three decimals.)
+?num 0.005
+@show
+$0.9^{50} \approx 0.0052$. A dependency 50 tokens back gets about $0.5\%$ of the gradient signal. With $1.1$ per step it would explode to $1.1^{50} \approx 117$.
+@wrap
+- PPL = geometric-mean inverse probability; uniform over $V$ gives $V$.
+- Repeated multiplication by the same factor makes RNN gradients vanish or explode.

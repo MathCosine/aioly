@@ -1,0 +1,164 @@
+@ref 20.1
+- $\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\Big(\dfrac{QK^\top}{\sqrt{d_k}}\Big)V$; $Q$: $n\times d_k$, $K$: $m\times d_k$, $V$: $m\times d_v$; weights $n\times m$, rows sum to 1.
+- Self-attention: $Q = XW_Q$, $K = XW_K$, $V = XW_V$. Cross-attention: queries from one sequence, keys/values from another.
+- Scaling: $\operatorname{Var}(\mathbf{q}\cdot\mathbf{k}) = d_k$; without $\sqrt{d_k}$, softmax saturates and gradients vanish.
+- Causal mask: scores for $j > i$ set to $-\infty$ → weight exactly 0 (`torch.tril`). Padding mask: ignore `[PAD]`.
+- Output rows are convex combinations of value rows.
+- Cost $O(n^2d)$ time, $O(n^2)$ memory per head.
+
+```python
+def attention(Q, K, V, mask=None):
+    scores = Q @ K.transpose(-2, -1) / math.sqrt(Q.shape[-1])
+    if mask is not None:
+        scores = scores.masked_fill(~mask, float("-inf"))
+    weights = torch.softmax(scores, dim=-1)
+    return weights @ V, weights
+```
+
+@ref 20.2
+- $h$ heads, $d_k = d/h$; $\operatorname{MHA}(X) = [\text{head}_1\cdots\text{head}_h]W_O$.
+- Params with biases: $4d^2 + 4d$, independent of $h$.
+- Shapes: $(B, n, d)$ → `view(B, n, h, dk).transpose(1, 2)` → $(B, h, n, d_k)$ → attention → back to $(B, n, d)$ → $W_O$.
+- One `Linear(d, 3d)` + `chunk(3)` = three projections.
+- Without positions, self-attention is permutation-equivariant.
+
+@ref 20.3
+- Positions: sinusoids $P_{t,2i} = \sin(t/10000^{2i/d})$, $P_{t,2i+1} = \cos(\cdot)$; learned tables; rotary.
+- Pre-norm block: $X' = X + \operatorname{MHA}(\operatorname{LN}(X))$, $X'' = X' + \operatorname{FFN}(\operatorname{LN}(X'))$; FFN $= W_2\,\mathrm{GELU}(W_1\mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2$, width $4d$, per position.
+- Params ($d_{ff} = 4d$): $12d^2 + 13d$ = attention $4d^2 + 4d$ + FFN $8d^2 + 5d$ + two LNs $4d$. FFN ≈ 2/3.
+- Attention mixes positions; FFN processes each position. Residual stream + LayerNorm keep deep stacks trainable.
+- Encoder (BERT, unmasked) · decoder (GPT, causal) · encoder–decoder (T5, cross-attention).
+
+@ref 20.4
+- Token embedding + position embedding → blocks → final LN → linear head to logits $(B, n, |V|)$.
+- `F.cross_entropy(logits.reshape(-1, V), target.reshape(-1))`: every position is an example.
+- Initial loss ≈ $\ln|V|$. AdamW. Contest: attention by hand, parameter counts, shapes, $\sqrt{d_k}$, masks, positions, residual/LN, $O(n^2d)$.
+
+@ex 20-a 20.1 Attention by hand
+$$Q = \begin{pmatrix}2 & 0\\ 0 & 0\end{pmatrix},\quad K = \begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix},\quad V = \begin{pmatrix}10 & 0\\ 0 & 10\end{pmatrix},\quad d_k = 2.$$
+@step
+Row 1 of the scores $QK^\top/\sqrt2$: its first entry? (Three decimals.)
+?num 1.414
+@show
+$\mathbf{q}_1\cdot\mathbf{k}_1 = 2$, divided by $\sqrt2$: $1.414$. The second entry is $0$.
+@step
+Softmax of $(1.414, 0)$: first weight? (Three decimals.)
+?num 0.804
+@show
+$e^{1.414} \approx 4.11$; $4.11/(4.11 + 1) \approx 0.804$, and $0.196$ for the second key.
+@step
+Output row 1 $= 0.804\,\mathbf{v}_1 + 0.196\,\mathbf{v}_2$. Its first entry? (Two decimals.)
+?num 8.04
+@show
+$(8.04, 1.96)$. Query 1 mostly retrieves value 1.
+@step
+Query 2 is $(0, 0)$. What is output row 2?
+?pick
+- [x] $(5, 5)$: equal scores, equal weights, the average of the values
+- [ ] $(0, 0)$
+- [ ] $(10, 10)$
+- [ ] $(10, 0)$
+@show
+Scores $(0, 0)$ give weights $(\tfrac12, \tfrac12)$.
+
+```diagram
+emit(row(Matrix([[0.804, 0.196], [0.5, 0.5]], hl={(0, 0): "cellhl"}, cell=52, label="A (weights)", fmt=lambda v: f"{v:g}"), "×", Matrix([[10, 0], [0, 10]], cell=40, label="V"), "=", Matrix([[8.04, 1.96], [5, 5]], cell=46, label="output", fmt=lambda v: f"{v:g}")), "Each output row is a weighted average of the rows of V.")
+```
+@wrap
+- Scores → divide by $\sqrt{d_k}$ → row softmax → weighted average of values.
+
+@ex 20-b 20.1 Applying a causal mask
+Raw scaled scores for 3 tokens (rows = queries):
+$$S = \begin{pmatrix}1 & 2 & 0\\ 0 & 1 & 3\\ 2 & 0 & 1\end{pmatrix}.$$
+@step
+With a causal mask, which entries are set to $-\infty$? How many?
+?num 3
+@show
+Those above the diagonal ($j > i$): $(0, 1)$, $(0, 2)$, $(1, 2)$.
+@step
+Row 0 after masking is $(1, -\infty, -\infty)$. Its weights?
+?pick
+- [x] $(1, 0, 0)$
+- [ ] $(\tfrac13, \tfrac13, \tfrac13)$
+- [ ] $(0.27, 0.73, 0)$
+@show
+The first token can only attend to itself.
+@step
+Row 1 is $(0, 1, -\infty)$. Its second weight? (Three decimals.)
+?num 0.731
+@show
+$e/(1 + e) \approx 0.731$; the first is $0.269$. The score $3$ for the future token is ignored completely.
+
+```diagram
+emit(row(Matrix([[1, 0, 0], [0.269, 0.731, 0], [0.665, 0.09, 0.245]], hl={(0, 1): "cell", (0, 2): "cell", (1, 2): "cell", (0, 0): "cellhl", (1, 0): "cellhl", (1, 1): "cellhl", (2, 0): "cellhl", (2, 1): "cellhl", (2, 2): "cellhl"}, cell=56, label="causal attention weights", fmt=lambda v: f"{v:g}")), "Highlighted: allowed (j ≤ i). Upper triangle: exactly 0.")
+```
+@step
+Why does this let one forward pass train on every prefix of a sequence?
+?pick
+- [x] Position $i$'s output depends only on tokens $\le i$, so each position's prediction of token $i + 1$ is a valid next-token prediction
+- [ ] Because the mask doubles the batch
+- [ ] Because the softmax is linear
+@show
+The other sublayers act position by position, so no information leaks from the future. A length-$n$ sequence gives $n$ training examples at once.
+@wrap
+- Mask before softmax with $-\infty$; rows renormalize over allowed keys.
+
+@ex 20-c 20.2 Shapes and parameters of multi-head attention
+Width $d = 12$, $h = 3$ heads, a batch of $B = 2$ sequences of $n = 5$ tokens.
+@step
+Per-head dimension $d_k$?
+?num 4
+@show
+$12/3 = 4$.
+@step
+After `split`, `q` has shape $(B, h, n, d_k)$. What is the attention-weight shape per batch?
+?pick
+- [x] $(2, 3, 5, 5)$
+- [ ] $(2, 5, 5)$
+- [ ] $(2, 3, 4, 4)$
+- [ ] $(2, 5, 12)$
+@show
+Each head has its own $5\times5$ weight matrix.
+@step
+Parameters with biases ($4d^2 + 4d$)?
+?num 624
+@show
+$4\cdot144 + 48 = 624$, the same as one head of width 12. The heads split the width; they do not add parameters.
+@step
+After attention, heads are concatenated. Final output shape?
+?pick
+- [x] $(2, 5, 12)$
+- [ ] $(2, 3, 5, 4)$
+- [ ] $(2, 5, 4)$
+@show
+`transpose(1, 2).reshape(B, n, d)` concatenates the heads, then $W_O$ ($12\times12$) mixes them.
+@wrap
+- $d_k = d/h$; per-head weights $(B, h, n, n)$; params $4d^2 + 4d$.
+
+@ex 20-d 20.3 Counting a transformer block
+Pre-norm block, width $d$, feed-forward width $4d$.
+@step
+Attention parameters for $d = 8$ ($4d^2 + 4d$)?
+?num 288
+@show
+$256 + 32 = 288$.
+@step
+Feed-forward: `Linear(d, 4d)` and `Linear(4d, d)`, with biases. Parameters for $d = 8$?
+?num 552
+@show
+$(8\cdot32 + 32) + (32\cdot8 + 8) = 288 + 264 = 552 = 8d^2 + 5d$.
+@step
+Two layer norms ($\gamma$ and $\beta$ each of size $d$). Total for the block?
+?num 872
+@show
+$288 + 552 + 32 = 872 = 12d^2 + 13d$.
+@step
+For $d = 768$, which part dominates?
+?pick
+- [x] The feed-forward network, about $2/3$ of the block
+- [ ] Attention
+- [ ] Layer norms
+@show
+$8d^2 = 4{,}718{,}592$ versus $4d^2 = 2{,}359{,}296$ (plus small bias terms).
+@wrap
+- Block $= 12d^2 + 13d$; attention $4d^2 + 4d$; FFN $8d^2 + 5d$; LNs $4d$.

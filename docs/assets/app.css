@@ -795,3 +795,4 @@ body { zoom: calc(var(--z) * var(--zs)); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .top-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+@media (pointer: coarse) { .kbd { display: none; } }

@@ -1,0 +1,299 @@
+# Chapter 19 — Tokens and Embeddings
+
+=== q19-001 19.1 mcq 1
+Q: Compared with word-level tokens, what is the main **drawback** of character-level tokenization?
+- [x] Sequences become very long, and each token carries little meaning
+- [ ] Unseen words become unknown tokens
+- [ ] The vocabulary becomes enormous
+- [ ] It cannot represent punctuation
+- [ ] It needs a trained merge list
+H: How many tokens does a 10-word sentence become?
+S: Characters give a tiny vocabulary and never produce unknown tokens, but a sentence turns into dozens of tokens, and a single character says little on its own. Subwords sit in between.
+
+=== q19-002 19.1 fill 2
+Q: BPE is trained on the corpus `cat` ×4, `cats` ×3, `hat` ×2, with an end-of-word marker `</w>` appended to each word. How many times (weighted by frequency) does the most frequent adjacent pair occur?
+A: 9
+H: List the pairs in `c a t </w>`, `c a t s </w>` and `h a t </w>`, each weighted by its word's count.
+S: `(a, t)` occurs in all three words: $4 + 3 + 2 = 9$. Next come `(c, a)`: $4 + 3 = 7$; `(t, </w>)`: $4 + 2 = 6$; `(t, s)` and `(s, </w>)`: $3$; `(h, a)`: $2$. So the first merge is `a` + `t` → `at`.
+
+=== q19-003 19.1 mcq 2
+Q: Same corpus, after the first merge `a` + `t` → `at`. Which pair is merged next?
+- [x] `(c, at)`, with count $7$
+- [ ] `(at, </w>)`, with count $6$
+- [ ] `(t, s)`, with count $3$
+- [ ] `(h, at)`, with count $2$
+- [ ] `(at, s)`, with count $3$
+H: Recount pairs in `c at </w>` ×4, `c at s </w>` ×3, `h at </w>` ×2.
+S: `(c, at)`: $4 + 3 = 7$; `(at, </w>)`: $4 + 2 = 6$; `(at, s)`: $3$; `(s, </w>)`: $3$; `(h, at)`: $2$. The most frequent is `(c, at)`, creating the token `cat`.
+
+=== q19-004 19.1 mcq 2
+Q: With the learned merges `[(a, t), (c, at)]`, how is the new word `chat` tokenized?
+- [x] `c`, `h`, `at`, `</w>`
+- [ ] `chat`, `</w>`
+- [ ] `c`, `hat`, `</w>`
+- [ ] `cat`, `h`, `</w>`
+- [ ] `[UNK]`
+H: Apply the merges in learned order to `c h a t </w>`.
+S: The first merge turns `a t` into `at`: `c h at </w>`. The second needs `c` directly followed by `at`, which does not occur. No unknown token is ever needed: in the worst case a word falls back to characters.
+
+=== q19-005 19.1 fill 1
+Q: BPE starts from $26$ letters plus the end marker `</w>`. After $100$ merges, how many symbols are in the vocabulary (assuming every merge creates a new symbol)?
+A: 127
+H: Each merge adds exactly one symbol.
+S: $27 + 100 = 127$. The number of merges is the knob that sets the vocabulary size; real tokenizers use tens of thousands.
+
+=== q19-006 19.1 mcq 1
+Q: Which of these is **not** a typical special token in language models?
+- [x] `[NOUN]`
+- [ ] `[CLS]`
+- [ ] `[SEP]`
+- [ ] `[PAD]`
+- [ ] `[MASK]`
+H: Special tokens mark structure, not grammar.
+S: `[CLS]` (classification summary), `[SEP]` (separator), `[PAD]` (padding to a common length) and `[MASK]` (masked-word prediction) are reserved tokens. Parts of speech are not tokens; models learn them implicitly.
+
+=== q19-007 19.1 mcq 2
+Q: A word-level tokenizer meets the typo `recieve`. What happens?
+- [x] It becomes the unknown token `[UNK]`, losing all information about the word
+- [ ] It is split into subwords
+- [ ] It is corrected automatically
+- [ ] It is mapped to the nearest known word
+- [ ] It is split into characters
+H: Word-level vocabularies are fixed lists of whole words.
+S: Any string not in the word list maps to a single `[UNK]`. A subword tokenizer would instead produce pieces such as `rec`, `ie`, `ve`, which still carry some meaning.
+
+=== q19-008 19.1 mcq 2
+Q: When tokenizing new text with BPE, in what order are the learned merges applied?
+- [x] In the order they were learned during training
+- [ ] From the longest merged symbol to the shortest
+- [ ] In random order
+- [ ] Alphabetically
+- [ ] Only the most frequent merge is applied
+H: Look at `bpe_encode`.
+S: `bpe_encode` loops over `merges` in the order they were recorded. Later merges were learned on text where earlier ones had already been applied, so the same order must be used at encoding time.
+
+=== q19-009 19.1 mcq 1
+Q: What does this print?
+```python
+from collections import Counter
+Counter(zip("abab", "abab"[1:]))
+```
+- [x] `Counter({('a', 'b'): 2, ('b', 'a'): 1})`
+- [ ] `Counter({('a', 'b'): 1, ('b', 'a'): 1})`
+- [ ] `Counter({('a', 'b'): 2, ('b', 'a'): 2})`
+- [ ] `Counter({'a': 2, 'b': 2})`
+- [ ] `Counter({('a', 'a'): 1, ('b', 'b'): 1})`
+H: `zip` pairs each character with the next one.
+S: The adjacent pairs of `abab` are `ab`, `ba`, `ab`. This is how `bpe_train` counts pairs (weighted by word frequency).
+
+=== q19-010 19.1 mcq 2
+Q: Roughly how many tokens does a modern subword vocabulary contain?
+- [x] 30,000 to 200,000
+- [ ] About 26
+- [ ] About 256 always
+- [ ] Tens of millions
+- [ ] Exactly the number of English words
+H: Larger than an alphabet, much smaller than all word forms.
+S: The book cites typical sizes of 30,000 to 200,000. Larger vocabularies shorten sequences but enlarge the embedding and output layers.
+
+=== q19-011 19.1 mcq 2
+Q: For typical English text, how does the number of tokens compare across tokenizers?
+- [x] Characters > subwords > words
+- [ ] Words > subwords > characters
+- [ ] Subwords > characters > words
+- [ ] All three give the same count
+- [ ] Characters = subwords > words
+H: Subwords merge characters but split rare words.
+S: Every word is at least one subword, and common words are a single subword, so subword sequences are a bit longer than word sequences and much shorter than character sequences.
+
+=== q19-012 19.2 fill 2
+Q: A model has a vocabulary of $32{,}000$ tokens and embedding dimension $512$. How many parameters does its embedding matrix have, in millions (to the nearest integer)?
+A: 16
+H: The embedding matrix is $|V|\times d$.
+S: $32{,}000\times512 = 16{,}384{,}000 \approx 16$ million. Embedding and output layers are a big share of a small language model's parameters.
+
+=== q19-013 19.2 mcq 3
+Q: In one training step, a batch contains $40$ distinct token ids out of a vocabulary of $50{,}000$. Which rows of the embedding matrix get a nonzero gradient from this batch?
+- [x] Only the $40$ rows of the tokens that appear
+- [ ] All $50{,}000$ rows
+- [ ] None; embeddings are fixed
+- [ ] Only the first $40$ rows
+- [ ] Rows chosen at random
+H: A lookup is a one-hot vector times $E$.
+S: Row $i$ influences the output only when token $i$ is looked up, so all other rows have zero gradient. This is why frameworks can store embedding gradients sparsely.
+
+=== q19-014 19.2 mcq 1
+Q: What does this print?
+```python
+import torch
+import torch.nn as nn
+emb = nn.Embedding(5, 3)
+tuple(emb(torch.tensor([[1, 2], [3, 4]])).shape)
+```
+- [x] `(2, 2, 3)`
+- [ ] `(5, 3)`
+- [ ] `(2, 3)`
+- [ ] `(4, 3)`
+- [ ] `(2, 2)`
+H: Each id is replaced by a vector of length $3$.
+S: The input ids have shape $(2, 2)$ (a batch of 2 sequences of 2 tokens); each becomes a 3-vector, so the output is $(2, 2, 3)$. The weight itself has shape $(5, 3)$.
+
+=== q19-015 19.2 fill 2
+Q: Skip-gram uses a window of **one** word on each side. How many (centre, context) positive pairs come from a single 5-word sentence?
+A: 8
+H: The two end words have one neighbour each; the three middle words have two.
+S: $1 + 2 + 2 + 2 + 1 = 8$ ordered pairs, i.e. $2(n - 1)$ for $n = 5$.
+
+=== q19-016 19.2 fill 2
+Q: At initialization, every score $\mathbf{u}^\top\mathbf{v}_c$ in a skip-gram model is $0$. With $k = 3$ negative samples, the negative-sampling loss $-\ln\sigma(\mathbf{u}_o^\top\mathbf{v}_c) - \sum_{j=1}^{k}\ln\sigma(-\mathbf{u}_{n_j}^\top\mathbf{v}_c)$ equals $c\ln2$. Find $c$.
+A: 4
+H: $\sigma(0) = \tfrac12$.
+S: Each of the $1 + 3$ terms is $-\ln\tfrac12 = \ln2$, so the loss is $4\ln2$.
+
+=== q19-017 19.2 mcq 2
+Q: Why does skip-gram give each word **two** vectors, $\mathbf{v}_w$ (as a centre word) and $\mathbf{u}_w$ (as a context word)?
+- [x] A word rarely appears in its own context, so one shared vector would be pushed to have a low score with itself; separate roles avoid this
+- [ ] To double the training speed
+- [ ] Because the vocabulary has two halves
+- [ ] One vector stores the word's frequency
+- [ ] It is required by the softmax
+H: What would the score of a word with itself be with one vector?
+S: With one vector, $\mathbf{v}_w^\top\mathbf{v}_w = \|\mathbf{v}_w\|^2$ is always large, which would claim every word is its own likely neighbour. Two roles keep the objective sensible. Usually the centre vectors are kept as the embeddings.
+
+=== q19-018 19.2 mcq 1
+Q: Embeddings trained on billions of words famously satisfy which approximate analogy?
+- [x] $\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \approx \mathbf{v}_{\text{queen}}$
+- [ ] $\mathbf{v}_{\text{king}} + \mathbf{v}_{\text{queen}} \approx \mathbf{0}$
+- [ ] $\mathbf{v}_{\text{king}} \cdot \mathbf{v}_{\text{queen}} = 0$
+- [ ] $\mathbf{v}_{\text{king}} = \mathbf{v}_{\text{man}}$
+- [ ] $\|\mathbf{v}_{\text{king}}\| = 1$
+H: Directions encode relationships.
+S: The difference between "king" and "man" roughly matches that between "queen" and "woman", so vector arithmetic recovers analogies, a side effect of the distributional training.
+
+=== q19-019 19.2 mcq 2
+Q: Why can a **static** word embedding not handle "bank" in "river bank" versus "bank account"?
+- [x] Each token has one fixed vector, regardless of its context
+- [ ] Because "bank" is too frequent
+- [ ] Because embeddings ignore spelling
+- [ ] Because the vocabulary is too small
+- [ ] It can; static embeddings depend on context
+H: Static = one row of $E$ per token.
+S: Looking up row "bank" gives the same vector in both sentences. Transformers fix this: a token's final representation depends on the surrounding tokens through attention.
+
+=== q19-020 19.2 mcq 2
+Q: GloVe learns word vectors by fitting:
+- [x] $\mathbf{v}_i^\top\mathbf{u}_j + b_i + b_j \approx \log X_{ij}$ for a matrix $X$ of co-occurrence counts
+- [ ] A softmax over the whole vocabulary for every position
+- [ ] The one-hot vectors directly
+- [ ] A decision tree on word lengths
+- [ ] Character counts
+H: Global vectors, from global counts.
+S: GloVe fits dot products (plus biases) to log co-occurrence counts, giving similar vectors to skip-gram. In modern models, the embedding layer is just the first layer, trained with everything else.
+
+=== q19-021 19.2 mcq 2
+Q: A language model **ties** its input embedding matrix $E$ ($|V|\times d$) with its output layer. How are the next-token logits computed from a final hidden vector $\mathbf{h}$?
+- [x] $E\mathbf{h}$ (one score per vocabulary row)
+- [ ] $E^\top\mathbf{h}$
+- [ ] $\mathbf{h}E$
+- [ ] $E^{-1}\mathbf{h}$
+- [ ] $\|E\|\mathbf{h}$
+H: Each logit is a dot product of $\mathbf{h}$ with a token's embedding.
+S: Logit $i = E_{i,:}\mathbf{h}$, i.e. the vector $E\mathbf{h} \in \mathbb{R}^{|V|}$. Sharing $E$ saves $|V|d$ parameters and makes "similar embedding" mean "similarly likely".
+
+=== q19-022 19.3 fill 2
+Q: A language model assigns the probabilities $\tfrac12$, $\tfrac14$ and $\tfrac18$ to the three actual tokens of a held-out text. What is its perplexity on that text?
+A: 4
+H: $\text{PPL} = \exp\!\big(-\frac1T\sum_t\ln p_t\big) = \big(\prod_t p_t\big)^{-1/T}$.
+S: $\prod p_t = \frac{1}{64}$, so $\text{PPL} = 64^{1/3} = 4$: on average the model is as uncertain as a uniform choice among 4 tokens.
+
+=== q19-023 19.3 mcq 1
+Q: How does a language model factor the probability of a sequence?
+- [x] $p(w_1, \dots, w_T) = \prod_t p(w_t \mid w_1, \dots, w_{t-1})$
+- [ ] $p(w_1, \dots, w_T) = \prod_t p(w_t)$
+- [ ] $p(w_1, \dots, w_T) = \sum_t p(w_t \mid w_{t-1})$
+- [ ] $p(w_1, \dots, w_T) = p(w_T)$
+- [ ] $p(w_1, \dots, w_T) = \max_t p(w_t)$
+H: The chain rule of probability.
+S: The chain rule is exact; models differ only in how they estimate each conditional, e.g. $n$-gram models keep only the last $n - 1$ words.
+
+=== q19-024 19.3 fill 2
+Q: A bigram model is estimated by counting on the text "the cat sat on the mat the cat ate". Give $100\times\hat P(\text{cat}\mid\text{the})$, rounded to the nearest integer (no smoothing).
+A: 67
+H: Divide count("the cat") by the number of times "the" is followed by a word.
+S: "the" appears 3 times, each followed by a word: "the cat", "the mat", "the cat". So $\hat P(\text{cat}\mid\text{the}) = 2/3 \approx 0.67$.
+
+=== q19-025 19.3 mcq 2
+Q: Why do $n$-gram models need smoothing (e.g. add-one)?
+- [x] Any word pair not seen in training would otherwise get probability $0$, making the perplexity of most new texts infinite
+- [ ] To make training faster
+- [ ] To make the model causal
+- [ ] Because counts can be negative
+- [ ] To reduce the vocabulary
+H: What is $-\ln 0$?
+S: One unseen bigram gives probability $0$ to the whole sentence. Smoothing shifts a little probability to unseen events, e.g. $\frac{\text{count} + 1}{\text{count(prev)} + |V|}$.
+
+=== q19-026 19.3 mcq 2
+Q: A simple RNN updates $\mathbf{h}_t = \tanh(W\mathbf{h}_{t-1} + U\mathbf{x}_t + \mathbf{b})$. Which statement is true?
+- [x] The same $W$, $U$ and $\mathbf{b}$ are used at every time step
+- [ ] Each time step has its own weights
+- [ ] $\mathbf{h}_t$ depends only on $\mathbf{x}_t$
+- [ ] The update is linear
+- [ ] It processes all positions in parallel
+H: Weight sharing across time.
+S: Sharing parameters across steps lets an RNN read sequences of any length, but forces it to be sequential: $\mathbf{h}_t$ needs $\mathbf{h}_{t-1}$.
+
+=== q19-027 19.3 fill 3
+Q: Ignoring nonlinearities, backpropagating through an RNN multiplies the gradient's size by $0.8$ per time step. Over $30$ steps, by what factor does it shrink? Give $10{,}000\times$ that factor, rounded to the nearest integer.
+A: 12
+H: $0.8^{30} = e^{30\ln0.8}$.
+S: $0.8^{30} \approx 0.00124$, so $10{,}000\times$ is about $12$. The signal from 30 steps back is about a thousand times weaker: vanishing gradients.
+
+=== q19-028 19.3 mcq 2
+Q: What is the main practical reason RNNs are slow to train on modern hardware?
+- [x] They are sequential: step $t$ cannot start until step $t - 1$ is done, so positions cannot be processed in parallel
+- [ ] They have more parameters than transformers
+- [ ] They need character-level tokens
+- [ ] Their loss is not differentiable
+- [ ] They cannot use GPUs at all
+H: GPUs are fast at doing many things at once.
+S: The recurrence chains the time steps. Transformers compute all positions of a layer at once, which is why they can be trained on enormous corpora.
+
+=== q19-029 19.3 mcq 2
+Q: What problem do LSTMs and GRUs address?
+- [x] Vanishing and exploding gradients over long sequences, using gates that control what is kept
+- [ ] Tokenization of rare words
+- [ ] The cost of the softmax
+- [ ] Overfitting on small data
+- [ ] The need for positional encodings
+H: Gated variants of RNNs.
+S: Gates let information and gradients pass through many steps more easily. They mitigate, but do not remove, the sequential bottleneck.
+
+=== q19-030 19.3 mcq 2
+Q: What is the smallest possible perplexity, and which model achieves it?
+- [x] $1$, achieved by a model that assigns probability $1$ to every actual next token
+- [ ] $0$, for a perfect model
+- [ ] $|V|$, for a uniform model
+- [ ] $e$, for any model
+- [ ] $\tfrac12$, for a binary model
+H: Probabilities are at most $1$, so $-\ln p_t \ge 0$.
+S: The average of $-\ln p_t$ is at least $0$, so $\text{PPL} = e^{\text{avg}} \ge 1$, with equality only for perfect predictions.
+
+=== q19-031 19.3 mcq 2
+Q: A language model's average cross-entropy on test text is $2.3$ nats per token. Its perplexity is about:
+- [x] $10$
+- [ ] $2.3$
+- [ ] $5$
+- [ ] $230$
+- [ ] $0.1$
+H: Perplexity is the exponential of the average cross-entropy.
+S: $e^{2.3} \approx 9.97$: as uncertain as choosing among about 10 equally likely tokens.
+
+=== q19-032 19.2 mcq 2
+Q: How do you find the words most similar to "cat" using trained embeddings?
+- [x] Normalize the vectors to unit length and sort the other words by dot product (cosine similarity) with "cat"
+- [ ] Sort words by the length of their vectors
+- [ ] Sort by the difference of their token ids
+- [ ] Sort by word frequency
+- [ ] Sort by Euclidean distance between raw, unnormalized vectors only
+H: The book's `nearest` function.
+S: Cosine similarity ignores vector length (which often tracks word frequency) and measures direction. After normalizing, it is just the dot product, so `W @ W[idx[w]]` scores every word at once.

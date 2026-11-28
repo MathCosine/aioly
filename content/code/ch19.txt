@@ -1,0 +1,199 @@
+@code 19-bpe-train 19.1 Train byte-pair encoding
+@task
+Write `bpe_train(corpus, num_merges)` for a list of words. Represent each word as a tuple of characters plus `"</w>"`, with a `Counter` of word frequencies. Each round: count adjacent pairs weighted by frequency, pick the most frequent (ties: the pair counted first, which is what `max(pairs, key=pairs.get)` gives), record it, and merge it everywhere. Stop early if there are no pairs. Return the list of merges.
+@starter
+```python
+from collections import Counter
+
+def bpe_train(corpus, num_merges):
+    vocab = Counter(tuple(w) + ("</w>",) for w in corpus)
+    merges = []
+    # your code here
+    return merges
+```
+@tests
+```python
+# the worked example
+merges = bpe_train(["cat"] * 4 + ["cats"] * 3 + ["hat"] * 2, 3)
+check(merges, [("a", "t"), ("c", "at"), ("cat", "</w>")], "first three merges")
+```
+```python
+# the book's corpus
+corpus = ["low"] * 5 + ["lower"] * 2 + ["newest"] * 6 + ["widest"] * 3
+check(bpe_train(corpus, 4), [("e", "s"), ("es", "t"), ("est", "</w>"), ("l", "o")], "book corpus, 4 merges")
+```
+```python
+# stops when nothing is left to merge
+check(len(bpe_train(["ab"], 10)), 2, "merges for a single 2-letter word")
+```
+@hint
+To apply a merge to a word: walk `i` along the tuple; if `(word[i], word[i + 1]) == best`, append `word[i] + word[i + 1]` and skip two, else append `word[i]`. Rebuild a new `Counter`.
+@solution
+```python
+from collections import Counter
+
+def bpe_train(corpus, num_merges):
+    vocab = Counter(tuple(w) + ("</w>",) for w in corpus)
+    merges = []
+    for _ in range(num_merges):
+        pairs = Counter()
+        for word, freq in vocab.items():
+            for a, b in zip(word, word[1:]):
+                pairs[(a, b)] += freq
+        if not pairs:
+            break
+        best = max(pairs, key=pairs.get)
+        merges.append(best)
+        new = Counter()
+        for word, freq in vocab.items():
+            out, i = [], 0
+            while i < len(word):
+                if i < len(word) - 1 and (word[i], word[i + 1]) == best:
+                    out.append(word[i] + word[i + 1]); i += 2
+                else:
+                    out.append(word[i]); i += 1
+            new[tuple(out)] += freq
+        vocab = new
+    return merges
+```
+
+@code 19-bpe-encode 19.1 Encode with learned merges
+@task
+Write `bpe_encode(word, merges)`: start from the characters of `word` plus `"</w>"`, apply the merges **in order**, and return the list of tokens.
+@starter
+```python
+def bpe_encode(word, merges):
+    symbols = list(word) + ["</w>"]
+    # your code here
+    return symbols
+```
+@tests
+```python
+# worked example
+m = [("a", "t"), ("c", "at"), ("cat", "</w>")]
+check(bpe_encode("cats", m), ["cat", "s", "</w>"], "bpe_encode('cats')")
+check(bpe_encode("cat", m), ["cat</w>"], "bpe_encode('cat')")
+check(bpe_encode("chat", m), ["c", "h", "at", "</w>"], "bpe_encode('chat')")
+```
+```python
+# order matters
+check(bpe_encode("abc", [("b", "c"), ("a", "bc")]), ["abc", "</w>"], "merges (b,c) then (a,bc)")
+check(bpe_encode("abc", [("a", "bc"), ("b", "c")]), ["a", "bc", "</w>"], "merges (a,bc) then (b,c)")
+```
+@hint
+For each `(a, b)` in `merges`, rebuild `symbols` in one left-to-right pass, joining adjacent `a`, `b` into `a + b`.
+@solution
+```python
+def bpe_encode(word, merges):
+    symbols = list(word) + ["</w>"]
+    for a, b in merges:
+        out, i = [], 0
+        while i < len(symbols):
+            if i < len(symbols) - 1 and symbols[i] == a and symbols[i + 1] == b:
+                out.append(a + b); i += 2
+            else:
+                out.append(symbols[i]); i += 1
+        symbols = out
+    return symbols
+```
+
+@code 19-ns-loss 19.2 Negative-sampling loss and nearest words
+@packages numpy
+@task
+Write `ns_loss(v_c, u_o, U_neg)` returning $-\ln\sigma(\mathbf{u}_o^\top\mathbf{v}_c) - \sum_j\ln\sigma(-\mathbf{u}_{n_j}^\top\mathbf{v}_c)$, where `U_neg` holds one negative vector per row. Use `np.logaddexp(0, -t)` for $-\ln\sigma(t)$ (it never overflows). Also write `nearest(W, i, k)`: the indices of the `k` rows of `W` with the highest cosine similarity to row `i`, excluding `i`, best first.
+@starter
+```python
+import numpy as np
+
+def ns_loss(v_c, u_o, U_neg):
+    pass
+
+def nearest(W, i, k):
+    pass
+```
+@tests
+```python
+# worked example
+loss = ns_loss(np.array([1.0, 0.0]), np.array([2.0, 0.0]), np.array([[0.0, 1.0], [-1.0, 0.0]]))
+check(loss, np.logaddexp(0, -2) + np.log(2) + np.logaddexp(0, -1), "ns_loss example")
+```
+```python
+# zero vectors: (k + 1) ln 2
+check(ns_loss(np.zeros(3), np.zeros(3), np.zeros((4, 3))), 5 * np.log(2), "all scores zero, k = 4")
+```
+```python
+# huge scores do not overflow
+check(ns_loss(np.array([100.0]), np.array([100.0]), np.array([[-100.0]])), 0.0, "very confident and correct", tol=1e-6)
+```
+```python
+# nearest by cosine, ignoring length
+W = np.array([[1.0, 0.0], [10.0, 1.0], [0.0, 1.0], [-1.0, 0.0], [1.0, 1.0]])
+check(nearest(W, 0, 2), [1, 4], "nearest(W, 0, 2)")
+```
+@hint
+`ns_loss`: `np.logaddexp(0, -u_o @ v_c) + np.logaddexp(0, U_neg @ v_c).sum()`. `nearest`: normalize rows, `sims = Wn @ Wn[i]`, set `sims[i] = -np.inf`, then `list(np.argsort(-sims)[:k])`.
+@solution
+```python
+import numpy as np
+
+def ns_loss(v_c, u_o, U_neg):
+    return float(np.logaddexp(0, -u_o @ v_c) + np.logaddexp(0, U_neg @ v_c).sum())
+
+def nearest(W, i, k):
+    Wn = W / np.linalg.norm(W, axis=1, keepdims=True)
+    sims = Wn @ Wn[i]
+    sims[i] = -np.inf
+    return [int(j) for j in np.argsort(-sims, kind="stable")[:k]]
+```
+
+@code 19-bigram 19.3 A bigram model and its perplexity
+@packages numpy
+@task
+Write `bigram_model(tokens, vocab)` returning a function `p(prev, nxt)` with add-one smoothing: $\frac{c(\text{prev}, \text{nxt}) + 1}{c(\text{prev}) + |V|}$, where $c(\text{prev})$ counts how often `prev` is followed by any token. Then write `perplexity(p, tokens)` $= \exp\big(-\frac{1}{T - 1}\sum_{t\ge2}\ln p(w_{t-1}, w_t)\big)$ over the $T - 1$ bigrams of `tokens`.
+@starter
+```python
+import numpy as np
+from collections import Counter
+
+def bigram_model(tokens, vocab):
+    pass
+
+def perplexity(p, tokens):
+    pass
+```
+@tests
+```python
+# the book's example: perplexity about 4.29
+train = "the cat sat on the mat the cat ate the rat".split()
+vocab = sorted(set(train))
+p = bigram_model(train, vocab)
+check(round(perplexity(p, "the cat sat on the rat".split()), 2), 4.29, "perplexity on 'the cat sat on the rat'")
+```
+```python
+# smoothed probabilities
+check(p("the", "cat"), (2 + 1) / (4 + 7), "p(cat | the)")
+check(p("rat", "the"), 1 / 7, "p(the | rat): rat is never followed by anything")
+```
+```python
+# each conditional distribution sums to 1
+check(sum(p("the", w) for w in vocab), 1.0, "sum over next words")
+```
+@hint
+Count pairs with `Counter(zip(tokens, tokens[1:]))` and previous-word counts with `Counter(tokens[:-1])`. Return a `lambda` or inner function that uses them.
+@solution
+```python
+import numpy as np
+from collections import Counter
+
+def bigram_model(tokens, vocab):
+    pair = Counter(zip(tokens, tokens[1:]))
+    prev = Counter(tokens[:-1])
+    V = len(vocab)
+    def p(a, b):
+        return (pair[(a, b)] + 1) / (prev[a] + V)
+    return p
+
+def perplexity(p, tokens):
+    logs = [np.log(p(a, b)) for a, b in zip(tokens, tokens[1:])]
+    return float(np.exp(-np.mean(logs)))
+```

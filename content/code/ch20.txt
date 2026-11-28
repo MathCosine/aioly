@@ -1,0 +1,244 @@
+@code 20-attention 20.1 Scaled dot-product attention with a mask
+@packages numpy
+@task
+Write `attention(Q, K, V, mask=None)` in NumPy, returning `(out, weights)`. Scores are $QK^\top/\sqrt{d_k}$; where the boolean `mask` is `False`, set the score to `-np.inf`; apply a stable row-wise softmax. Also write `causal_mask(n)`, the lower-triangular boolean $n\times n$ matrix.
+@starter
+```python
+import numpy as np
+
+def causal_mask(n):
+    pass
+
+def attention(Q, K, V, mask=None):
+    pass
+```
+@tests
+```python
+# the book's example
+Q = np.array([[1.0, 0.0], [0.0, 1.0]]); K = np.array([[1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+V = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+out, A = attention(Q, K, V)
+check(np.round(A, 4), np.array([[0.4011, 0.4011, 0.1978], [0.1978, 0.4011, 0.4011]]), "weights")
+check(np.round(out, 4), np.array([[2.5933, 3.5933], [3.4067, 4.4067]]), "output")
+```
+```python
+# causal mask
+check(causal_mask(3), np.array([[True, False, False], [True, True, False], [True, True, True]]), "causal_mask(3)")
+rng = np.random.default_rng(0)
+X = rng.normal(size=(4, 8))
+out, A = attention(X, X, X, causal_mask(4))
+check(np.triu(A, 1), np.zeros((4, 4)), "weights above the diagonal")
+check(A.sum(axis=1), np.ones(4), "rows sum to 1")
+```
+```python
+# large scores do not overflow
+out, A = attention(np.array([[100.0, 100.0]]), np.array([[100.0, 100.0], [-100.0, 0.0]]), np.array([[1.0], [2.0]]))
+check(out, np.array([[1.0]]), "huge scores")
+```
+@hint
+`S = Q @ K.T / np.sqrt(Q.shape[-1])`; `S = np.where(mask, S, -np.inf)`; subtract `S.max(axis=-1, keepdims=True)` before `np.exp`. `causal_mask`: `np.tril(np.ones((n, n), dtype=bool))`.
+@solution
+```python
+import numpy as np
+
+def causal_mask(n):
+    return np.tril(np.ones((n, n), dtype=bool))
+
+def attention(Q, K, V, mask=None):
+    S = Q @ K.T / np.sqrt(Q.shape[-1])
+    if mask is not None:
+        S = np.where(mask, S, -np.inf)
+    S = S - S.max(axis=-1, keepdims=True)
+    E = np.exp(S)
+    A = E / E.sum(axis=-1, keepdims=True)
+    return A @ V, A
+```
+
+@code 20-mha 20.2 Multi-head self-attention in NumPy
+@packages numpy
+@task
+Write `mha(X, W_qkv, W_o, h)` for one sequence `X` $(n, d)$, without biases: `Q, K, V = np.split(X @ W_qkv, 3, axis=1)`; for each head $j$ use columns `j*dk:(j+1)*dk` of each, with $d_k = d/h$; run scaled dot-product attention per head; concatenate the head outputs along columns in head order; multiply by `W_o`.
+@starter
+```python
+import numpy as np
+
+def softmax_rows(S):
+    S = S - S.max(axis=1, keepdims=True)
+    E = np.exp(S)
+    return E / E.sum(axis=1, keepdims=True)
+
+def mha(X, W_qkv, W_o, h):
+    pass
+```
+@tests
+```python
+# matches a head-by-head reference
+rng = np.random.default_rng(0)
+n, d, h = 5, 12, 3
+X = rng.normal(size=(n, d)); W_qkv = rng.normal(size=(d, 3 * d)) / np.sqrt(d); W_o = rng.normal(size=(d, d)) / np.sqrt(d)
+Q, K, V = np.split(X @ W_qkv, 3, axis=1); dk = d // h
+heads = []
+for j in range(h):
+    q, k, v = Q[:, j*dk:(j+1)*dk], K[:, j*dk:(j+1)*dk], V[:, j*dk:(j+1)*dk]
+    S = q @ k.T / np.sqrt(dk); A = np.exp(S - S.max(1, keepdims=True)); A /= A.sum(1, keepdims=True)
+    heads.append(A @ v)
+check(mha(X, W_qkv, W_o, h), np.hstack(heads) @ W_o, "mha output")
+```
+```python
+# one head is plain attention
+out1 = mha(X, W_qkv, np.eye(d), 1)
+S = Q @ K.T / np.sqrt(d); A = np.exp(S - S.max(1, keepdims=True)); A /= A.sum(1, keepdims=True)
+check(out1, A @ V, "h = 1 with W_o = I")
+```
+```python
+# permutation equivariance
+perm = np.array([3, 0, 4, 1, 2])
+check(mha(X[perm], W_qkv, W_o, h), mha(X, W_qkv, W_o, h)[perm], "mha(X[perm]) = mha(X)[perm]")
+```
+@hint
+Loop over heads, slice the three matrices, compute `softmax_rows(q @ k.T / np.sqrt(dk)) @ v`, collect them, then `np.hstack(heads) @ W_o`.
+@solution
+```python
+import numpy as np
+
+def softmax_rows(S):
+    S = S - S.max(axis=1, keepdims=True)
+    E = np.exp(S)
+    return E / E.sum(axis=1, keepdims=True)
+
+def mha(X, W_qkv, W_o, h):
+    d = X.shape[1]
+    dk = d // h
+    Q, K, V = np.split(X @ W_qkv, 3, axis=1)
+    heads = []
+    for j in range(h):
+        s = slice(j * dk, (j + 1) * dk)
+        heads.append(softmax_rows(Q[:, s] @ K[:, s].T / np.sqrt(dk)) @ V[:, s])
+    return np.hstack(heads) @ W_o
+```
+
+@code 20-positional 20.3 Sinusoidal positional encodings
+@packages numpy
+@task
+Write `sinusoidal(n, d)` (with $d$ even) returning the $(n, d)$ matrix $P_{t,2i} = \sin(t/10000^{2i/d})$, $P_{t,2i+1} = \cos(t/10000^{2i/d})$ for $t = 0, \dots, n - 1$.
+@starter
+```python
+import numpy as np
+
+def sinusoidal(n, d):
+    pass
+```
+@tests
+```python
+# position 0 is (0, 1, 0, 1, ...)
+P = sinusoidal(10, 6)
+check(P[0], np.array([0.0, 1.0, 0.0, 1.0, 0.0, 1.0]), "P[0]")
+check(P.shape, (10, 6), "shape")
+```
+```python
+# first pair has frequency 1
+check(P[:, 0], np.sin(np.arange(10)), "column 0")
+check(P[:, 1], np.cos(np.arange(10)), "column 1")
+```
+```python
+# relative positions: P_t . P_{t+k} depends only on k
+P = sinusoidal(50, 16)
+check(P[3] @ P[10], P[20] @ P[27], "dot products at offset 7")
+```
+@hint
+`t = np.arange(n)[:, None]`, `freq = 1 / 10000 ** (np.arange(0, d, 2) / d)`; fill `P[:, 0::2] = np.sin(t * freq)` and `P[:, 1::2] = np.cos(t * freq)`.
+@solution
+```python
+import numpy as np
+
+def sinusoidal(n, d):
+    t = np.arange(n)[:, None]
+    freq = 1 / 10000 ** (np.arange(0, d, 2) / d)
+    P = np.zeros((n, d))
+    P[:, 0::2] = np.sin(t * freq)
+    P[:, 1::2] = np.cos(t * freq)
+    return P
+```
+
+@code 20-layernorm 20.3 Layer normalization
+@packages numpy
+@task
+Write `layer_norm(X, gamma, beta, eps=1e-5)` that normalizes **each row** of `X` (each token's features) to mean 0 and variance 1 (dividing by the number of features), then applies `gamma * xhat + beta`.
+@starter
+```python
+import numpy as np
+
+def layer_norm(X, gamma, beta, eps=1e-5):
+    mu = X.mean(axis=0)
+    var = X.var(axis=0)
+    return gamma * (X - mu) / np.sqrt(var + eps) + beta
+```
+@tests
+```python
+# rows normalized
+rng = np.random.default_rng(0)
+X = rng.normal(3, 2, size=(4, 8))
+Y = layer_norm(X, np.ones(8), np.zeros(8))
+check(Y.mean(axis=1), np.zeros(4), "row means", tol=1e-6)
+check(Y.var(axis=1), np.ones(4), "row variances", tol=1e-4)
+```
+```python
+# independent of the other rows (unlike batch norm)
+check(layer_norm(X[:1], np.ones(8), np.zeros(8)), Y[:1], "first row alone")
+```
+```python
+# scale and shift
+Z = layer_norm(X, 2 * np.ones(8), np.full(8, 5.0))
+check(Z.mean(axis=1), np.full(4, 5.0), "row means with beta = 5", tol=1e-6)
+```
+@hint
+Use `axis=1, keepdims=True` for the mean and variance.
+@solution
+```python
+import numpy as np
+
+def layer_norm(X, gamma, beta, eps=1e-5):
+    mu = X.mean(axis=1, keepdims=True)
+    var = X.var(axis=1, keepdims=True)
+    return gamma * (X - mu) / np.sqrt(var + eps) + beta
+```
+
+@code 20-params 20.3 Count a transformer's parameters
+@task
+Write `block_params(d, d_ff)` for one pre-norm block with biases (attention $4d^2 + 4d$; feed-forward `Linear(d, d_ff)` and `Linear(d_ff, d)`; two layer norms with $2d$ each), and `model_params(vocab, n_pos, d, n_layers, d_ff)` for token and position embedding tables, `n_layers` blocks, a final layer norm, and an output head **tied** to the token embeddings (no extra weights, no bias).
+@starter
+```python
+def block_params(d, d_ff):
+    pass
+
+def model_params(vocab, n_pos, d, n_layers, d_ff):
+    pass
+```
+@tests
+```python
+# 12 d^2 + 13 d when d_ff = 4 d
+check(block_params(64, 256), 12 * 64 ** 2 + 13 * 64, "block_params(64, 256)")
+check(block_params(8, 32), 872, "block_params(8, 32)")
+```
+```python
+# a small model
+check(model_params(10, 8, 64, 2, 256), 10 * 64 + 8 * 64 + 2 * 49984 + 2 * 64, "model_params(10, 8, 64, 2, 256)")
+```
+```python
+# GPT-2-small-like sizes (about 124 million)
+total = model_params(50257, 1024, 768, 12, 3072)
+check(round(total / 1e6), 124, "millions of parameters")
+```
+@hint
+Feed-forward: `d * d_ff + d_ff + d_ff * d + d`. Model: `vocab * d + n_pos * d + n_layers * block_params(d, d_ff) + 2 * d`.
+@solution
+```python
+def block_params(d, d_ff):
+    attn = 4 * d * d + 4 * d
+    ffn = d * d_ff + d_ff + d_ff * d + d
+    norms = 4 * d
+    return attn + ffn + norms
+
+def model_params(vocab, n_pos, d, n_layers, d_ff):
+    return vocab * d + n_pos * d + n_layers * block_params(d, d_ff) + 2 * d
+```
