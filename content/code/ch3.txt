@@ -1,0 +1,168 @@
+@code 3-dot-norm 3.1 Dot product and norm by hand
+@task
+Without NumPy, write `dot(u, v)` (raise `ValueError` if the lengths differ) and `norm(v)`, the Euclidean length.
+
+`dot([1, 2, 3], [4, 5, 6])` → `32`, `norm([3, 4])` → `5.0`
+@starter
+```python
+import math
+
+def dot(u, v):
+    pass
+
+def norm(v):
+    pass
+```
+@tests
+```python
+# dot
+check(dot([1, 2, 3], [4, 5, 6]), 32, "dot([1, 2, 3], [4, 5, 6])")
+```
+```python
+# norm
+check(norm([3, 4]), 5.0, "norm([3, 4])")
+check(norm([0, 0, 0]), 0.0, "norm of the zero vector")
+```
+```python
+# length mismatch raises ValueError
+try:
+    dot([1, 2], [1, 2, 3])
+    raise AssertionError("dot([1, 2], [1, 2, 3]) should raise ValueError")
+except ValueError:
+    pass
+```
+@hint
+`sum(a * b for a, b in zip(u, v))`, and `norm(v)` is `math.sqrt(dot(v, v))`.
+@solution
+```python
+import math
+
+def dot(u, v):
+    if len(u) != len(v):
+        raise ValueError("vectors must have the same length")
+    return sum(a * b for a, b in zip(u, v))
+
+def norm(v):
+    return math.sqrt(dot(v, v))
+```
+
+@code 3-cosine 3.1 Cosine similarity
+@packages numpy
+@task
+Write `cosine(u, v)` returning $\cos\theta = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$ as a Python float, using NumPy. The inputs may be lists or arrays.
+
+`cosine([3, 4], [4, 3])` → `0.96`
+@starter
+```python
+import numpy as np
+
+def cosine(u, v):
+    pass
+```
+@tests
+```python
+# example
+check(cosine([3, 4], [4, 3]), 0.96, "cosine([3, 4], [4, 3])")
+```
+```python
+# orthogonal and opposite
+check(cosine([1, 0], [0, 5]), 0.0, "orthogonal vectors")
+check(cosine([1, 2], [-2, -4]), -1.0, "opposite vectors")
+```
+```python
+# returns a float, not an array
+r = cosine(np.array([1.0, 1.0]), np.array([1.0, 0.0]))
+check(isinstance(r, float), True, "isinstance(result, float)")
+```
+@hint
+`np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v))`, wrapped in `float(...)`.
+@solution
+```python
+import numpy as np
+
+def cosine(u, v):
+    u, v = np.asarray(u, dtype=float), np.asarray(v, dtype=float)
+    return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)))
+```
+
+@code 3-matmul 3.2 Matrix multiplication from scratch
+@task
+Write `matmul(A, B)` for matrices stored as lists of rows (no NumPy). Raise `ValueError` if the inner sizes do not match.
+
+`matmul([[1, 2], [3, 4]], [[5], [6]])` → `[[17], [39]]`
+@starter
+```python
+def matmul(A, B):
+    pass
+```
+@tests
+```python
+# matrix times column
+check(matmul([[1, 2], [3, 4]], [[5], [6]]), [[17], [39]], "matmul([[1, 2], [3, 4]], [[5], [6]])")
+```
+```python
+# 2x3 times 3x2
+check(matmul([[1, 0, 2], [0, 1, 1]], [[1, 2], [3, 4], [5, 6]]), [[11, 14], [8, 10]], "2x3 @ 3x2")
+```
+```python
+# not commutative
+A, B = [[0, 1], [0, 0]], [[0, 0], [1, 0]]
+check(matmul(A, B), [[1, 0], [0, 0]], "A @ B")
+check(matmul(B, A), [[0, 0], [0, 1]], "B @ A")
+```
+```python
+# shape mismatch raises ValueError
+try:
+    matmul([[1, 2]], [[1, 2]])
+    raise AssertionError("matmul of 1x2 and 1x2 should raise ValueError")
+except ValueError:
+    pass
+```
+@hint
+Entry $(i, j)$ is the dot product of row $i$ of `A` with column $j$ of `B`: `sum(A[i][k] * B[k][j] for k in range(n))`.
+@solution
+```python
+def matmul(A, B):
+    m, n = len(A), len(A[0])
+    if len(B) != n:
+        raise ValueError("inner dimensions do not match")
+    p = len(B[0])
+    return [[sum(A[i][k] * B[k][j] for k in range(n)) for j in range(p)] for i in range(m)]
+```
+
+@code 3-rotation 3.3 Rotation matrices
+@packages numpy
+@task
+Write `rotation(theta)` returning the $2\times2$ NumPy array that rotates vectors counterclockwise by `theta` radians. Its columns are the images of $\mathbf{e}_1$ and $\mathbf{e}_2$.
+@starter
+```python
+import numpy as np
+
+def rotation(theta):
+    pass
+```
+@tests
+```python
+# rotating e1 by 90 degrees gives e2
+check(rotation(np.pi / 2) @ np.array([1.0, 0.0]), np.array([0.0, 1.0]), "rotation(pi/2) @ e1")
+```
+```python
+# rotations compose by adding angles
+a, b = 0.3, 1.1
+check(rotation(a) @ rotation(b), rotation(a + b), "rotation(a) @ rotation(b)")
+```
+```python
+# rotations preserve length (orthogonal matrix)
+R = rotation(0.7)
+check(R.T @ R, np.eye(2), "R.T @ R")
+```
+@hint
+$\begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix}$.
+@solution
+```python
+import numpy as np
+
+def rotation(theta):
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([[c, -s], [s, c]])
+```

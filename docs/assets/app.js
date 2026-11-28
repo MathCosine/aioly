@@ -230,6 +230,18 @@
     themeBtn.setAttribute("aria-label", label + " (click to change)");
   }
   themeBtn.addEventListener("click", () => applyTheme(THEMES[(THEMES.indexOf(theme) + 1) % 3]));
+  const SIZES = ["m", "l", "xl", "s"];
+  const SIZE_NAME = { s: "smaller", m: "normal", l: "larger", xl: "largest" };
+  const sizeBtn = document.getElementById("size-btn");
+  sizeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.size || "m";
+    const nxt = SIZES[(SIZES.indexOf(cur) + 1) % SIZES.length];
+    if (nxt === "m") delete document.documentElement.dataset.size;
+    else document.documentElement.dataset.size = nxt;
+    try { nxt === "m" ? localStorage.removeItem("aio-size") : localStorage.setItem("aio-size", nxt); } catch (e) { /* ignore */ }
+    sizeBtn.title = "Text size: " + SIZE_NAME[nxt];
+    toast("Text size: " + SIZE_NAME[nxt]);
+  });
   applyTheme(THEMES.includes(theme) ? theme : "auto");
 
   function updateBadge() {
@@ -936,8 +948,10 @@
   VIEWS.learn = () => {
     const [a, b] = learnParts();
     walkId = null;
+    codeId = null;
     if (a === "ex" && EX[b]) return walkView(EX[b]);
-    if (a && LEARN[a]) return learnChapterView(+a, b === "ref" ? "ref" : "ex");
+    if (a === "code" && CX[b]) return codeView(CX[b]);
+    if (a && LEARN[a]) return learnChapterView(+a, b === "ref" ? "ref" : b === "code" ? "code" : "ex");
     learnIndexView();
   };
 
@@ -949,12 +963,12 @@
           <div class="lch-m"><span class="muted small">Not written yet</span></div></div>`;
       }
       return `<a class="lch glass" href="#/learn/${n}"><div class="lch-n">Chapter ${n}</div><div class="lch-t">${esc(CH[n].title)}</div>
-        <div class="lch-m"><span class="muted small">${st.done ? `${st.done} of ${st.n} done` : plural(st.n, "example")}</span>
+        <div class="lch-m"><span class="muted small">${st.done ? `${st.done} of ${st.n} done` : plural(st.n, "example")}${codeStats(n).n ? ` · ${codeStats(n).done ? `${codeStats(n).done}/${codeStats(n).n} coded` : plural(codeStats(n).n, "exercise")}` : ""}</span>
         <span class="mbar" title="${st.done} of ${st.n} done"><i style="width:${pct(st.done, st.n)}%"></i></span></div></a>`;
     }).join("");
     app.innerHTML = `
       <div class="page-head${A()}"><div><div class="eyebrow">Learn</div><h1>Worked examples</h1>
-        <p>Step-by-step examples for each chapter, plus a one-page reference sheet. Each step asks you to try it first, then shows the working.</p></div></div>
+        <p>Step-by-step examples for each chapter, a one-page reference sheet, and coding exercises you run in the browser. Each step asks you to try it first, then shows the working.</p></div></div>
       <div class="lgrid${A()}">${cards}</div>`;
   }
 
@@ -971,7 +985,9 @@
     const d = LEARN[n];
     const st = learnChStats(n);
     let body;
-    if (tab === "ref") {
+    if (tab === "code") {
+      body = codeListHTML(n);
+    } else if (tab === "ref") {
       body = d.ref.length
         ? d.ref.map((r) => `<section class="card glass refsec${A()}"><h2><span class="tnum">${r.sec}</span>${esc(r.title)}</h2><div class="prose">${r.html}</div></section>`).join("")
         : `<section class="card glass"><div class="empty"><h3>No reference sheet yet</h3></div></section>`;
@@ -991,7 +1007,7 @@
     app.innerHTML = `<div class="learn-page">
       <div class="page-head${A()}"><div><div class="eyebrow"><a class="crumb" href="#/learn">Learn</a> · Chapter ${n}</div><h1>${esc(CH[n].title)}</h1>
         <p>${plural(st.n, "worked example")}${st.done ? `, ${st.done} done` : ""}. ${nq} practice questions.</p></div>
-        <div class="seg"><a href="#/learn/${n}" ${tab === "ex" ? 'aria-current="page"' : ""}>Examples</a><a href="#/learn/${n}/ref" ${tab === "ref" ? 'aria-current="page"' : ""}>Reference sheet</a></div>
+        <div class="seg"><a href="#/learn/${n}" ${tab === "ex" ? 'aria-current="page"' : ""}>Examples</a>${(CODE[n] || []).length ? `<a href="#/learn/${n}/code" ${tab === "code" ? 'aria-current="page"' : ""}>Code</a>` : ""}<a href="#/learn/${n}/ref" ${tab === "ref" ? 'aria-current="page"' : ""}>Reference</a></div>
       </div>
       <div class="learn-col">${body}
         <div class="learn-foot"><button class="btn" data-act="learn-practice" data-scope="ch:${n}">Practice Chapter ${n}</button></div>
@@ -1164,6 +1180,277 @@
     requestAnimationFrame(() => walkFocus(st.open));
   }
 
+  // ------------------------------------------------------------ coding exercises
+  const CODE = window.AIO_CODE || {};
+  const CX = {};
+  for (const [n, list] of Object.entries(CODE)) list.forEach((e, i) => (CX[e.id] = Object.assign(e, { ch: +n, idx: i })));
+  const KEY_C = "aio-code-v1";
+  let CP = readJSON(KEY_C, null);
+  if (!CP || typeof CP !== "object" || typeof CP.code !== "object" || !CP.code) CP = { code: {}, done: {}, tried: {} };
+  CP.done = CP.done || {};
+  CP.tried = CP.tried || {};
+  const saveC = () => writeJSON(KEY_C, CP);
+  const codeStats = (n) => { const l = CODE[n] || []; return { n: l.length, done: l.filter((e) => CP.done[e.id]).length }; };
+  let codeId = null;
+  const CS = {}; // per-exercise session state: { status, out, res, fatal, hint, sol, busy }
+  const cs = (id) => CS[id] || (CS[id] = {});
+
+  const PY_KW = new Set("False None True and as assert break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+  const PY_BI = new Set("print len range list dict set tuple int float str bool type isinstance sum min max abs sorted enumerate zip map filter round super object repr any all reversed open iter next divmod pow".split(" "));
+  const PY_TOK = /(#[^\n]*)|([rRbBfF]{0,2}(?:'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|'(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?))|(\b(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?j?|\.\d+(?:[eE][+-]?\d+)?)\b)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+  function hlPy(code) {
+    let out = "";
+    PY_TOK.lastIndex = 0;
+    let m;
+    while ((m = PY_TOK.exec(code))) {
+      const t = esc(m[0]);
+      if (m[1] !== undefined) out += `<span class="t-com">${t}</span>`;
+      else if (m[2] !== undefined) out += `<span class="t-str">${t}</span>`;
+      else if (m[3] !== undefined) out += `<span class="t-num">${t}</span>`;
+      else if (m[4] !== undefined) {
+        const w = m[4];
+        if (PY_KW.has(w)) out += `<span class="t-kw">${t}</span>`;
+        else if (PY_BI.has(w)) out += `<span class="t-bi">${t}</span>`;
+        else if (w === "self") out += `<span class="t-self">${t}</span>`;
+        else out += code[PY_TOK.lastIndex] === "(" ? `<span class="t-fn">${t}</span>` : t;
+      } else out += t;
+    }
+    return out + "\n";
+  }
+
+  function codeRow(e) {
+    const done = !!CP.done[e.id];
+    const going = !done && (CP.tried[e.id] || (CP.code[e.id] && CP.code[e.id] !== e.starter));
+    const icon = done ? `<span class="rs ok">${I.check}</span>` : going ? `<span class="rs part"><i></i></span>` : `<span class="rs skip"></span>`;
+    const meta = done ? "Solved" : going ? "Started" : plural(e.tests.length, "test");
+    return `<a class="exrow" href="#/learn/code/${e.id}">${icon}<span class="ext">${esc(e.title)}</span><span class="exm">${meta}</span><span class="exc">${I.chev}</span></a>`;
+  }
+
+  function codeListHTML(n) {
+    const list = CODE[n] || [];
+    if (!list.length) return `<section class="card glass"><div class="empty"><h3>No coding exercises for this chapter yet</h3></div></section>`;
+    const groups = [];
+    for (const e of list) {
+      let g = groups[groups.length - 1];
+      if (!g || g.sec !== e.sec) groups.push((g = { sec: e.sec, list: [] }));
+      g.list.push(e);
+    }
+    return `<section class="card glass${A()}">
+      <p class="muted small" style="margin:0 0 12px">Write Python in the browser and check it against tests. The first run downloads Python (about 10 MB), which takes a few seconds.</p>
+      ${groups.map((g) => `<div class="exgroup"><div class="exsec"><span><span class="tnum">${g.sec}</span>${esc(SEC[g.sec].title)}</span></div>${g.list.map(codeRow).join("")}</div>`).join("")}
+    </section>`;
+  }
+
+  function codeView(e) {
+    codeId = e.id;
+    const list = CODE[e.ch];
+    const nextEx = list[e.idx + 1];
+    const src = CP.code[e.id] != null ? CP.code[e.id] : e.starter;
+    const pk = e.packages.length ? e.packages.map((p) => `<span class="tag mono">${esc(p)}</span>`).join("") : "";
+    app.innerHTML = `
+      <div class="quiz learn codeview">
+        <div class="quiz-top"><a class="btn btn-sm btn-ghost back" href="#/learn/${e.ch}/code">${I.left}Chapter ${e.ch} · Code</a><span class="spacer"></span>
+          <span class="muted small num">${e.idx + 1} / ${list.length}</span></div>
+        <article class="qcard glass lintro${A()}">
+          <div class="qmeta"><span class="tag mono">§${e.sec}</span><span>${esc(SEC[e.sec].title)}</span><span style="flex:1"></span>${pk}</div>
+          <h2 class="ex-title">${esc(e.title)}</h2>
+          <div class="qtext">${e.task}</div>
+        </article>
+        <article class="qcard glass codecard${A()}">
+          <div class="ed-bar">
+            <button class="btn btn-sm" data-act="crun">Run</button>
+            <button class="btn btn-sm btn-primary" data-act="ccheck">Check<span class="kbd" style="color:inherit;opacity:.7">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}↵</span></button>
+            <span class="spacer"></span>
+            ${e.hint ? `<button class="btn btn-sm btn-ghost" data-act="chint">Hint</button>` : ""}
+            <button class="btn btn-sm btn-ghost" data-act="csol">Solution</button>
+            <button class="btn btn-sm btn-ghost" data-act="creset">Reset</button>
+          </div>
+          <div class="editor"><pre class="ed-hl" aria-hidden="true"><code>${hlPy(src)}</code></pre><textarea class="ed-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code editor">${esc(src)}</textarea></div>
+          <div id="code-res"></div>
+          <div id="code-extra"></div>
+        </article>
+        <div id="code-next">${nextEx ? "" : ""}</div>
+      </div>`;
+    const ta = app.querySelector(".ed-ta");
+    sizeEditor(ta);
+    renderCodeRes();
+    renderCodeExtra();
+  }
+
+  function sizeEditor(ta) {
+    ta.style.height = "auto";
+    ta.style.height = ta.scrollHeight + "px";
+  }
+  function syncEditor(ta) {
+    const pre = ta.previousElementSibling;
+    pre.firstElementChild.innerHTML = hlPy(ta.value);
+    sizeEditor(ta);
+    pre.scrollLeft = ta.scrollLeft;
+  }
+
+  function renderCodeRes() {
+    const box = document.getElementById("code-res");
+    if (!box || !codeId) return;
+    const e = CX[codeId];
+    const s = cs(codeId);
+    let h = "";
+    if (s.status) h += `<div class="run-status${s.busy ? " busy" : ""}">${s.busy ? `<i class="spin"></i>` : ""}${esc(s.status)}</div>`;
+    if (s.fatal) h += `<div class="panel run-err"><div class="panel-title">Could not run</div><pre class="run-out">${esc(s.fatal)}</pre></div>`;
+    if (s.out && s.out.trim()) h += `<div class="panel"><div class="panel-title">Output</div><pre class="run-out">${esc(s.out.replace(/\n+$/, ""))}</pre></div>`;
+    if (s.res && s.res.error) h += `<div class="panel run-err"><div class="panel-title">Error</div><pre class="run-out">${esc(s.res.error)}</pre></div>`;
+    if (s.res && s.res.tests && s.res.tests.length) {
+      const pass = s.res.tests.filter((t) => t[1]).length;
+      const all = pass === s.res.tests.length;
+      h += `<div class="verdict ${all ? "ok" : "bad"}"><span class="vicon">${all ? I.check : I.x}</span>${all ? "All tests passed" : `${pass} of ${s.res.tests.length} tests passed`}</div>
+        <div class="tests">${s.res.tests.map((t) => `<div class="trow2 ${t[1] ? "ok" : "bad"}"><span class="ti">${t[1] ? I.check : I.x}</span><span class="tn">${esc(t[0])}</span>${t[1] ? "" : `<pre class="tm">${esc(t[2])}</pre>`}</div>`).join("")}</div>`;
+      if (all) {
+        const nextEx = CODE[e.ch][e.idx + 1];
+        h += `<div class="qactions"><button class="btn btn-ghost" data-act="csol">${s.sol ? "Hide" : "Compare with"} the reference solution</button><span class="spacer"></span>
+          ${nextEx ? `<a class="btn btn-primary" href="#/learn/code/${nextEx.id}">Next exercise</a>` : `<a class="btn btn-primary" href="#/learn/${e.ch}/code">Back to chapter</a>`}</div>`;
+      }
+    }
+    box.innerHTML = h;
+  }
+  function renderCodeExtra() {
+    const box = document.getElementById("code-extra");
+    if (!box || !codeId) return;
+    const e = CX[codeId];
+    const s = cs(codeId);
+    box.innerHTML = (s.hint && e.hint ? `<div class="panel hint"><div class="panel-title">Hint</div><div class="prose">${e.hint}</div></div>` : "")
+      + (s.sol ? `<div class="panel"><div class="panel-title">Reference solution</div><div class="prose">${e.solution_html}</div>
+          <div class="qactions" style="margin-top:10px"><button class="btn btn-sm btn-ghost" data-act="cuse">Copy into the editor</button></div></div>` : "");
+    typeset(box);
+  }
+
+  // Python runs in a worker so a long or endless loop can be stopped.
+  let pyw = null, pyBooted = false, pyReq = 0, pyTimer = null, pyFor = null;
+  const PY_LIMIT = 15000;
+  function pyRun(mode) {
+    const e = CX[codeId];
+    if (!e) return;
+    const s = cs(e.id);
+    if (s.busy) return;
+    const ta = app.querySelector(".ed-ta");
+    const code = ta ? ta.value : CP.code[e.id] || e.starter;
+    CP.code[e.id] = code;
+    CP.tried[e.id] = Date.now();
+    saveC();
+    Object.assign(s, { busy: true, out: "", res: null, fatal: null, status: pyBooted ? "Running…" : "Loading Python (first run only, a few seconds)…", mode });
+    renderCodeRes();
+    if (!pyw) {
+      pyw = new Worker("assets/py-worker.js");
+      pyw.onmessage = onPy;
+      pyw.onerror = (ev) => pyFail("Python could not start: " + (ev.message || "network error. Check your connection and try again."));
+    }
+    pyFor = e.id;
+    s.t0 = performance.now();
+    pyw.postMessage({ id: ++pyReq, code, tests: e.tests, packages: e.packages, mode });
+  }
+  function onPy(ev) {
+    const m = ev.data;
+    if (m.id !== pyReq || !pyFor) return;
+    const s = cs(pyFor);
+    if (m.status === "boot") s.status = "Loading Python (first run only, a few seconds)…";
+    else if (m.status === "packages") s.status = `Loading ${m.detail}…`;
+    else if (m.status === "running") {
+      pyBooted = true;
+      s.status = "Running…";
+      s.t0 = performance.now();
+      clearTimeout(pyTimer);
+      pyTimer = setTimeout(pyTimeout, PY_LIMIT);
+    }
+    if (m.done) {
+      clearTimeout(pyTimer);
+      const secs = ((performance.now() - s.t0) / 1000).toFixed(2);
+      Object.assign(s, { busy: false, out: m.out, res: m.res || null, fatal: m.fatal || null, status: m.fatal ? "" : `Finished in ${secs} s` });
+      if (m.res && s.mode === "check" && !m.res.error && m.res.tests.length && m.res.tests.every((t) => t[1])) {
+        if (!CP.done[pyFor]) { CP.done[pyFor] = Date.now(); saveC(); toast("All tests passed."); }
+      }
+      pyFor = null;
+    }
+    if (codeId && s === cs(codeId)) renderCodeRes();
+  }
+  function pyTimeout() {
+    if (pyw) pyw.terminate();
+    pyw = null;
+    pyBooted = false;
+    const s = pyFor && cs(pyFor);
+    pyFor = null;
+    if (!s) return;
+    Object.assign(s, { busy: false, status: "", res: { error: `Stopped after ${PY_LIMIT / 1000} seconds. Is there an endless loop? (Python reloads on the next run.)`, tests: [] } });
+    renderCodeRes();
+  }
+  function pyFail(msg) {
+    clearTimeout(pyTimer);
+    if (pyw) pyw.terminate();
+    pyw = null;
+    pyBooted = false;
+    const s = pyFor && cs(pyFor);
+    pyFor = null;
+    if (!s) return;
+    Object.assign(s, { busy: false, status: "", fatal: msg });
+    renderCodeRes();
+  }
+
+  function edInsert(ta, text) {
+    ta.focus();
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
+    }
+  }
+  function edKey(ev) {
+    const ta = ev.target;
+    const v = ta.value;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") { ev.preventDefault(); pyRun(ev.shiftKey ? "run" : "check"); return; }
+    if (ev.key === "Tab") {
+      ev.preventDefault();
+      const ls = v.lastIndexOf("\n", a - 1) + 1;
+      if (a === b && !ev.shiftKey) { edInsert(ta, "    "); return; }
+      const le = v.indexOf("\n", b - (b > a && v[b - 1] === "\n" ? 1 : 0));
+      const end = le < 0 ? v.length : le;
+      const block = v.slice(ls, end);
+      const lines = block.split("\n");
+      const changed = ev.shiftKey ? lines.map((l) => l.replace(/^ {1,4}/, "")) : lines.map((l) => "    " + l);
+      ta.setSelectionRange(ls, end);
+      edInsert(ta, changed.join("\n"));
+      ta.setSelectionRange(ls, ls + changed.join("\n").length);
+      return;
+    }
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.altKey) {
+      ev.preventDefault();
+      const ls = v.lastIndexOf("\n", a - 1) + 1;
+      const line = v.slice(ls, a);
+      let ind = line.match(/^ */)[0];
+      if (/:\s*(#.*)?$/.test(line)) ind += "    ";
+      edInsert(ta, "\n" + ind);
+      return;
+    }
+    if (ev.key === "Backspace" && a === b && a > 0) {
+      const ls = v.lastIndexOf("\n", a - 1) + 1;
+      const before = v.slice(ls, a);
+      if (before.length && /^ +$/.test(before) && before.length % 4 === 0) {
+        ev.preventDefault();
+        ta.setSelectionRange(a - 4, a);
+        if (!document.execCommand || !document.execCommand("delete")) ta.setRangeText("", a - 4, a, "end");
+      }
+    }
+  }
+  let codeSaveTimer = null;
+  app.addEventListener("input", (ev) => {
+    const ta = ev.target;
+    if (!ta.matches || !ta.matches(".ed-ta") || !codeId) return;
+    syncEditor(ta);
+    clearTimeout(codeSaveTimer);
+    const id = codeId;
+    codeSaveTimer = setTimeout(() => { CP.code[id] = ta.value; saveC(); }, 400);
+  });
+  app.addEventListener("keydown", (ev) => { if (ev.target.matches && ev.target.matches(".ed-ta")) edKey(ev); });
+  app.addEventListener("scroll", (ev) => {
+    const ta = ev.target;
+    if (ta.matches && ta.matches(".ed-ta")) ta.previousElementSibling.scrollLeft = ta.scrollLeft;
+  }, true);
+
   // ------------------------------------------------------------ progress
   VIEWS.progress = () => {
     const all = scopeStats(LEAVES.map((l) => l.id));
@@ -1219,7 +1506,7 @@
       </div>`;
   };
   function exportData() {
-    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P, learn: L })], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P, learn: L, code: CP })], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `aio-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1245,6 +1532,11 @@
         for (const h of inc.hist || []) if (h && typeof h.t === "number" && !seen.has(h.t)) P.hist.push(h);
         P.hist.sort((a, b) => a.t - b.t);
         if (P.hist.length > 200) P.hist = P.hist.slice(-200);
+        if (obj.code && typeof obj.code.done === "object" && obj.code.done) {
+          for (const [id, t] of Object.entries(obj.code.done)) if (CX[id] && typeof t === "number" && !CP.done[id]) CP.done[id] = t;
+          if (obj.code.code && typeof obj.code.code === "object") for (const [id, c] of Object.entries(obj.code.code)) if (CX[id] && typeof c === "string" && CP.code[id] == null) CP.code[id] = c;
+          saveC();
+        }
         if (obj.learn && typeof obj.learn.done === "object" && obj.learn.done) {
           for (const [id, t] of Object.entries(obj.learn.done)) if (EX[id] && typeof t === "number" && !L.done[id]) L.done[id] = t;
           saveL();
@@ -1355,6 +1647,25 @@
       render();
     },
     lcheck() { lcheck(); },
+    crun() { pyRun("run"); },
+    ccheck() { pyRun("check"); },
+    chint() { const s = cs(codeId); s.hint = !s.hint; renderCodeExtra(); },
+    csol() { const s = cs(codeId); s.sol = !s.sol; renderCodeExtra(); renderCodeRes(); if (s.sol) document.getElementById("code-extra").scrollIntoView({ behavior: "smooth", block: "nearest" }); },
+    async creset() {
+      const ok = await confirmModal({ title: "Reset the code?", body: "Your code for this exercise is replaced by the starter code.", ok: "Reset", danger: true });
+      if (!ok) return;
+      delete CP.code[codeId];
+      saveC();
+      Object.assign(cs(codeId), { out: "", res: null, fatal: null, status: "" });
+      render();
+    },
+    async cuse() {
+      const ok = await confirmModal({ title: "Replace your code?", body: "The editor will contain the reference solution instead of your code.", ok: "Replace" });
+      if (!ok) return;
+      CP.code[codeId] = CX[codeId].solution;
+      saveC();
+      render();
+    },
     lreveal() { lreveal(); },
     lnext() { lnext(); },
     async lrestart() {
@@ -1417,10 +1728,12 @@
     export: exportData,
     import() { document.getElementById("import-file").click(); },
     async reset() {
-      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list, your session history and your worked-example progress in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
+      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list, your session history, your worked-example progress and your saved code in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
       if (!ok) return;
       P = { v: 1, q: {}, hist: [] };
       L = { done: {}, at: {} };
+      CP = { code: {}, done: {}, tried: {} };
+      saveC();
       saveP();
       saveL();
       render();

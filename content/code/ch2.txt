@@ -1,0 +1,234 @@
+@code 2-dedupe 2.4 Remove duplicates, keep order
+@task
+Write `dedupe(xs)` that returns a **new** list with repeated items removed, keeping the first occurrence of each, in the original order. Do not change `xs`.
+
+`dedupe([3, 1, 3, 2, 1])` → `[3, 1, 2]`
+@starter
+```python
+def dedupe(xs):
+    # your code here
+    pass
+```
+@tests
+```python
+# example from the task
+check(dedupe([3, 1, 3, 2, 1]), [3, 1, 2], "dedupe([3, 1, 3, 2, 1])")
+```
+```python
+# empty list
+check(dedupe([]), [], "dedupe([])")
+```
+```python
+# strings, order kept
+check(dedupe(["b", "a", "b", "c", "a"]), ["b", "a", "c"], "dedupe(['b', 'a', 'b', 'c', 'a'])")
+```
+```python
+# input list is not modified
+xs = [1, 1, 2]
+dedupe(xs)
+check(xs, [1, 1, 2], "xs after calling dedupe(xs)")
+```
+@hint
+Keep a `set` of items already seen and build a new list. `x in seen` is fast for a set.
+@solution
+```python
+def dedupe(xs):
+    seen, out = set(), []
+    for x in xs:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out
+```
+
+@code 2-word-counts 2.5 Count words
+@task
+Write `word_counts(text)` that returns a dictionary mapping each word to how many times it appears. Lower-case everything, split on whitespace, and strip the punctuation characters `.,!?` from the ends of each word. Skip empty strings.
+
+`word_counts("The cat. The hat!")` → `{"the": 2, "cat": 1, "hat": 1}`
+@starter
+```python
+def word_counts(text):
+    counts = {}
+    # your code here
+    return counts
+```
+@tests
+```python
+# example from the task
+check(word_counts("The cat. The hat!"), {"the": 2, "cat": 1, "hat": 1}, "word_counts('The cat. The hat!')")
+```
+```python
+# extra spaces and newlines
+check(word_counts("  a\nb   a  "), {"a": 2, "b": 1}, "word_counts with extra whitespace")
+```
+```python
+# a word that is only punctuation is skipped
+check(word_counts("yes ! yes?"), {"yes": 2}, "word_counts('yes ! yes?')")
+```
+```python
+# empty text
+check(word_counts(""), {}, "word_counts('')")
+```
+@hint
+`text.lower().split()` splits on any whitespace. `w.strip(".,!?")` removes those characters from both ends. Use `counts.get(w, 0) + 1`.
+@solution
+```python
+def word_counts(text):
+    counts = {}
+    for w in text.lower().split():
+        w = w.strip(".,!?")
+        if w:
+            counts[w] = counts.get(w, 0) + 1
+    return counts
+```
+
+@code 2-default-arg 2.8 Fix the default argument
+@task
+This function is supposed to return a list containing the previous tags plus a new one, but calls interfere with each other:
+
+```python
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+```
+
+Fix it so that `add_tag("a")` returns `["a"]` every time, and `add_tag("b", ["x"])` returns `["x", "b"]` **without** modifying the list passed in.
+@starter
+```python
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+```
+@tests
+```python
+# repeated calls are independent
+add_tag("a")
+check(add_tag("a"), ["a"], "second call add_tag('a')")
+```
+```python
+# with an existing list
+check(add_tag("b", ["x"]), ["x", "b"], "add_tag('b', ['x'])")
+```
+```python
+# the caller's list is not modified
+mine = ["x"]
+add_tag("b", mine)
+check(mine, ["x"], "the list passed in, after the call")
+```
+@hint
+Use `None` as the default. Inside, build a new list: `tags = [] if tags is None else list(tags)`.
+@solution
+```python
+def add_tag(tag, tags=None):
+    tags = [] if tags is None else list(tags)
+    tags.append(tag)
+    return tags
+```
+
+@code 2-running-mean 2.11 A running-mean class
+@task
+Write a class `RunningMean`:
+
+- `update(x)` adds a number and returns `self` (so calls can be chained);
+- `mean()` returns the mean of all numbers so far, or `None` if there are none;
+- `len(r)` returns how many numbers were added.
+
+Do not store all the numbers: keep only a count and a sum.
+
+`RunningMean().update(2).update(4).mean()` → `3.0`
+@starter
+```python
+class RunningMean:
+    def __init__(self):
+        pass
+
+    def update(self, x):
+        pass
+
+    def mean(self):
+        pass
+```
+@tests
+```python
+# chaining and mean
+check(RunningMean().update(2).update(4).mean(), 3.0, "RunningMean().update(2).update(4).mean()")
+```
+```python
+# empty
+check(RunningMean().mean(), None, "RunningMean().mean()")
+```
+```python
+# len
+r = RunningMean()
+for v in [1, 2, 3, 10]:
+    r.update(v)
+check(len(r), 4, "len(r) after 4 updates")
+check(r.mean(), 4.0, "mean of 1, 2, 3, 10")
+```
+@hint
+Set `self.n = 0` and `self.total = 0.0` in `__init__`. `__len__(self)` must return an int.
+@solution
+```python
+class RunningMean:
+    def __init__(self):
+        self.n = 0
+        self.total = 0.0
+
+    def update(self, x):
+        self.n += 1
+        self.total += x
+        return self
+
+    def mean(self):
+        return None if self.n == 0 else self.total / self.n
+
+    def __len__(self):
+        return self.n
+```
+
+@code 2-mean-regressor 2.11 A model with fit and predict
+@task
+Write a scikit-learn-style class `MeanRegressor` (plain Python, no NumPy):
+
+- `fit(X, y)` stores the mean of `y` in `self.mean_` and returns `self`;
+- `predict(X)` returns a list with `self.mean_` repeated once per row of `X`.
+
+`MeanRegressor().fit([[1], [2]], [3, 5]).predict([[0], [0], [0]])` → `[4.0, 4.0, 4.0]`
+@starter
+```python
+class MeanRegressor:
+    def fit(self, X, y):
+        pass
+
+    def predict(self, X):
+        pass
+```
+@tests
+```python
+# fit returns self and predict works
+m = MeanRegressor().fit([[1], [2]], [3, 5])
+check(m.predict([[0], [0], [0]]), [4.0, 4.0, 4.0], "predict on 3 rows")
+```
+```python
+# learned attribute
+m = MeanRegressor().fit([[0]] * 4, [1, 2, 3, 6])
+check(m.mean_, 3.0, "mean_")
+```
+```python
+# predict length follows X, not y
+m = MeanRegressor().fit([[0], [0]], [1, 1])
+check(len(m.predict([[9]])), 1, "len(predict([[9]]))")
+```
+@hint
+`return self` at the end of `fit` makes chaining work. `[self.mean_] * len(X)` builds the prediction list.
+@solution
+```python
+class MeanRegressor:
+    def fit(self, X, y):
+        self.mean_ = sum(y) / len(y)
+        return self
+
+    def predict(self, X):
+        return [self.mean_] * len(X)
+```

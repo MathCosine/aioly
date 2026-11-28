@@ -1,0 +1,143 @@
+@code 8-bayes 8.1 Bayes' rule for a test
+@task
+Write `posterior(prevalence, sensitivity, false_positive_rate)` returning $P(\text{condition}\mid\text{positive})$.
+
+`posterior(0.02, 0.95, 0.10)` → about `0.162`
+@starter
+```python
+def posterior(prevalence, sensitivity, false_positive_rate):
+    pass
+```
+@tests
+```python
+# example
+check(posterior(0.02, 0.95, 0.10), 0.019 / 0.117, "posterior(0.02, 0.95, 0.10)")
+```
+```python
+# a perfect test
+check(posterior(0.3, 1.0, 0.0), 1.0, "sensitivity 1, false positive rate 0")
+```
+```python
+# prevalence 1/2, symmetric errors
+check(posterior(0.5, 0.9, 0.1), 0.9, "posterior(0.5, 0.9, 0.1)")
+```
+@hint
+$P(+) = \text{sens}\cdot\text{prev} + \text{fpr}\cdot(1 - \text{prev})$, then divide $\text{sens}\cdot\text{prev}$ by it.
+@solution
+```python
+def posterior(prevalence, sensitivity, false_positive_rate):
+    tp = sensitivity * prevalence
+    fp = false_positive_rate * (1 - prevalence)
+    return tp / (tp + fp)
+```
+
+@code 8-gaussian-mle 8.4 Maximum likelihood for a Gaussian
+@packages numpy
+@task
+Write `gaussian_mle(x)` returning `(mu, var)`, the maximum-likelihood estimates for i.i.d. Gaussian data: the sample mean, and the variance that divides by $n$ (not $n - 1$). Return floats.
+@starter
+```python
+import numpy as np
+
+def gaussian_mle(x):
+    x = np.asarray(x, dtype=float)
+    return x.mean(), x.var(ddof=1)
+```
+@tests
+```python
+# small example
+check(gaussian_mle([1.0, 2.0, 6.0]), (3.0, 14 / 3), "gaussian_mle([1, 2, 6])")
+```
+```python
+# recovers the parameters on lots of data
+rng = np.random.default_rng(0)
+mu, var = gaussian_mle(rng.normal(2.0, 3.0, size=200000))
+check(round(mu, 1), 2.0, "mu rounded")
+check(abs(var - 9.0) < 0.1, True, "var close to 9")
+```
+@hint
+The MLE of the variance is `x.var()` (NumPy's default `ddof=0`).
+@solution
+```python
+import numpy as np
+
+def gaussian_mle(x):
+    x = np.asarray(x, dtype=float)
+    return float(x.mean()), float(x.var())
+```
+
+@code 8-monte-carlo 8.6 Estimate pi by simulation
+@packages numpy
+@task
+Write `estimate_pi(n, seed)` that draws $n$ points uniformly in the square $[0, 1]^2$ with `rng = np.random.default_rng(seed)` and returns $4\times$ the fraction that land inside the quarter circle $x^2 + y^2 \le 1$. Use one call `rng.uniform(size=(n, 2))` and no loops.
+@starter
+```python
+import numpy as np
+
+def estimate_pi(n, seed):
+    rng = np.random.default_rng(seed)
+    # your code here
+```
+@tests
+```python
+# close to pi for many points
+check(abs(estimate_pi(200000, 0) - np.pi) < 0.02, True, "|estimate - pi| < 0.02")
+```
+```python
+# reproducible with the same seed
+check(estimate_pi(1000, 7), estimate_pi(1000, 7), "same seed, same answer")
+```
+```python
+# uses exactly one (n, 2) draw
+rng = np.random.default_rng(5)
+P = rng.uniform(size=(100, 2))
+check(estimate_pi(100, 5), 4 * np.mean(np.sum(P ** 2, axis=1) <= 1), "matches the reference draw")
+```
+@hint
+`P = rng.uniform(size=(n, 2))`; inside = `(P ** 2).sum(axis=1) <= 1`; return `4 * inside.mean()`.
+@solution
+```python
+import numpy as np
+
+def estimate_pi(n, seed):
+    rng = np.random.default_rng(seed)
+    P = rng.uniform(size=(n, 2))
+    return float(4 * np.mean(np.sum(P ** 2, axis=1) <= 1))
+```
+
+@code 8-pandas-summary 8.7 Summarize a table with pandas
+@packages numpy pandas
+@task
+Write `team_summary(df)` for a DataFrame with columns `team` and `score` (some scores may be missing). Drop rows with a missing score, then return a DataFrame indexed by team with columns `mean` and `count`, sorted by `mean` from highest to lowest.
+@starter
+```python
+import pandas as pd
+
+def team_summary(df):
+    pass
+```
+@tests
+```python
+# example
+df = pd.DataFrame({"team": ["A", "B", "A", "B", "A", "C"], "score": [3, 5, 4, None, 8, 1]})
+out = team_summary(df)
+check(list(out.index), ["A", "B", "C"], "order of teams")
+check(out.loc["A", "mean"], 5.0, "mean for A")
+check(int(out.loc["B", "count"]), 1, "count for B (missing score dropped)")
+```
+```python
+# column names
+check(list(out.columns), ["mean", "count"], "columns")
+```
+@hint
+`df.dropna(subset=["score"]).groupby("team")["score"].agg(["mean", "count"]).sort_values("mean", ascending=False)`.
+@solution
+```python
+import pandas as pd
+
+def team_summary(df):
+    return (df.dropna(subset=["score"])
+              .groupby("team")["score"]
+              .agg(["mean", "count"])
+              .sort_values("mean", ascending=False))
+```

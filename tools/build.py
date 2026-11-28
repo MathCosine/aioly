@@ -30,6 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
 OUT = ROOT / "docs" / "data" / "questions.js"
 LEARN_OUT = ROOT / "docs" / "data" / "learn.js"
+CODE_OUT = ROOT / "docs" / "data" / "code.js"
 
 HEADER = re.compile(r"^===\s+(q\d+-\d+)\s+(\d+\.\d+(?:\.\d+)?)\s+(mcq|fill|multi)\s+([123])((?:\s+\w+)*)\s*$")
 CHOICE = re.compile(r"^- \[( |x)\] ?(.*)$")
@@ -453,6 +454,108 @@ def build_learn(outline):
     return learn, errors
 
 
+# ---------------------------------------------------------------- coding exercises
+CODE_DIR = re.compile(r"^@(code|packages|task|starter|tests|hint|solution)\b\s*(.*)$")
+FENCE = re.compile(r"^```(\w*)\s*$")
+
+
+def parse_code(path, sec_titles):
+    """Coding exercises: task, starter code, tests (one fenced block each), hint, solution.
+
+        @code 10-ols 10.2 Title
+        @packages numpy pandas
+        @task            Markdown statement
+        @starter         one ```python block
+        @tests           one ```python block per test; first line '# name'
+        @hint            Markdown
+        @solution        one ```python block
+    """
+    errors, exs = [], []
+    cur, field, in_fence, block = None, None, False, None
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        line = raw.rstrip("\n")
+        where = f"{path.name}:{lineno}"
+        f = FENCE.match(line.strip())
+        if not in_fence:
+            d = CODE_DIR.match(line)
+            if d:
+                kind, rest = d.group(1), d.group(2).strip()
+                if kind == "code":
+                    m = re.match(r"^(\d+-[a-z0-9-]+)\s+(\d+\.\d+)\s+(.+)$", rest)
+                    if not m:
+                        errors.append(f"{where}: @code needs 'id section title'")
+                        cur = None
+                        continue
+                    if m.group(2) not in sec_titles:
+                        errors.append(f"{where}: unknown section {m.group(2)}")
+                    cur = {"id": m.group(1), "sec": m.group(2), "title": m.group(3), "packages": [],
+                           "task": [], "starter": None, "tests": [], "hint": [], "solution": None, "_w": where}
+                    exs.append(cur)
+                    field = None
+                elif cur is None:
+                    errors.append(f"{where}: @{kind} before @code")
+                elif kind == "packages":
+                    cur["packages"] = rest.split()
+                else:
+                    field = kind
+                continue
+            if f and cur is not None and field in ("starter", "tests", "solution"):
+                in_fence, block = True, []
+                continue
+            if cur is not None and field in ("task", "hint"):
+                cur[field].append(line)
+            continue
+        # inside a fence
+        if line.strip() == "```" and block is not None:
+            in_fence = False
+            src = "\n".join(block)
+            if field == "tests":
+                first = block[0].strip() if block else ""
+                name = first[1:].strip() if first.startswith("#") else f"test {len(cur['tests']) + 1}"
+                cur["tests"].append([name, src])
+            else:
+                cur[field] = src
+            block = None
+            continue
+        if block is not None:
+            block.append(line)
+        elif cur is not None and field in ("task", "hint"):
+            cur[field].append(line)
+            if line.strip() == "```":
+                in_fence = False
+    out = []
+    for e in exs:
+        for k in ("starter", "solution"):
+            if not e[k]:
+                errors.append(f"{e['_w']}: missing @{k}")
+        if not e["tests"]:
+            errors.append(f"{e['_w']}: no tests")
+        task = "\n".join(e["task"]).strip()
+        if not task:
+            errors.append(f"{e['_w']}: empty @task")
+        out.append({"id": e["id"], "sec": e["sec"], "title": e["title"], "packages": e["packages"],
+                    "task": md(task), "starter": (e["starter"] or "").strip("\n") + "\n",
+                    "tests": e["tests"], "hint": md("\n".join(e["hint"]).strip()) if "".join(e["hint"]).strip() else "",
+                    "solution": (e["solution"] or "").strip("\n") + "\n",
+                    "solution_html": md("```python\n" + (e["solution"] or "") + "\n```")})
+    return out, errors
+
+
+def build_code(outline):
+    sec_titles = {s["id"]: s["title"] for c in outline for s in c["sections"]}
+    code, errors, ids = {}, [], set()
+    for path in sorted((CONTENT / "code").glob("ch*.txt")):
+        ch = int(re.search(r"ch(\d+)", path.name).group(1))
+        exs, errs = parse_code(path, sec_titles)
+        errors += errs
+        for e in exs:
+            if e["id"] in ids:
+                errors.append(f"duplicate exercise id {e['id']}")
+            ids.add(e["id"])
+        code[str(ch)] = exs
+    return code, errors
+
+
 def main():
     outline = json.loads((CONTENT / "outline.json").read_text(encoding="utf-8"))
     leaves = set()
@@ -474,6 +577,8 @@ def main():
         seen[q["id"]] = 1
     learn, lerr = build_learn(outline)
     errors += lerr
+    code, cerr = build_code(outline)
+    errors += cerr
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -490,6 +595,9 @@ def main():
                    encoding="utf-8")
     LEARN_OUT.write_text("window.AIO_LEARN = " + json.dumps(learn, ensure_ascii=False, separators=(",", ":")) + ";\n",
                          encoding="utf-8")
+    CODE_OUT.write_text("window.AIO_CODE = " + json.dumps(code, ensure_ascii=False, separators=(",", ":")) + ";\n",
+                        encoding="utf-8")
+    print(f"code: {sum(len(v) for v in code.values())} exercises")
     nex = sum(len(v["ex"]) for v in learn.values())
     print(f"learn: {len(learn)} chapters, {nex} worked examples")
     types = {}

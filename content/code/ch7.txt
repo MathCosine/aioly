@@ -1,0 +1,139 @@
+@code 7-num-grad 7.6 Numerical gradient
+@packages numpy
+@task
+Write `numerical_grad(f, x, h=1e-5)` that estimates the gradient of a scalar function `f` at the 1-D array `x` with **central** differences, one coordinate at a time:
+$$\frac{\partial f}{\partial x_i} \approx \frac{f(\mathbf{x} + h\mathbf{e}_i) - f(\mathbf{x} - h\mathbf{e}_i)}{2h}.$$
+Do not modify `x`.
+@starter
+```python
+import numpy as np
+
+def numerical_grad(f, x, h=1e-5):
+    g = np.zeros_like(x, dtype=float)
+    # your code here
+    return g
+```
+@tests
+```python
+# gradient of a quadratic
+f = lambda x: x[0] ** 2 + 3 * x[0] * x[1]
+check(numerical_grad(f, np.array([1.0, 2.0])), np.array([8.0, 3.0]), "grad of x0^2 + 3 x0 x1 at (1, 2)", tol=1e-6)
+```
+```python
+# matches the formula for ||Ax - b||^2
+rng = np.random.default_rng(0)
+A, b, x = rng.normal(size=(4, 3)), rng.normal(size=4), rng.normal(size=3)
+f = lambda x: np.sum((A @ x - b) ** 2)
+check(numerical_grad(f, x), 2 * A.T @ (A @ x - b), "compared with 2 A^T (Ax - b)", tol=1e-6)
+```
+```python
+# x is unchanged
+x = np.array([0.5, -1.0])
+x0 = x.copy()
+numerical_grad(lambda v: np.sum(v ** 3), x)
+check(x, x0, "x after the call")
+```
+@hint
+Loop over `i`; make `e = np.zeros_like(x, dtype=float); e[i] = h` and use `f(x + e)` and `f(x - e)`, which create new arrays.
+@solution
+```python
+import numpy as np
+
+def numerical_grad(f, x, h=1e-5):
+    x = np.asarray(x, dtype=float)
+    g = np.zeros_like(x)
+    for i in range(x.size):
+        e = np.zeros_like(x)
+        e[i] = h
+        g[i] = (f(x + e) - f(x - e)) / (2 * h)
+    return g
+```
+
+@code 7-sigmoid 7.4 A stable sigmoid and its derivative
+@packages numpy
+@task
+Write `sigmoid(z)` for arrays that never overflows: for $z \ge 0$ use $1/(1 + e^{-z})$ and for $z < 0$ use $e^{z}/(1 + e^{z})$. Also write `sigmoid_grad(z)` $= \sigma(z)(1 - \sigma(z))$.
+@starter
+```python
+import numpy as np
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+def sigmoid_grad(z):
+    pass
+```
+@tests
+```python
+# values
+check(sigmoid(np.array([0.0, np.log(3.0)])), np.array([0.5, 0.75]), "sigmoid([0, ln 3])")
+```
+```python
+# extreme inputs: no overflow warnings, correct limits
+import warnings
+with warnings.catch_warnings():
+    warnings.simplefilter("error")
+    s = sigmoid(np.array([-1000.0, 1000.0]))
+check(s, np.array([0.0, 1.0]), "sigmoid([-1000, 1000])")
+```
+```python
+# derivative
+check(sigmoid_grad(np.array([0.0])), np.array([0.25]), "sigmoid_grad(0)")
+z = np.array([-2.0, 0.3, 4.0]); h = 1e-6
+check(sigmoid_grad(z), (sigmoid(z + h) - sigmoid(z - h)) / (2 * h), "compared with central differences", tol=1e-6)
+```
+@hint
+`np.where` evaluates both branches, which would overflow. Instead compute `e = np.exp(-np.abs(z))` (always ≤ 1) and use `np.where(z >= 0, 1 / (1 + e), e / (1 + e))`.
+@solution
+```python
+import numpy as np
+
+def sigmoid(z):
+    z = np.asarray(z, dtype=float)
+    e = np.exp(-np.abs(z))
+    return np.where(z >= 0, 1 / (1 + e), e / (1 + e))
+
+def sigmoid_grad(z):
+    s = sigmoid(z)
+    return s * (1 - s)
+```
+
+@code 7-quad-grad 7.4 Gradient of a quadratic form
+@packages numpy
+@task
+Write `quad_grad(A, x)` returning the gradient of $f(\mathbf{x}) = \mathbf{x}^\top A\mathbf{x}$ for a square matrix $A$ that need **not** be symmetric.
+@starter
+```python
+import numpy as np
+
+def quad_grad(A, x):
+    return 2 * A @ x
+```
+@tests
+```python
+# non-symmetric example
+A = np.array([[1.0, 2.0], [0.0, 3.0]])
+check(quad_grad(A, np.array([1.0, 1.0])), np.array([4.0, 8.0]), "quad_grad(A, (1, 1))")
+```
+```python
+# symmetric case equals 2 A x
+S = np.array([[2.0, 1.0], [1.0, 3.0]]); x = np.array([0.5, -1.0])
+check(quad_grad(S, x), 2 * S @ x, "symmetric S")
+```
+```python
+# matches finite differences on a random matrix
+rng = np.random.default_rng(1)
+A = rng.normal(size=(3, 3)); x = rng.normal(size=3); h = 1e-6
+f = lambda v: v @ A @ v
+num = np.array([(f(x + h * e) - f(x - h * e)) / (2 * h) for e in np.eye(3)])
+check(quad_grad(A, x), num, "compared with central differences", tol=1e-5)
+```
+@hint
+$\nabla(\mathbf{x}^\top A\mathbf{x}) = (A + A^\top)\mathbf{x}$; it equals $2A\mathbf{x}$ only when $A$ is symmetric.
+@solution
+```python
+import numpy as np
+
+def quad_grad(A, x):
+    return (A + A.T) @ x
+```

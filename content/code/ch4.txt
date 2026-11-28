@@ -1,0 +1,167 @@
+@code 4-cramer 4.2 Solve a 2×2 system
+@task
+Write `solve2(A, b)` for a $2\times2$ system $A\mathbf{x} = \mathbf{b}$ (lists or arrays) using the determinant formula (Cramer's rule). Return a list `[x1, x2]` of floats. Raise `ValueError` if $\det A = 0$.
+
+`solve2([[2, 1], [1, 3]], [3, 5])` → `[0.8, 1.4]`
+@starter
+```python
+def solve2(A, b):
+    pass
+```
+@tests
+```python
+# example
+check(solve2([[2, 1], [1, 3]], [3, 5]), [0.8, 1.4], "solve2([[2, 1], [1, 3]], [3, 5])")
+```
+```python
+# another system
+check(solve2([[1, -1], [1, 1]], [0, 4]), [2.0, 2.0], "solve2([[1, -1], [1, 1]], [0, 4])")
+```
+```python
+# singular matrix raises ValueError
+try:
+    solve2([[1, 2], [2, 4]], [1, 2])
+    raise AssertionError("a singular matrix should raise ValueError")
+except ValueError:
+    pass
+```
+@hint
+$\det A = ad - bc$. Cramer: $x_1 = \det\begin{pmatrix}b_1 & a_{12}\\ b_2 & a_{22}\end{pmatrix}/\det A$, and similarly for $x_2$ with the second column replaced.
+@solution
+```python
+def solve2(A, b):
+    (a, c1), (c2, d) = A
+    det = a * d - c1 * c2
+    if det == 0:
+        raise ValueError("singular matrix")
+    x1 = (b[0] * d - c1 * b[1]) / det
+    x2 = (a * b[1] - c2 * b[0]) / det
+    return [x1, x2]
+```
+
+@code 4-project 4.3 Projection onto a line
+@packages numpy
+@task
+Write `project(b, a)` returning the orthogonal projection of $\mathbf{b}$ onto the line spanned by $\mathbf{a}$: $\dfrac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}\mathbf{a}$, as a NumPy array.
+@starter
+```python
+import numpy as np
+
+def project(b, a):
+    pass
+```
+@tests
+```python
+# example
+check(project([2, 3], [1, 1]), np.array([2.5, 2.5]), "project([2, 3], [1, 1])")
+```
+```python
+# residual is orthogonal to a
+b, a = np.array([1.0, 2.0, 3.0]), np.array([1.0, 0.0, 2.0])
+r = b - project(b, a)
+check(float(r @ a), 0.0, "(b - p) . a")
+```
+```python
+# projecting twice changes nothing
+p = project([4, -1], [2, 1])
+check(project(p, [2, 1]), p, "project(project(b, a), a)")
+```
+@hint
+Convert with `np.asarray(..., dtype=float)`, then `(a @ b) / (a @ a) * a`.
+@solution
+```python
+import numpy as np
+
+def project(b, a):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    return (a @ b) / (a @ a) * a
+```
+
+@code 4-gram-schmidt 4.3 Gram–Schmidt
+@packages numpy
+@task
+Write `gram_schmidt(A)` that takes a matrix with linearly independent columns and returns $Q$ of the same shape whose columns are orthonormal and span the same space: process the columns in order, subtract the projections onto the previous $\mathbf{q}$'s, then normalize.
+@starter
+```python
+import numpy as np
+
+def gram_schmidt(A):
+    A = np.asarray(A, dtype=float)
+    Q = np.zeros_like(A)
+    # your code here
+    return Q
+```
+@tests
+```python
+# columns are orthonormal
+A = np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+Q = gram_schmidt(A)
+check(Q.T @ Q, np.eye(2), "Q.T @ Q")
+```
+```python
+# first column is the normalized first column of A
+check(Q[:, 0], A[:, 0] / np.sqrt(2), "Q[:, 0]")
+```
+```python
+# same span: A = Q R with R upper triangular
+rng = np.random.default_rng(0)
+B = rng.normal(size=(5, 3))
+Q = gram_schmidt(B)
+R = Q.T @ B
+check(Q @ R, B, "Q @ (Q.T @ B)")
+check(np.tril(R, -1), np.zeros((3, 3)), "entries of R below the diagonal")
+```
+@hint
+For column $j$: start with `v = A[:, j].copy()`, then for each earlier `i` do `v -= (Q[:, i] @ A[:, j]) * Q[:, i]`, then `Q[:, j] = v / np.linalg.norm(v)`.
+@solution
+```python
+import numpy as np
+
+def gram_schmidt(A):
+    A = np.asarray(A, dtype=float)
+    Q = np.zeros_like(A)
+    for j in range(A.shape[1]):
+        v = A[:, j].copy()
+        for i in range(j):
+            v -= (Q[:, i] @ A[:, j]) * Q[:, i]
+        Q[:, j] = v / np.linalg.norm(v)
+    return Q
+```
+
+@code 4-least-squares 4.3 Least squares with the normal equations
+@packages numpy
+@task
+Write `least_squares(A, b)` that solves the normal equations $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$ with `np.linalg.solve` (not `inv`). Assume $A$ has independent columns.
+@starter
+```python
+import numpy as np
+
+def least_squares(A, b):
+    pass
+```
+@tests
+```python
+# fitting a constant gives the mean
+check(least_squares(np.ones((3, 1)), np.array([1.0, 2.0, 6.0])), np.array([3.0]), "fit a constant to 1, 2, 6")
+```
+```python
+# matches np.linalg.lstsq
+rng = np.random.default_rng(1)
+A = rng.normal(size=(20, 3)); b = rng.normal(size=20)
+check(least_squares(A, b), np.linalg.lstsq(A, b, rcond=None)[0], "compared with lstsq")
+```
+```python
+# residual is orthogonal to the columns
+x = least_squares(A, b)
+check(A.T @ (b - A @ x), np.zeros(3), "A.T @ residual")
+```
+@hint
+`np.linalg.solve(A.T @ A, A.T @ b)`.
+@solution
+```python
+import numpy as np
+
+def least_squares(A, b):
+    A, b = np.asarray(A, dtype=float), np.asarray(b, dtype=float)
+    return np.linalg.solve(A.T @ A, A.T @ b)
+```

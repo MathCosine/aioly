@@ -1,0 +1,135 @@
+@code 9-gd 9.2 Gradient descent
+@packages numpy
+@task
+Write `gradient_descent(grad, x0, lr, steps)` that runs $\mathbf{x} \leftarrow \mathbf{x} - \eta\nabla f(\mathbf{x})$ for `steps` steps from `x0` and returns the final `x` as a NumPy array. `grad` is a function returning the gradient. Do not modify `x0`.
+@starter
+```python
+import numpy as np
+
+def gradient_descent(grad, x0, lr, steps):
+    pass
+```
+@tests
+```python
+# one step on f = x^2 + 2 y^2 from (1, 1)
+grad = lambda x: np.array([2 * x[0], 4 * x[1]])
+check(gradient_descent(grad, np.array([1.0, 1.0]), 0.1, 1), np.array([0.8, 0.6]), "after 1 step")
+```
+```python
+# converges to the minimum
+check(gradient_descent(grad, np.array([1.0, 1.0]), 0.1, 200), np.zeros(2), "after 200 steps", tol=1e-8)
+```
+```python
+# diverges when lr > 2 / lambda_max (here lambda_max = 4)
+x = gradient_descent(grad, np.array([0.0, 1.0]), 0.6, 20)
+check(abs(x[1]) > 100, True, "|y| grows with lr = 0.6")
+```
+```python
+# x0 unchanged
+x0 = np.array([1.0, 1.0])
+gradient_descent(grad, x0, 0.1, 5)
+check(x0, np.array([1.0, 1.0]), "x0 after the call")
+```
+@hint
+Start with `x = np.array(x0, dtype=float)` (a copy) and write `x = x - lr * grad(x)` in the loop.
+@solution
+```python
+import numpy as np
+
+def gradient_descent(grad, x0, lr, steps):
+    x = np.array(x0, dtype=float)
+    for _ in range(steps):
+        x = x - lr * grad(x)
+    return x
+```
+
+@code 9-momentum 9.3 Momentum
+@packages numpy
+@task
+Write `momentum(grad, x0, lr, beta, steps)` using the book's update: $\mathbf{v} \leftarrow \beta\mathbf{v} + \mathbf{g}$, $\mathbf{x} \leftarrow \mathbf{x} - \eta\mathbf{v}$, starting with $\mathbf{v} = \mathbf{0}$. Return the final `x`.
+@starter
+```python
+import numpy as np
+
+def momentum(grad, x0, lr, beta, steps):
+    pass
+```
+@tests
+```python
+# constant gradient 1: three steps
+x = momentum(lambda x: np.ones_like(x), np.array([0.0]), 0.1, 0.9, 3)
+check(x, np.array([-0.561]), "three steps with g = 1")
+```
+```python
+# beta = 0 is plain gradient descent
+grad = lambda x: 2 * x
+check(momentum(grad, np.array([1.0]), 0.1, 0.0, 1), np.array([0.8]), "beta = 0, one step")
+```
+```python
+# reaches the minimum of an ill-conditioned quadratic
+grad = lambda x: np.array([1.0, 50.0]) * x
+check(momentum(grad, np.array([1.0, 1.0]), 0.02, 0.9, 500), np.zeros(2), "after 500 steps", tol=1e-6)
+```
+@hint
+`v = np.zeros_like(x)`; in the loop `v = beta * v + grad(x)` then `x = x - lr * v`.
+@solution
+```python
+import numpy as np
+
+def momentum(grad, x0, lr, beta, steps):
+    x = np.array(x0, dtype=float)
+    v = np.zeros_like(x)
+    for _ in range(steps):
+        v = beta * v + grad(x)
+        x = x - lr * v
+    return x
+```
+
+@code 9-adam 9.3 Adam
+@packages numpy
+@task
+Write `adam(grad, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8)`:
+$$\mathbf{m} \leftarrow \beta_1\mathbf{m} + (1 - \beta_1)\mathbf{g},\quad \mathbf{s} \leftarrow \beta_2\mathbf{s} + (1 - \beta_2)\mathbf{g}^2,\quad \hat{\mathbf{m}} = \frac{\mathbf{m}}{1 - \beta_1^t},\quad \hat{\mathbf{s}} = \frac{\mathbf{s}}{1 - \beta_2^t},\quad \mathbf{x} \leftarrow \mathbf{x} - \eta\frac{\hat{\mathbf{m}}}{\sqrt{\hat{\mathbf{s}}} + \epsilon}$$
+with $t = 1, 2, \dots$ Return the final `x`.
+@starter
+```python
+import numpy as np
+
+def adam(grad, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8):
+    pass
+```
+@tests
+```python
+# first step moves by about lr, whatever the gradient's size
+x = adam(lambda x: 50.0 * np.ones_like(x), np.array([0.0]), 0.01, 1)
+check(x, np.array([-0.01]), "one step with g = 50", tol=1e-6)
+```
+```python
+# per-coordinate scaling: both coordinates move by about lr
+x = adam(lambda x: np.array([1000.0, 0.001]), np.array([0.0, 0.0]), 0.1, 1)
+check(x, np.array([-0.1, -0.1]), "one step with very different gradients", tol=1e-4)
+```
+```python
+# minimizes a quadratic
+x = adam(lambda x: 2 * (x - 3), np.array([0.0]), 0.1, 2000)
+check(x, np.array([3.0]), "minimizer of (x - 3)^2", tol=1e-3)
+```
+@hint
+Keep `m` and `s` as zero arrays; inside `for t in range(1, steps + 1):` update them, compute the bias-corrected versions with `b1 ** t` and `b2 ** t`, then step.
+@solution
+```python
+import numpy as np
+
+def adam(grad, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8):
+    x = np.array(x0, dtype=float)
+    m = np.zeros_like(x)
+    s = np.zeros_like(x)
+    for t in range(1, steps + 1):
+        g = grad(x)
+        m = b1 * m + (1 - b1) * g
+        s = b2 * s + (1 - b2) * g * g
+        mh = m / (1 - b1 ** t)
+        sh = s / (1 - b2 ** t)
+        x = x - lr * mh / (np.sqrt(sh) + eps)
+    return x
+```
