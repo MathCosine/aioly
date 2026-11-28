@@ -1,0 +1,579 @@
+# Chapter 12 — Support Vector Machines and Kernels
+
+=== q12-001 12.1 fill 1
+Q: What is the distance from the point $(3, 4)$ to the line $3x_1 + 4x_2 - 5 = 0$?
+A: 4
+H: $|\mathbf{w}^\top\mathbf{x}_0 + b| / \|\mathbf{w}\|$.
+S: $\mathbf{w} = (3, 4)$, $\|\mathbf{w}\| = 5$. $\mathbf{w}^\top\mathbf{x}_0 + b = 9 + 16 - 5 = 20$. Distance $= 20/5 = 4$.
+
+=== q12-002 12.1 mcq 1
+Q: Why is $\mathbf{w}$ perpendicular to the hyperplane $\{\mathbf{x} : \mathbf{w}^\top\mathbf{x} + b = 0\}$?
+- [x] For any two points on it, $\mathbf{w}^\top(\mathbf{x}_1 - \mathbf{x}_2) = 0$, so $\mathbf{w}$ is orthogonal to every direction within the hyperplane
+- [ ] Because $\|\mathbf{w}\| = 1$
+- [ ] Because $b = 0$
+- [ ] Because $\mathbf{w}$ lies in the hyperplane
+- [ ] It is only perpendicular when the data are separable
+H: Subtract the equations for two points on the hyperplane.
+S: $\mathbf{w}^\top\mathbf{x}_1 + b = 0$ and $\mathbf{w}^\top\mathbf{x}_2 + b = 0$ give $\mathbf{w}^\top(\mathbf{x}_1 - \mathbf{x}_2) = 0$. Every vector lying in the hyperplane is such a difference, so $\mathbf{w}$ is a normal vector.
+
+=== q12-003 12.1 mcq 2
+Q: The hyperplane $x_1 + x_2 - 1 = 0$ (so $\mathbf{w} = (1, 1)$, $b = -1$) separates the points $(2, 2)$ and $(3, 1)$ (label $+1$) from $(0, 0)$ (label $-1$). What is its margin, the distance to the closest point?
+- [x] $1/\sqrt{2} \approx 0.71$
+- [ ] $1$
+- [ ] $3/\sqrt 2$
+- [ ] $\sqrt 2$
+- [ ] $0.5$
+H: Compute $y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ for each point, take the minimum, divide by $\|\mathbf{w}\|$.
+S: $y_i(\mathbf{w}^\top\mathbf{x}_i + b)$: $(2, 2)$: $3$; $(3, 1)$: $3$; $(0, 0)$: $-1\cdot(-1) = 1$. Minimum $1$, and $\|\mathbf{w}\| = \sqrt 2$, so the margin is $1/\sqrt2$, set by the point $(0, 0)$.
+
+=== q12-004 12.1 mcq 2
+Q: Replacing $(\mathbf{w}, b)$ by $(5\mathbf{w}, 5b)$ changes:
+- [x] Neither the hyperplane nor its geometric margin
+- [ ] The hyperplane but not the margin
+- [ ] The margin but not the hyperplane
+- [ ] Both
+- [ ] Only the labels
+H: Distance $= |\mathbf{w}^\top\mathbf{x} + b|/\|\mathbf{w}\|$.
+S: The zero set of $5(\mathbf{w}^\top\mathbf{x} + b)$ is the same, and in the distance formula the factor $5$ cancels. This freedom is why the SVM can fix the scale by requiring $\min_i y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$; then the margin is $1/\|\mathbf{w}\|$.
+
+=== q12-005 12.1 mcq 2
+Q: With the scaling $\min_i y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$, why does maximizing the margin become **minimizing $\tfrac12\|\mathbf{w}\|^2$**?
+- [x] The margin is $1/\|\mathbf{w}\|$, which is largest when $\|\mathbf{w}\|$, equivalently $\tfrac12\|\mathbf{w}\|^2$, is smallest
+- [ ] Because $\|\mathbf{w}\|^2$ is the number of errors
+- [ ] Because the margin equals $\|\mathbf{w}\|^2$
+- [ ] Because squaring makes the problem non-convex
+- [ ] Because $b$ must be zero
+H: Maximize $1/\|\mathbf{w}\|$.
+S: Maximizing $1/\|\mathbf{w}\|$ is minimizing $\|\mathbf{w}\|$; squaring and halving keeps the same minimizer and gives a smooth convex quadratic. With the scaling written as constraints $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1$, the result is a quadratic program.
+
+=== q12-006 12.1 multi 2
+Q: Which statements about the hard-margin SVM $\min \tfrac12\|\mathbf{w}\|^2$ s.t. $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1$ are true? Select all that apply.
+- [x] It is a convex quadratic program
+- [x] It has no feasible point if the data are not linearly separable
+- [x] Points with $y_i(\mathbf{w}^\top\mathbf{x}_i + b) > 1$ at the optimum could be removed without changing the solution
+- [ ] Every training point lies exactly on the margin
+- [ ] Its objective counts training errors
+H: Look at the objective and constraint types; think about which constraints are active.
+S: A convex quadratic objective with linear constraints is a convex QP. If no hyperplane separates the classes, no $(\mathbf{w}, b)$ satisfies all constraints. Constraints that are not active at the optimum can be dropped without changing it, so only points on the margin matter.
+
+=== q12-007 12.1 mcq 2
+Q: One-dimensional data: $x = 0$ with label $-1$ and $x = 4$ with label $+1$. What is the hard-margin solution $(w, b)$?
+- [x] $w = 0.5$, $b = -1$
+- [ ] $w = 1$, $b = -2$
+- [ ] $w = 0.25$, $b = -0.5$
+- [ ] $w = 2$, $b = -4$
+- [ ] $w = 0.5$, $b = -2$
+H: The boundary is midway, and both points sit exactly on the margin: $y_i(wx_i + b) = 1$.
+S: $y(w\cdot 0 + b) = -b = 1$ gives $b = -1$, and $4w + b = 1$ gives $w = 0.5$. The boundary $0.5x - 1 = 0$ is at $x = 2$, midway, with margin $1/|w| = 2$. The choice $(1, -2)$ gives the same boundary but violates the scaling $\min_i y_i(wx_i + b) = 1$.
+
+=== q12-008 12.1 fill 3
+Q: Hard-margin SVM on three points: $(0, 0)$ with label $-1$; $(2, 0)$ and $(0, 2)$ with label $+1$. Give $100\times(\text{margin})^2$.
+A: 50
+H: The constraints are $-b \ge 1$, $2w_1 + b \ge 1$, $2w_2 + b \ge 1$. Minimize $w_1^2 + w_2^2$.
+S: From $-b \ge 1$: $b \le -1$, so $w_1 \ge (1 - b)/2 \ge 1$ and $w_2 \ge 1$. Thus $\|\mathbf{w}\|^2 \ge 2$, achieved by $\mathbf{w} = (1, 1)$, $b = -1$. The boundary is $x_1 + x_2 = 1$, all three points are on the margin, and the margin is $1/\|\mathbf{w}\| = 1/\sqrt2$. So margin$^2 = 0.5$ and the answer is $50$.
+
+=== q12-009 12.1 mcq 1
+Q: In the SVM chapter, labels and predictions are written as:
+- [x] $y_i \in \{-1, +1\}$ and $\hat y = \operatorname{sign}(\mathbf{w}^\top\mathbf{x} + b)$
+- [ ] $y_i \in \{0, 1\}$ and $\hat y = \sigma(\mathbf{w}^\top\mathbf{x} + b)$
+- [ ] $y_i \in \{0, 1\}$ and $\hat y = \mathbb{1}[\mathbf{w}^\top\mathbf{x} + b \ge 0.5]$
+- [ ] $y_i \in \mathbb{R}$ and $\hat y = \mathbf{w}^\top\mathbf{x} + b$
+- [ ] $y_i \in \{1, 2\}$ and $\hat y = \arg\max$
+H: The margin $y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ needs a sign.
+S: With $\pm1$ labels, $y_i(\mathbf{w}^\top\mathbf{x}_i + b) > 0$ means "correct side" for both classes in one expression, which makes the constraints and the hinge loss compact.
+
+=== q12-010 12.1 mcq 2
+Q: Why prefer the **widest**-margin separating hyperplane over any other separating one?
+- [x] It is robust to small perturbations of the data and comes with better generalization guarantees
+- [ ] It always has zero test error
+- [ ] It is the only hyperplane with zero training error
+- [ ] It makes the problem non-convex
+- [ ] It uses every training point equally
+H: Picture a boundary that grazes a training point versus one far from all of them.
+S: Many hyperplanes may separate the training data. One that passes close to a training point will misclassify slightly perturbed copies of it. The widest margin keeps the boundary as far as possible from every point, which is more robust, and wider margins come with better generalization bounds.
+
+=== q12-011 12.2 fill 2
+Q: Four points have margins $m_i = y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ of $2,\ 0.5,\ -1,\ 1$. Give $10\times$ their total hinge loss $\sum_i\max(0, 1 - m_i)$.
+A: 25
+H: The hinge is zero once $m \ge 1$.
+S: $\max(0, -1) = 0$; $\max(0, 0.5) = 0.5$; $\max(0, 2) = 2$; $\max(0, 0) = 0$. Total $2.5$, so $10\times$ is $25$.
+
+=== q12-012 12.2 mcq 1
+Q: In the soft-margin SVM, for fixed $(\mathbf{w}, b)$, what is the optimal slack $\xi_i$?
+- [x] $\max\big(0,\ 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b)\big)$
+- [ ] $1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b)$, even if negative
+- [ ] $0$ always
+- [ ] $C$
+- [ ] $|y_i - \mathbf{w}^\top\mathbf{x}_i - b|$
+H: $\xi_i$ must satisfy two lower bounds, and the objective wants it small.
+S: The constraints are $\xi_i \ge 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ and $\xi_i \ge 0$, and the objective adds $C\xi_i$, so $\xi_i$ sits at the larger lower bound. Substituting gives the hinge-loss form of the SVM.
+
+=== q12-013 12.2 mcq 2
+Q: How does the hinge loss $\max(0, 1 - m)$ differ from the logistic loss $\ln(1 + e^{-m})$, as functions of the margin $m$?
+- [x] The hinge loss is exactly zero for $m \ge 1$; the logistic loss is positive for every $m$
+- [ ] The hinge loss is differentiable everywhere; the logistic loss is not
+- [ ] The logistic loss is zero for $m \ge 1$
+- [ ] Only the logistic loss is convex
+- [ ] They are identical up to a constant
+H: Evaluate both at $m = 3$.
+S: Both are convex and roughly linear for very negative $m$. But the hinge loss stops at $0$ once a point is correctly classified with margin at least $1$, while the logistic loss keeps decreasing toward $0$ without reaching it. Points with zero hinge loss have no influence on the SVM, which is where support-vector sparsity comes from.
+
+=== q12-014 12.2 multi 2
+Q: Which statements about the hinge loss $h(m) = \max(0, 1 - m)$ are true? Select all that apply.
+- [x] It is convex
+- [x] $h(m) \ge \mathbb{1}[m \le 0]$ for every $m$
+- [x] It is not differentiable at $m = 1$
+- [ ] It is zero for every correctly classified point
+- [ ] It is bounded above by $1$
+H: A correctly classified point has $m > 0$, but is that enough?
+S: The maximum of two linear functions is convex. For $m \le 0$, $h(m) \ge 1$, and it is always $\ge 0$, so it upper-bounds the 0–1 loss. The kink is at $m = 1$.
+
+- A correctly classified point with $0 < m < 1$ (inside the margin) still has positive loss.
+- For $m \to -\infty$, $h$ grows without bound.
+
+=== q12-015 12.2 mcq 2
+Q: In a soft-margin SVM, **decreasing** $C$ tends to:
+- [x] Widen the margin and allow more violations: higher bias, lower variance
+- [ ] Narrow the margin and allow fewer violations
+- [ ] Remove the need for a kernel
+- [ ] Increase the variance
+- [ ] Have no effect unless the data are separable
+H: $C$ multiplies the violation penalty.
+S: With small $C$, violations are cheap compared with $\tfrac12\|\mathbf{w}\|^2$, so the optimizer prefers small $\|\mathbf{w}\|$ (a wide margin) even if more points end up inside it. That is a more rigid, higher-bias model. $C$ plays the role of $1/\lambda$ in ridge.
+
+=== q12-016 12.2 mcq 3
+Q: At the soft-margin optimum, a training point has margin $m = y(\mathbf{w}^\top\mathbf{x} + b) = 0.4$. What are its slack and position?
+- [x] $\xi = 0.6$; it is on the correct side of the boundary but inside the margin
+- [ ] $\xi = 0.4$; it is misclassified
+- [ ] $\xi = 0$; it is beyond the margin
+- [ ] $\xi = 1.4$; it is misclassified
+- [ ] $\xi = 0.6$; it is misclassified
+H: $\xi = \max(0, 1 - m)$. Misclassified means $m < 0$.
+S: $\xi = 1 - 0.4 = 0.6$. Since $m > 0$, the sign is right; since $m < 1$, it lies between the boundary and its margin hyperplane. In general: $\xi = 0$ on or beyond the margin, $0 < \xi \le 1$ inside the margin but correct (or on the boundary at $\xi = 1$), $\xi > 1$ misclassified.
+
+=== q12-017 12.2 fill 2
+Q: An SVM has $\mathbf{w} = (1, 0)$, $b = 0$, $C = 2$. The data are $(2, 1)$ and $(0.5, 0)$ with label $+1$, and $(-1, 3)$ and $(0.5, -1)$ with label $-1$. Give $10\times$ the objective $\tfrac12\|\mathbf{w}\|^2 + C\sum_i \max(0, 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b))$.
+A: 45
+H: Only the first coordinate matters for $\mathbf{w}^\top\mathbf{x}$.
+S: Margins: $(2, 1)$: $2$; $(0.5, 0)$: $0.5$; $(-1, 3)$: $-1\cdot(-1) = 1$; $(0.5, -1)$: $-1\cdot 0.5 = -0.5$. Hinge losses: $0, 0.5, 0, 1.5$, sum $2$. Objective $= \tfrac12 + 2\cdot 2 = 4.5$, so $10\times$ is $45$.
+
+=== q12-018 12.2 mcq 2
+Q: In the book's `svm_subgradient`, which points contribute to `grad_w` beyond the regularization term `w`?
+- [x] Only points with margin `y * (X @ w + b) < 1`
+- [ ] All points
+- [ ] Only misclassified points
+- [ ] Only points with margin exactly $1$
+- [ ] Only the support vectors of the final solution
+H: Look at the mask `active`.
+S: `active = margins < 1` selects points with positive hinge loss; for them the hinge's gradient in $\mathbf{w}$ is $-y_i\mathbf{x}_i$. Points with margin $\ge 1$ have zero loss and zero (sub)gradient. At exactly $m = 1$ the book picks the subgradient $0$.
+
+=== q12-019 12.2 mcq 2
+Q: Starting from $\mathbf{w} = \mathbf{0}$, $b = 0$, every margin is $0 < 1$. With $C = 1$ and data $\mathbf{x}_1 = (1, 2)$, $y_1 = +1$ and $\mathbf{x}_2 = (3, 0)$, $y_2 = -1$, what is the first subgradient `grad_w`?
+- [x] $(2, -2)$
+- [ ] $(-2, 2)$
+- [ ] $(4, 2)$
+- [ ] $(0, 0)$
+- [ ] $(-4, -2)$
+H: `grad_w = w - C * sum(y_i x_i)` over active points.
+S: $\sum_i y_i\mathbf{x}_i = (1, 2) - (3, 0) = (-2, 2)$, so `grad_w` $= \mathbf{0} - (-2, 2) = (2, -2)$. The step $\mathbf{w} \leftarrow \mathbf{w} - \eta\,\text{grad}$ moves $\mathbf{w}$ toward $(-2, 2)$, i.e. toward the positive point and away from the negative one.
+
+=== q12-020 12.2 mcq 2
+Q: The soft-margin objective $\tfrac12\|\mathbf{w}\|^2 + C\sum_i \text{hinge}_i$ can be read as regularized empirical risk minimization. Which role does $C$ play?
+- [x] Like $1/\lambda$: a larger $C$ means weaker regularization
+- [ ] Like $\lambda$: a larger $C$ means stronger regularization
+- [ ] It is the learning rate
+- [ ] It sets the kernel width
+- [ ] It is the number of support vectors
+H: Divide the objective by $C$.
+S: Dividing by $C$ gives $\sum_i \text{hinge}_i + \frac{1}{2C}\|\mathbf{w}\|^2$: hinge loss plus a ridge penalty with strength $\frac{1}{2C}$. So large $C$ means a weak penalty, as with `LogisticRegression(C=...)`.
+
+=== q12-021 12.3 mcq 1
+Q: In terms of the dual variables, the optimal SVM weight vector is:
+- [x] $\mathbf{w} = \sum_i \alpha_i y_i\mathbf{x}_i$
+- [ ] $\mathbf{w} = \sum_i \alpha_i\mathbf{x}_i$
+- [ ] $\mathbf{w} = \sum_i y_i\mathbf{x}_i$
+- [ ] $\mathbf{w} = \sum_i \alpha_i y_i$
+- [ ] $\mathbf{w} = X^\top\mathbf{y}/n$
+H: Set $\nabla_\mathbf{w} L = 0$ in the Lagrangian.
+S: $\nabla_\mathbf{w}L = \mathbf{w} - \sum_i \alpha_i y_i\mathbf{x}_i = \mathbf{0}$. So $\mathbf{w}$ is a combination of training points, weighted by $\alpha_i y_i$; points with $\alpha_i = 0$ do not appear at all.
+
+=== q12-022 12.3 fill 2
+Q: A trained SVM has $\alpha = (0.5,\ 0.5,\ 0)$ for $\mathbf{x}_1 = (1, 2)$, $y_1 = +1$; $\mathbf{x}_2 = (-1, 0)$, $y_2 = -1$; $\mathbf{x}_3 = (5, 5)$, $y_3 = +1$. With $C = 1$, point 1 lies on the margin. What is $f(\mathbf{x}) = \mathbf{w}^\top\mathbf{x} + b$ at $\mathbf{x} = (4, 1)$?
+A: 3
+H: First $\mathbf{w} = \sum\alpha_i y_i\mathbf{x}_i$; then $b = y_1 - \mathbf{w}^\top\mathbf{x}_1$.
+S: $\mathbf{w} = 0.5(1, 2) - 0.5(-1, 0) = (1, 1)$. Point 1 has $0 < \alpha_1 < C$, so it is on the margin: $b = 1 - (1 + 2) = -2$. Then $f(4, 1) = 4 + 1 - 2 = 3$. (Check: $\sum\alpha_i y_i = 0.5 - 0.5 = 0$.)
+
+=== q12-023 12.3 mcq 2
+Q: Where does the dual constraint $\sum_i \alpha_i y_i = 0$ come from?
+- [x] Setting $\partial L/\partial b = 0$ in the Lagrangian
+- [ ] Setting $\nabla_\mathbf{w} L = 0$
+- [ ] Complementary slackness
+- [ ] The constraint $\xi_i \ge 0$
+- [ ] The requirement $\alpha_i \le C$
+H: Which primal variable multiplies $\sum_i \alpha_i y_i$ in the Lagrangian?
+S: The Lagrangian contains $-b\sum_i \alpha_i y_i$. It is linear in $b$, so its minimum over $b$ is $-\infty$ unless the coefficient vanishes. Hence the dual requires $\sum_i\alpha_i y_i = 0$: the "push" from the two classes balances.
+
+=== q12-024 12.3 mcq 2
+Q: Why is each dual variable bounded above, $\alpha_i \le C$?
+- [x] $\partial L/\partial\xi_i = C - \alpha_i - \mu_i = 0$ with $\mu_i \ge 0$ forces $\alpha_i \le C$
+- [ ] Because $\mathbf{w}$ must have norm at most $C$
+- [ ] Because there are at most $C$ support vectors
+- [ ] Because $\sum_i \alpha_i y_i = 0$
+- [ ] It is an arbitrary choice for numerical stability
+H: Look at the multiplier $\mu_i$ for $\xi_i \ge 0$.
+S: Stationarity in $\xi_i$ gives $\mu_i = C - \alpha_i$, and dual feasibility needs $\mu_i \ge 0$. In the hard-margin SVM there are no slacks, so the $\alpha_i$ are unbounded above.
+
+=== q12-025 12.3 multi 2
+Q: A soft-margin SVM with $C = 5$ is trained. Which conclusions are correct? Select all that apply.
+- [x] A point with $\alpha_i = 0$ satisfies $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1$
+- [x] A point with $\alpha_i = 2.5$ lies exactly on the margin
+- [x] A point with $\alpha_i = 5$ is inside the margin or misclassified (or exactly on the margin)
+- [ ] A point with $\alpha_i = 5$ is certainly misclassified
+- [ ] A point with $\alpha_i = 0$ is a support vector
+H: Use the three cases of complementary slackness.
+S: $\alpha_i = 0$: on or beyond the margin, not a support vector. $0 < \alpha_i < C$: then $\mu_i > 0$ forces $\xi_i = 0$, and $\alpha_i > 0$ forces the margin constraint to be tight, so exactly on the margin. $\alpha_i = C$: $\xi_i \ge 0$ can be anything, so the point may be inside the margin, misclassified, or (rarely) on the margin. Not necessarily misclassified.
+
+=== q12-026 12.3 mcq 2
+Q: After training an SVM, you add a new labelled point that lies far on its correct side, with $y(\mathbf{w}^\top\mathbf{x} + b) = 7$ under the current solution. After retraining:
+- [x] The solution is unchanged; the new point gets $\alpha = 0$
+- [ ] The margin shrinks
+- [ ] The new point becomes a support vector
+- [ ] Every $\alpha_i$ is rescaled
+- [ ] The intercept changes but $\mathbf{w}$ does not
+H: Does the old solution remain optimal with the extra point?
+S: The old solution already satisfies the new point's constraint with zero hinge loss, so the objective value and its optimality are unchanged (with $\alpha_{\text{new}} = 0$ all dual conditions still hold). Only points near or inside the margin shape an SVM.
+
+=== q12-027 12.3 mcq 2
+Q: In scikit-learn, `SVC(kernel="linear").fit(X, y).dual_coef_` holds:
+- [x] $\alpha_i y_i$ for each support vector, so its signs follow the classes
+- [ ] $\alpha_i$ for every training point
+- [ ] The weight vector $\mathbf{w}$
+- [ ] The slacks $\xi_i$
+- [ ] The kernel matrix
+H: The book checks `alpha_y @ X[sk.support_]` against `sk.coef_`.
+S: `dual_coef_` stores $\alpha_i y_i$ for the support vectors only (indices in `support_`). Then $\mathbf{w} = \sum\alpha_i y_i\mathbf{x}_i$ is `dual_coef_ @ X[support_]`, and $|\alpha_i y_i| = \alpha_i \le C$.
+
+=== q12-028 12.3 mcq 2
+Q: Typically, as $C$ **decreases**, the number of support vectors:
+- [x] Increases, because the margin widens and more points fall on or inside it
+- [ ] Decreases to zero
+- [ ] Stays the same
+- [ ] Becomes exactly $n/2$
+- [ ] Equals the number of features
+H: Support vectors are points on or inside the margin.
+S: A small $C$ makes violations cheap, so the margin widens and more points sit inside it, each with $\alpha_i > 0$. In the book's moons example, the linear SVM (which underfits) needs $101$ support vectors, the RBF one only $58$.
+
+=== q12-029 12.3 mcq 3
+Q: Why does strong duality hold for the soft-margin SVM?
+- [x] The primal is convex and strictly feasible (take any $\mathbf{w}, b$ and large slacks), so Slater's condition applies
+- [ ] Because the dual has fewer variables
+- [ ] Because the data are separable
+- [ ] Because the kernel is positive definite
+- [ ] Because $C$ is finite
+H: Recall the condition in Theorem 9.15.
+S: The objective is convex and the constraints are affine. Any $(\mathbf{w}, b)$ with slacks $\xi_i$ large enough satisfies every inequality strictly, so Slater's condition holds and primal and dual optima are equal. Then the KKT conditions, including complementary slackness, characterize the solution.
+
+=== q12-030 12.3 mcq 2
+Q: To recover the intercept, the book uses $b = y_i - \mathbf{w}^\top\mathbf{x}_i$ for a point with $0 < \alpha_i < C$. Why that condition?
+- [x] Such a point lies exactly on the margin, so $y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$, which gives $b$ (using $y_i^2 = 1$)
+- [ ] Such a point is misclassified
+- [ ] Such a point has the largest $\alpha_i$
+- [ ] Any point works equally well
+- [ ] It makes $b = 0$
+H: Multiply $y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$ by $y_i$.
+S: For $0 < \alpha_i < C$, $\xi_i = 0$ and the constraint is tight: $y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$. Multiplying by $y_i$ gives $\mathbf{w}^\top\mathbf{x}_i + b = y_i$. Points with $\alpha_i = C$ may have $\xi_i > 0$, and points with $\alpha_i = 0$ may be strictly beyond the margin, so neither pins down $b$.
+
+=== q12-031 12.3 fill 3
+Q: Two training points: $\mathbf{x}_1 = (1, 0)$ with $y_1 = +1$ and $\mathbf{x}_2 = (-1, 0)$ with $y_2 = -1$. The constraint $\alpha_1y_1 + \alpha_2y_2 = 0$ forces $\alpha_1 = \alpha_2 = a$. Maximize the dual objective $\sum_i \alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_iy_j\mathbf{x}_i^\top\mathbf{x}_j$ over $a \ge 0$ (hard margin). Give $100\times$ the maximum value.
+A: 50
+H: All four terms $\alpha_i\alpha_jy_iy_j\mathbf{x}_i^\top\mathbf{x}_j$ equal $a^2$.
+S: $\mathbf{x}_1^\top\mathbf{x}_1 = \mathbf{x}_2^\top\mathbf{x}_2 = 1$, and $y_1y_2\mathbf{x}_1^\top\mathbf{x}_2 = (-1)(-1) = 1$. So the double sum is $4a^2$ and the dual is $2a - 2a^2$, maximized at $a = \tfrac12$ with value $\tfrac12$. Then $\mathbf{w} = \tfrac12(1, 0) - \tfrac12(-1, 0) = (1, 0)$ and the primal value $\tfrac12\|\mathbf{w}\|^2 = \tfrac12$ matches: strong duality. Answer $50$.
+
+=== q12-032 12.3 mcq 3
+Q: Written with vectors, the dual objective is $\mathbf{1}^\top\boldsymbol\alpha - \tfrac12\boldsymbol\alpha^\top Q\boldsymbol\alpha$. What is $Q$, and why is the objective concave?
+- [x] $Q_{ij} = y_iy_j\mathbf{x}_i^\top\mathbf{x}_j$, i.e. $Q = DKD$ with $D = \operatorname{diag}(\mathbf{y})$; it is PSD because $K = XX^\top$ is
+- [ ] $Q = XX^\top$ only; it is concave because $X$ has full rank
+- [ ] $Q = \mathbf{y}\mathbf{y}^\top$; it is concave because $y_i = \pm1$
+- [ ] $Q = I$; it is always concave
+- [ ] $Q = X^\top X$; concavity needs $C > 0$
+H: A quadratic $-\tfrac12\boldsymbol\alpha^\top Q\boldsymbol\alpha$ is concave when $Q$ is PSD.
+S: $\boldsymbol\alpha^\top Q\boldsymbol\alpha = \|\sum_i\alpha_iy_i\mathbf{x}_i\|^2 \ge 0$, so $Q$ is PSD and the objective is concave: maximizing it is a convex problem. With a kernel, $Q = DKD$ stays PSD exactly when $K$ is, which is why kernels must be positive semidefinite.
+
+=== q12-033 12.3 mcq 1
+Q: In the book's example, only $4$ of $100$ training points have $\alpha_i > 0$. What does that mean?
+- [x] The classifier depends only on those 4 points; the other 96 could be deleted without changing it
+- [ ] The model is overfitting
+- [ ] Only 4 points are classified correctly
+- [ ] The other 96 points are misclassified
+- [ ] The dual did not converge
+H: $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$.
+S: Points with $\alpha_i = 0$ drop out of $\mathbf{w}$ and of $b$. They are correctly classified beyond the margin. This sparsity comes from the hinge loss being exactly zero there.
+
+=== q12-034 12.4 mcq 1
+Q: What is the **kernel trick**?
+- [x] Replacing every dot product $\mathbf{x}_i^\top\mathbf{x}_j$ in an algorithm by $k(\mathbf{x}_i, \mathbf{x}_j) = \phi(\mathbf{x}_i)^\top\phi(\mathbf{x}_j)$, without computing $\phi$
+- [ ] Adding a column of ones to $X$
+- [ ] Standardizing the features
+- [ ] Replacing the hinge loss by the logistic loss
+- [ ] Choosing $C$ by cross-validation
+H: In the dual, data appear only through dot products.
+S: The SVM dual and its predictions $f(\mathbf{x}) = \sum_i\alpha_iy_i\mathbf{x}_i^\top\mathbf{x} + b$ use only dot products. Replacing them by a kernel runs the linear method in the feature space of $\phi$, which can be huge or infinite-dimensional, at the cost of evaluating $k$.
+
+=== q12-035 12.4 fill 1
+Q: Evaluate the polynomial kernel $k(\mathbf{x}, \mathbf{z}) = (\mathbf{x}^\top\mathbf{z} + 1)^2$ at $\mathbf{x} = (1, 2)$, $\mathbf{z} = (3, 0)$.
+A: 16
+H: Dot product first.
+S: $\mathbf{x}^\top\mathbf{z} = 3$, so $k = (3 + 1)^2 = 16$.
+
+=== q12-036 12.4 fill 2
+Q: The RBF kernel $k(\mathbf{x}, \mathbf{z}) = \exp(-\gamma\|\mathbf{x} - \mathbf{z}\|^2)$ has $\gamma = \ln 2$. If $\|\mathbf{x} - \mathbf{z}\|^2 = 3$, give $1000\,k(\mathbf{x}, \mathbf{z})$.
+A: 125
+H: $e^{-3\ln 2} = 2^{-3}$.
+S: $k = e^{-3\ln 2} = 1/8 = 0.125$, so $1000k = 125$.
+
+=== q12-037 12.4 mcq 2
+Q: For $\mathbf{x} \in \mathbb{R}^2$, which feature map satisfies $\phi(\mathbf{x})^\top\phi(\mathbf{z}) = (\mathbf{x}^\top\mathbf{z})^2$?
+- [x] $\phi(\mathbf{x}) = (x_1^2,\ \sqrt2\,x_1x_2,\ x_2^2)$
+- [ ] $\phi(\mathbf{x}) = (x_1^2,\ x_1x_2,\ x_2^2)$
+- [ ] $\phi(\mathbf{x}) = (x_1,\ x_2,\ x_1x_2)$
+- [ ] $\phi(\mathbf{x}) = (x_1^2 + x_2^2)$
+- [ ] $\phi(\mathbf{x}) = (1,\ x_1,\ x_2)$
+H: Expand $(x_1z_1 + x_2z_2)^2$.
+S: $(x_1z_1 + x_2z_2)^2 = x_1^2z_1^2 + 2x_1x_2z_1z_2 + x_2^2z_2^2$. The middle term needs $\sqrt2x_1x_2 \cdot \sqrt2z_1z_2$. Without the $\sqrt2$ the cross term would be counted once instead of twice.
+
+=== q12-038 12.4 multi 2
+Q: $k_1$ and $k_2$ are valid kernels and $f$ is any real function. Which are **guaranteed** to be valid kernels? Select all that apply.
+- [x] $k_1 + k_2$
+- [x] $3k_1$
+- [x] $k_1k_2$
+- [x] $\exp(k_1)$
+- [x] $f(\mathbf{x})k_1(\mathbf{x}, \mathbf{z})f(\mathbf{z})$
+- [ ] $k_1 - k_2$
+H: Theorem 12.7 lists closure properties; subtraction is not one of them.
+S: Sums, nonnegative multiples, products, exponentials and "sandwiching" by $f$ all preserve PSD Gram matrices. A difference can fail: with $k_2 = 2k_1$, $k_1 - k_2 = -k_1$ has Gram matrix $-K_1$, which is negative semidefinite.
+
+=== q12-039 12.4 mcq 3
+Q: On $\mathbb{R}$, is $k(x, z) = \cos(x + z)$ a valid kernel?
+- [x] No: $k(\tfrac\pi2, \tfrac\pi2) = \cos\pi = -1 < 0$, a negative diagonal entry
+- [ ] Yes, because cosine is bounded
+- [ ] Yes, because it is symmetric
+- [ ] Yes, by the product rule
+- [ ] No, because it is not symmetric
+H: Try the $1\times1$ Gram matrix of a single point.
+S: For a single point the Gram matrix is $[k(x, x)]$, which must be $\ge 0$. At $x = \pi/2$ it is $-1$. (Symmetry alone is not enough. Compare $\cos(x - z) = \cos x\cos z + \sin x\sin z$, which is a valid kernel with $\phi(x) = (\cos x, \sin x)$.)
+
+=== q12-040 12.4 mcq 3
+Q: A function on $\mathbb{R}^d$ is defined by $k(\mathbf{x}, \mathbf{z}) = 2$ if $\mathbf{x} = \mathbf{z}$ and $3$ otherwise. Is it a valid kernel?
+- [x] No: two distinct points give Gram matrix $\begin{pmatrix}2&3\\3&2\end{pmatrix}$, whose determinant is negative
+- [ ] Yes, all its values are positive
+- [ ] Yes, it is symmetric
+- [ ] Yes, it is a constant kernel
+- [ ] No, because it is not continuous
+H: Check a $2\times2$ minor: $k(\mathbf{x}, \mathbf{z})^2 \le k(\mathbf{x}, \mathbf{x})k(\mathbf{z}, \mathbf{z})$ is necessary.
+S: $\det = 4 - 9 = -5 < 0$, so the matrix has a negative eigenvalue ($2 - 3 = -1$, with eigenvector $(1, -1)$): $\mathbf{c} = (1, -1)$ gives $\mathbf{c}^\top K\mathbf{c} = 2 + 2 - 6 = -2$. Positive entries do not make a matrix PSD.
+
+=== q12-041 12.4 mcq 2
+Q: Why is $k(\mathbf{x}, \mathbf{z}) = x_1z_2$ on $\mathbb{R}^2$ **not** a valid kernel?
+- [x] It is not symmetric: $k(\mathbf{x}, \mathbf{z}) \ne k(\mathbf{z}, \mathbf{x})$ in general
+- [ ] It can be negative
+- [ ] It is linear
+- [ ] It ignores $x_2$ and $z_1$
+- [ ] It is valid
+H: Swap the arguments.
+S: $k(\mathbf{z}, \mathbf{x}) = z_1x_2$, which differs from $x_1z_2$, e.g. for $\mathbf{x} = (1, 0)$, $\mathbf{z} = (0, 1)$: $k(\mathbf{x}, \mathbf{z}) = 1$ but $k(\mathbf{z}, \mathbf{x}) = 0$. A kernel is an inner product, so it must be symmetric. (Negative values alone are fine: $\mathbf{x}^\top\mathbf{z}$ can be negative.)
+
+=== q12-042 12.4 fill 2
+Q: Points $(1, 0)$, $(0, 1)$, $(1, 1)$ in $\mathbb{R}^2$. What is the rank of their linear-kernel Gram matrix $K_{ij} = \mathbf{x}_i^\top\mathbf{x}_j$?
+A: 2
+H: $K = XX^\top$ has the same rank as $X$.
+S: $K = \begin{pmatrix}1&0&1\\0&1&1\\1&1&2\end{pmatrix}$, and the third row is the sum of the first two. Indeed $\operatorname{rank}(XX^\top) = \operatorname{rank}(X) = 2$: three points in $\mathbb{R}^2$ are linearly dependent. A linear-kernel Gram matrix is PSD but can be singular.
+
+=== q12-043 12.4 mcq 2
+Q: Which kernel has an **infinite-dimensional** feature space?
+- [x] The Gaussian (RBF) kernel $\exp(-\gamma\|\mathbf{x} - \mathbf{z}\|^2)$
+- [ ] The linear kernel $\mathbf{x}^\top\mathbf{z}$
+- [ ] The polynomial kernel $(\mathbf{x}^\top\mathbf{z} + 1)^3$
+- [ ] The constant kernel $k = 1$
+- [ ] $(\mathbf{x}^\top\mathbf{z})^2$
+H: Which one contains $\exp$ of a dot product?
+S: The RBF kernel contains $e^{2\gamma\mathbf{x}^\top\mathbf{z}} = \sum_m (2\gamma\mathbf{x}^\top\mathbf{z})^m/m!$, a sum over monomials of every degree. Polynomial kernels of degree $p$ only involve monomials of degree $\le p$, a finite list.
+
+=== q12-044 12.4 mcq 2
+Q: A trained kernel SVM predicts with $f(\mathbf{x}) = \sum_i\alpha_iy_ik(\mathbf{x}_i, \mathbf{x}) + b$. What does one prediction cost?
+- [x] One kernel evaluation per support vector
+- [ ] One kernel evaluation per training point, including those with $\alpha_i = 0$
+- [ ] One dot product with $\mathbf{w}$ in the feature space
+- [ ] Nothing; predictions are stored
+- [ ] A full retraining
+H: Which terms of the sum vanish?
+S: Terms with $\alpha_i = 0$ drop out, so only support vectors need $k(\mathbf{x}_i, \mathbf{x})$. With a kernel there is usually no explicit $\mathbf{w}$ to use (for RBF it would be infinite-dimensional).
+
+=== q12-045 12.4 mcq 3
+Q: The book proves the Gaussian kernel is valid by writing $e^{-\gamma\|\mathbf{x} - \mathbf{z}\|^2} = e^{-\gamma\|\mathbf{x}\|^2}\cdot e^{2\gamma\mathbf{x}^\top\mathbf{z}}\cdot e^{-\gamma\|\mathbf{z}\|^2}$. Which closure rules finish the proof?
+- [x] The middle factor is $\exp$ of the valid kernel $2\gamma\mathbf{x}^\top\mathbf{z}$; the outer factors have the form $f(\mathbf{x})\,(\cdot)\,f(\mathbf{z})$
+- [ ] The product of three positive numbers is positive
+- [ ] Each factor is a valid kernel on its own, then add them
+- [ ] The Gaussian density integrates to $1$
+- [ ] Symmetry alone implies validity
+H: Rules (b) and (d) of Theorem 12.7.
+S: $2\gamma\mathbf{x}^\top\mathbf{z}$ is a nonnegative multiple of the linear kernel, so $\exp$ of it is valid by (d). Multiplying by $f(\mathbf{x}) = e^{-\gamma\|\mathbf{x}\|^2}$ on both sides keeps it valid by (b). Positivity of entries alone would not be enough.
+
+=== q12-046 12.4 fill 2
+Q: Kernel ridge regression with an RBF kernel uses two training points $x_1 = 0$ and $x_2 = 10$, with targets $y = (4, 8)$, $\gamma = 1$ and $\lambda = 1$. Since $e^{-100} \approx 0$, treat $K$ as the identity. Predict at $x = 0$ (to the nearest integer).
+A: 2
+H: $\boldsymbol\alpha = (K + \lambda I)^{-1}\mathbf{y}$, then $f(x) = \sum_i\alpha_ik(x_i, x)$.
+S: $K \approx I$, so $\boldsymbol\alpha = \mathbf{y}/(1 + 1) = (2, 4)$. At $x = 0$: $f = 2\cdot k(0, 0) + 4\cdot k(10, 0) = 2\cdot 1 + 4e^{-100} \approx 2$. The ridge penalty shrinks the fitted value from $4$ to $2$.
+
+=== q12-047 12.4 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+def rbf_kernel(A, B, gamma):
+    sq = np.sum(A**2, 1)[:, None] + np.sum(B**2, 1)[None, :] - 2 * A @ B.T
+    return np.exp(-gamma * np.maximum(sq, 0))
+P = np.array([[0.0], [1.0]])
+rbf_kernel(P, P, 1.0)
+```
+- [x] `array([[1., 0.36787944], [0.36787944, 1.]])`
+- [ ] `array([[0., 1.], [1., 0.]])`
+- [ ] `array([[1., 0.60653066], [0.60653066, 1.]])`
+- [ ] `array([[1., 2.71828183], [2.71828183, 1.]])`
+- [ ] `array([[0.36787944, 1.], [1., 0.36787944]])`
+H: Diagonal: distance $0$. Off-diagonal: squared distance $1$.
+S: $k(x, x) = e^0 = 1$ and $k(0, 1) = e^{-1} \approx 0.368$. RBF Gram matrices always have ones on the diagonal and entries in $(0, 1]$.
+
+=== q12-048 12.4 mcq 2
+Q: Why does `rbf_kernel` apply `np.maximum(sq, 0)` before exponentiating?
+- [x] Rounding errors in $\|\mathbf{a}\|^2 + \|\mathbf{b}\|^2 - 2\mathbf{a}^\top\mathbf{b}$ can make a true $0$ slightly negative
+- [ ] To make the kernel symmetric
+- [ ] To remove outliers
+- [ ] Because $\gamma$ might be negative
+- [ ] It converts distances to similarities
+H: What is the exact value for identical points, and what can floating point produce?
+S: For identical or nearly identical points the expansion subtracts nearly equal large numbers, and the result can be $-10^{-15}$ instead of $0$. Clamping at $0$ keeps squared distances valid; the effect on the kernel value is negligible, but it avoids surprises like $k > 1$.
+
+=== q12-049 12.4 mcq 3
+Q: As $\gamma \to 0$ and as $\gamma \to \infty$, what does the RBF Gram matrix of distinct points approach?
+- [x] $\gamma \to 0$: the all-ones matrix; $\gamma \to \infty$: the identity
+- [ ] $\gamma \to 0$: the identity; $\gamma \to \infty$: the all-ones matrix
+- [ ] Both limits give the identity
+- [ ] Both limits give the zero matrix
+- [ ] $\gamma \to 0$: the zero matrix; $\gamma \to \infty$: the identity
+H: $e^{-\gamma d^2}$ for fixed $d > 0$.
+S: For $\gamma \to 0$ every entry $e^{-\gamma d^2} \to 1$: all points look identical (very smooth, high-bias models). For $\gamma \to \infty$ off-diagonal entries $\to 0$ while the diagonal stays $1$: every point is similar only to itself, so the model can memorize any labelling (high variance).
+
+=== q12-050 12.4 fill 3
+Q: For the RBF kernel, the squared distance between two points **in feature space** is $\|\phi(\mathbf{x}) - \phi(\mathbf{z})\|^2 = k(\mathbf{x}, \mathbf{x}) + k(\mathbf{z}, \mathbf{z}) - 2k(\mathbf{x}, \mathbf{z})$. If $k(\mathbf{x}, \mathbf{z}) = 0.25$, give $10\times$ this distance.
+A: 15
+H: For RBF, $k(\mathbf{x}, \mathbf{x}) = 1$.
+S: $1 + 1 - 2(0.25) = 1.5$, so $10\times$ is $15$. Expanding $\|\phi(\mathbf{x}) - \phi(\mathbf{z})\|^2$ into dot products is how distance-based methods, such as kNN, can be run in a kernel's feature space.
+
+=== q12-051 12.4 multi 3
+Q: Which methods can be **kernelized**, i.e. written using only dot products between data points? Select all that apply.
+- [x] The SVM
+- [x] Ridge regression
+- [x] $k$-nearest neighbours, using $\|\phi(\mathbf{x}) - \phi(\mathbf{z})\|^2 = k(\mathbf{x}, \mathbf{x}) + k(\mathbf{z}, \mathbf{z}) - 2k(\mathbf{x}, \mathbf{z})$
+- [ ] A decision tree that splits on individual feature thresholds
+- [ ] Lasso's feature selection of individual input coordinates
+H: Does the method need individual coordinates, or only inner products?
+S: The SVM dual, kernel ridge ($\hat{\mathbf{w}} = X^\top(XX^\top + \lambda I)^{-1}\mathbf{y}$) and distances (hence kNN) need only inner products. A tree splits on one coordinate at a time, and lasso picks individual coordinates; neither can be expressed through dot products alone.
+
+=== q12-052 12.4 mcq 2
+Q: To show that a proposed $k$ is **valid**, which argument works?
+- [x] Exhibit a feature map $\phi$ with $k(\mathbf{x}, \mathbf{z}) = \phi(\mathbf{x})^\top\phi(\mathbf{z})$, or build $k$ from known kernels with the closure rules
+- [ ] Check that $k(\mathbf{x}, \mathbf{z}) \ge 0$ for all inputs
+- [ ] Check that the Gram matrix of three particular points is PSD
+- [ ] Check that $k(\mathbf{x}, \mathbf{x}) = 1$
+- [ ] Check that $k$ is continuous
+H: Validity is a statement about **every** finite set of points.
+S: A feature map makes every Gram matrix $\Phi\Phi^\top$, which is PSD; closure rules preserve this. Checking a few points can only *disprove* validity, and positivity or continuity are not enough.
+
+=== q12-053 12.4 mcq 3
+Q: Why must the kernel in an SVM be positive semidefinite?
+- [x] Otherwise the dual objective may not be concave, so maximization can be unbounded and the solution meaningless
+- [ ] Otherwise the predictions would not be integers
+- [ ] Otherwise the number of support vectors would be zero
+- [ ] Because scikit-learn checks it before training
+- [ ] It does not matter in practice
+H: The dual is $\mathbf{1}^\top\boldsymbol\alpha - \tfrac12\boldsymbol\alpha^\top(DKD)\boldsymbol\alpha$.
+S: If $K$ has a negative eigenvalue, there is a direction along which $-\tfrac12\boldsymbol\alpha^\top DKD\boldsymbol\alpha$ grows, so the "maximum" may not exist, and $k$ corresponds to no geometry (no feature space with real distances). The book's contest tip: prove validity with a feature map or closure rules; disprove it with a bad Gram matrix.
+
+=== q12-054 12.5 mcq 1
+Q: On the two-moons data, a linear SVM gets test accuracy $0.865$ and an RBF SVM gets $0.966$. What explains the gap?
+- [x] The classes are separated by a curved boundary, which a linear classifier cannot follow
+- [ ] The linear SVM overfits
+- [ ] The RBF SVM has more training data
+- [ ] The linear SVM was not standardized
+- [ ] Linear SVMs cannot be trained with $C = 1$
+H: Look at the shape of the data.
+S: The moons interleave in curved arcs, so any straight line misclassifies a chunk of each. The linear model underfits (high bias), which also shows in its many support vectors. The RBF kernel lets the boundary bend.
+
+=== q12-055 12.5 mcq 2
+Q: An RBF SVM with a **very small** $\gamma$ tends to produce:
+- [x] A very smooth, nearly linear boundary that may underfit
+- [ ] A wiggly boundary around each point
+- [ ] A boundary identical to 1-NN
+- [ ] No boundary at all
+- [ ] Zero training error always
+H: Small $\gamma$ means each Gaussian bump is very wide.
+S: With wide bumps, $k(\mathbf{x}_i, \mathbf{x})$ changes slowly with $\mathbf{x}$, so $f$ is smooth. As $\gamma \to 0$ the kernel becomes nearly constant and the model loses flexibility: high bias. Large $\gamma$ is the opposite extreme.
+
+=== q12-056 12.5 mcq 1
+Q: In `make_pipeline(StandardScaler(), SVC(kernel="rbf"))`, which grid keys tune the penalty and the kernel width?
+- [x] `"svc__C"` and `"svc__gamma"`
+- [ ] `"C"` and `"gamma"`
+- [ ] `"SVC__C"` and `"SVC__gamma"`
+- [ ] `"svc_C"` and `"svc_gamma"`
+- [ ] `"rbf__C"` and `"rbf__gamma"`
+H: Step name (lowercase class) + double underscore + parameter.
+S: `make_pipeline` names the SVM step `"svc"`, so its parameters are `svc__C` and `svc__gamma`, exactly as in the book's grid search.
+
+=== q12-057 12.5 mcq 2
+Q: About how much memory does a dense $n \times n$ kernel matrix of 64-bit floats need for $n = 100{,}000$?
+- [x] About $80$ GB
+- [ ] About $800$ KB
+- [ ] About $80$ MB
+- [ ] About $8$ GB
+- [ ] About $800$ GB
+H: $n^2$ entries, $8$ bytes each.
+S: $10^{10}$ entries $\times 8$ bytes $= 8\times10^{10}$ bytes $= 80$ GB. This $O(n^2)$ memory (and $O(n^2)$ to $O(n^3)$ time) is why kernel methods suit small and medium datasets.
+
+=== q12-058 12.5 mcq 2
+Q: After fitting, `model[-1].n_support_` returns `[29, 29]` for a two-class SVM. What does it mean?
+- [x] There are 29 support vectors in each class, 58 in total
+- [ ] The model has 29 features
+- [ ] 29 points are misclassified in each class
+- [ ] The margin is 29
+- [ ] 29 folds were used
+H: Support vectors are counted per class.
+S: `n_support_` gives the number of support vectors per class; `support_` gives their indices. The total, $58$, is how many training points the model keeps for prediction.
+
+=== q12-059 12.5 mcq 3
+Q: An RBF SVM with $C = 1000$ and $\gamma = 100$ reaches $100\%$ training accuracy but only $62\%$ test accuracy. What should you try?
+- [x] Smaller $\gamma$ and/or smaller $C$, chosen together by cross-validation
+- [ ] Larger $\gamma$
+- [ ] Larger $C$
+- [ ] Removing the scaler
+- [ ] Reporting the training accuracy
+H: Both a large $\gamma$ and a large $C$ push toward fitting every point.
+S: A large $\gamma$ makes the kernel very local, and a large $C$ forbids margin violations, so the model memorizes the training set: high variance. Reducing either smooths the boundary. Because they interact, tune them together on a grid.
+
+=== q12-060 12.5 multi 2
+Q: Which are good practices for kernel SVMs? Select all that apply.
+- [x] Standardize the features, inside a pipeline
+- [x] Tune $C$ and $\gamma$ together by cross-validation
+- [x] Consider a linear model or a neural network for millions of examples
+- [ ] Always use the largest $\gamma$ available
+- [ ] Choose $C$ by the training accuracy
+H: Distances, joint tuning, and cost.
+S: Kernels depend on distances, so feature scales matter. $C$ and $\gamma$ interact, so tune them jointly on validation folds. Kernel methods need $O(n^2)$ memory, so for very large $n$ other models take over. Training accuracy always prefers the most flexible settings.
+
+=== q12-061 12.5 mcq 2
+Q: `SVC(kernel="poly", degree=3, coef0=1)` uses which kernel (with scikit-learn's default scale $\gamma$)?
+- [x] $(\gamma\,\mathbf{x}^\top\mathbf{z} + 1)^3$
+- [ ] $(\mathbf{x}^\top\mathbf{z})^3 + 1$
+- [ ] $\exp(-3\|\mathbf{x} - \mathbf{z}\|^2)$
+- [ ] $3\,\mathbf{x}^\top\mathbf{z} + 1$
+- [ ] $(\mathbf{x}^\top\mathbf{z} + 3)^1$
+H: `coef0` is the constant inside the bracket; `degree` is the power.
+S: scikit-learn's polynomial kernel is $(\gamma\,\mathbf{x}^\top\mathbf{z} + c_0)^p$. With $c_0 = 1$ it includes all monomials of degree up to $3$, not just degree exactly $3$.

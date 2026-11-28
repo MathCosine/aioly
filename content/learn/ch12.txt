@@ -1,0 +1,250 @@
+@ref 12.1
+- Labels $y_i \in \{-1, +1\}$, predict $\operatorname{sign}(\mathbf{w}^\top\mathbf{x} + b)$.
+- Distance from $\mathbf{x}_0$ to $\{\mathbf{w}^\top\mathbf{x} + b = 0\}$: $\dfrac{|\mathbf{w}^\top\mathbf{x}_0 + b|}{\|\mathbf{w}\|}$. $\mathbf{w}$ is the normal.
+- Margin $= \min_i y_i(\mathbf{w}^\top\mathbf{x}_i + b)/\|\mathbf{w}\|$. Scale so the min is $1$: margin $= 1/\|\mathbf{w}\|$; gap between $\mathbf{w}^\top\mathbf{x} + b = \pm1$ is $2/\|\mathbf{w}\|$.
+- Hard margin: $\min \tfrac12\|\mathbf{w}\|^2$ s.t. $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1$. Convex QP; infeasible if not separable.
+
+@ref 12.2
+- Soft margin: $\min \tfrac12\|\mathbf{w}\|^2 + C\sum_i\xi_i$ s.t. $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1 - \xi_i$, $\xi_i \ge 0$.
+- Equivalent: $\min \tfrac12\|\mathbf{w}\|^2 + C\sum_i\max(0, 1 - m_i)$, $m_i = y_i(\mathbf{w}^\top\mathbf{x}_i + b)$.
+- Slack $\xi = \max(0, 1 - m)$: $0$ beyond margin; $(0, 1]$ inside margin, right side; $> 1$ misclassified.
+- Large $C$: few violations, narrow margin, low bias / high variance. Small $C$: wide margin, high bias. $C \sim 1/\lambda$.
+- Hinge vs logistic $\ln(1 + e^{-m})$: both convex upper bounds on 0–1; hinge is exactly $0$ for $m \ge 1$.
+- Subgradient: only points with $m < 1$ contribute $-C y_i\mathbf{x}_i$ to the gradient in $\mathbf{w}$.
+
+@ref 12.3
+- Dual: $\max_{\boldsymbol\alpha} \sum_i\alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\mathbf{x}_i^\top\mathbf{x}_j$ s.t. $0 \le \alpha_i \le C$, $\sum_i\alpha_iy_i = 0$.
+- $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$. Strong duality (Slater).
+- From the Lagrangian: $\nabla_\mathbf{w}$ gives $\mathbf{w}$; $\partial_b$ gives $\sum\alpha_iy_i = 0$; $\partial_{\xi_i}$ gives $\alpha_i \le C$.
+
+| $\alpha_i$ | position |
+|---|---|
+| $0$ | on/beyond margin; no effect |
+| $(0, C)$ | exactly on margin |
+| $C$ | inside margin or misclassified |
+
+- Support vectors: $\alpha_i > 0$. $b = y_i - \mathbf{w}^\top\mathbf{x}_i$ for any $0 < \alpha_i < C$.
+- scikit-learn: `support_`, `n_support_` (per class), `dual_coef_` $= \alpha_iy_i$.
+
+@ref 12.4
+- Data enter only via $\mathbf{x}_i^\top\mathbf{x}_j$. Kernel trick: use $k(\mathbf{x}, \mathbf{z}) = \phi(\mathbf{x})^\top\phi(\mathbf{z})$. Predict $f(\mathbf{x}) = \sum_i\alpha_iy_ik(\mathbf{x}_i, \mathbf{x}) + b$.
+- Valid kernel: symmetric and every Gram matrix PSD $\iff$ inner product in some feature space.
+
+| kernel | $k(\mathbf{x}, \mathbf{z})$ | features |
+|---|---|---|
+| linear | $\mathbf{x}^\top\mathbf{z}$ | $\mathbb{R}^d$ |
+| polynomial | $(\mathbf{x}^\top\mathbf{z} + c)^p$ | monomials of degree $\le p$ |
+| RBF | $e^{-\gamma\lVert\mathbf{x} - \mathbf{z}\rVert^2}$ | infinite |
+
+- Closure: $k_1 + k_2$, $ck_1$ ($c \ge 0$), $k_1k_2$, $f(\mathbf{x})k_1f(\mathbf{z})$, polynomials with nonneg. coefficients, $\exp(k_1)$.
+- Prove valid: feature map or closure rules. Prove invalid: $k(\mathbf{x}, \mathbf{x}) < 0$, or $k(\mathbf{x}, \mathbf{z})^2 > k(\mathbf{x}, \mathbf{x})k(\mathbf{z}, \mathbf{z})$, or $\mathbf{c}^\top K\mathbf{c} < 0$, or asymmetry.
+- RBF: $k(\mathbf{x}, \mathbf{x}) = 1$; distinct points give PD Gram (can fit any labels).
+- Kernel ridge: $\boldsymbol\alpha = (K + \lambda I)^{-1}\mathbf{y}$, $f(\mathbf{x}) = \sum_i\alpha_ik(\mathbf{x}_i, \mathbf{x})$.
+
+@ref 12.5
+- `make_pipeline(StandardScaler(), SVC(kernel="rbf", C=..., gamma=...))`; grid keys `svc__C`, `svc__gamma`.
+- Large $\gamma$: local, wiggly (variance). Small $\gamma$: smooth (bias). Tune $C$, $\gamma$ together.
+- Cost: $n\times n$ Gram, $O(n^2)$ memory, $O(n^2)$–$O(n^3)$ time. Small/medium data only.
+
+@ex 12-a 12.1 Distances and the margin
+The line $3x_1 + 4x_2 - 10 = 0$ separates $(4, 2)$ (label $+1$) from $(1, 1)$ and $(0, 2)$ (label $-1$).
+
+```diagram
+p = Plot(xlim=(-1, 5), ylim=(-1, 4), equal=True, w=360, xlabel="x₁", ylabel="x₂")
+p.curve(lambda x: (10 - 3 * x) / 4)
+p.points([(4, 2)], "pt", r=5)
+p.marks([(1, 1), (0, 2)])
+p.text(4, 2, "+", dx=8, dy=-6)
+emit(p, "Dot: label +1. Crosses: label −1.")
+```
+@step
+What is $\|\mathbf{w}\|$?
+?num 5
+@show
+$\mathbf{w} = (3, 4)$, so $\|\mathbf{w}\| = \sqrt{9 + 16} = 5$.
+@step
+Distance from $(4, 2)$ to the line?
+?num 2
+@show
+$|3\cdot4 + 4\cdot2 - 10|/5 = 10/5 = 2$.
+@step
+Compute $y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ for $(1, 1)$ and $(0, 2)$. Which point is closest to the line?
+?pick
+- [ ] $(1, 1)$, value $3$
+- [x] $(0, 2)$, value $2$
+- [ ] $(4, 2)$, value $10$
+@show
+$(1, 1)$: $-1\cdot(3 + 4 - 10) = 3$. $(0, 2)$: $-1\cdot(8 - 10) = 2$. All positive, so the line separates the data. The smallest value is $2$, at $(0, 2)$.
+@step
+So what is the margin of this line?
+?num 0.4
+@show
+$\min_i y_i(\mathbf{w}^\top\mathbf{x}_i + b)/\|\mathbf{w}\| = 2/5 = 0.4$.
+@step
+Rescale $(\mathbf{w}, b)$ so that $\min_i y_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$. What is the new $\|\mathbf{w}\|$?
+?num 2.5
+@show
+Divide by $2$: $\mathbf{w} = (1.5, 2)$, $b = -5$, $\|\mathbf{w}\| = 2.5$. Now the margin is $1/\|\mathbf{w}\| = 0.4$, the same line and the same margin. The hard-margin SVM looks for the line where this $1/\|\mathbf{w}\|$ is as large as possible.
+@wrap
+- Distance $= |\mathbf{w}^\top\mathbf{x} + b|/\|\mathbf{w}\|$; margin = the smallest one (with signs checked).
+- Fix the scale with $\min_i y_i(\cdot) = 1$, then margin $= 1/\|\mathbf{w}\|$.
+
+@ex 12-b 12.2 Slacks and the soft-margin objective
+An SVM has $\mathbf{w} = (1, 0)$, $b = -2$ (boundary $x_1 = 2$, margins at $x_1 = 1$ and $x_1 = 3$) and $C = 1$.
+
+```diagram
+p = Plot(xlim=(-0.5, 4.5), ylim=(-0.5, 3.5), equal=True, w=380, xlabel="x₁", ylabel="x₂")
+p.region([(1, -0.5), (3, -0.5), (3, 3.5), (1, 3.5)], "hl")
+p.vline(2, "ln")
+p.vline(1, "lnd")
+p.vline(3, "lnd")
+pos = [(4, 1), (2.5, 3), (1.5, 2)]
+neg = [(0, 1), (1, 3), (2.2, 0.5)]
+p.points(pos, r=5)
+p.marks(neg)
+for (x, y), s in zip(pos + neg, ["A", "B", "C", "D", "E", "F"]):
+    p.text(x, y, s, dx=8, dy=-7)
+emit(p, "Dots: +1 (A, B, C). Crosses: −1 (D, E, F). Shaded: inside the margin.")
+```
+
+| point | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|
+| $\mathbf{x}$ | $(4, 1)$ | $(2.5, 3)$ | $(1.5, 2)$ | $(0, 1)$ | $(1, 3)$ | $(2.2, 0.5)$ |
+| $y$ | $+1$ | $+1$ | $+1$ | $-1$ | $-1$ | $-1$ |
+@step
+Point B: compute its margin $m = y(\mathbf{w}^\top\mathbf{x} + b)$ and its slack $\xi = \max(0, 1 - m)$. Enter $\xi$.
+?num 0.5
+@show
+$m = 1\cdot(2.5 - 2) = 0.5$, so $\xi = 0.5$: right side, inside the margin.
+@step
+How many of the six points are misclassified?
+?num 2
+@show
+Margins: A $2$, B $0.5$, C $-0.5$, D $2$, E $1$, F $-0.2$. Negative margins: C and F.
+@step
+What is the total hinge loss $\sum_i\xi_i$?
+?num 3.2
+@show
+Slacks: A $0$, B $0.5$, C $1.5$, D $0$, E $0$, F $1.2$. Sum $3.2$.
+@step
+What is the objective $\tfrac12\|\mathbf{w}\|^2 + C\sum_i\xi_i$?
+?num 3.7
+@show
+$\tfrac12\cdot1 + 1\cdot3.2 = 3.7$.
+@step
+If this were the optimal solution, the support vectors would be the points with $m \le 1$. How many is that?
+?num 4
+@show
+B, C, E, F ($m = 0.5, -0.5, 1, -0.2$). E sits exactly on the margin. A and D are beyond the margin and would have $\alpha = 0$.
+@wrap
+- Slack $= \max(0, 1 - m)$: read position from $m$.
+- Points with $m \ge 1$ cost nothing; only the others shape the solution.
+
+@ex 12-c 12.3 Solving a tiny dual
+Two points: $\mathbf{x}_1 = (3, 1)$ with $y_1 = +1$ and $\mathbf{x}_2 = (1, 1)$ with $y_2 = -1$. Solve the hard-margin dual
+$$\max_{\boldsymbol\alpha \ge 0}\ \sum_i\alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\mathbf{x}_i^\top\mathbf{x}_j \quad\text{s.t. } \sum_i\alpha_iy_i = 0.$$
+@step
+The constraint $\alpha_1 - \alpha_2 = 0$ gives $\alpha_1 = \alpha_2 = a$. Compute the three dot products. What is $\mathbf{x}_1^\top\mathbf{x}_2$?
+?num 4
+@show
+$\mathbf{x}_1^\top\mathbf{x}_1 = 10$, $\mathbf{x}_2^\top\mathbf{x}_2 = 2$, $\mathbf{x}_1^\top\mathbf{x}_2 = 3 + 1 = 4$.
+@step
+The double sum is $a^2(10 + 2 - 2\cdot4)$ (the cross terms carry $y_1y_2 = -1$). So the dual is $2a - \tfrac12\cdot4a^2 = 2a - 2a^2$. Which $a$ maximizes it?
+?num 0.5
+@show
+Derivative $2 - 4a = 0$ gives $a = \tfrac12$. Dual value $1 - \tfrac12 = \tfrac12$.
+@step
+Now $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$. What is $w_1$?
+?num 1
+@show
+$\mathbf{w} = \tfrac12(3, 1) - \tfrac12(1, 1) = (1, 0)$. Check: $\tfrac12\|\mathbf{w}\|^2 = \tfrac12$ equals the dual value. Strong duality.
+@step
+Both points have $\alpha > 0$, so both are on the margin. Use $b = y_1 - \mathbf{w}^\top\mathbf{x}_1$.
+?num -2
+@show
+$b = 1 - 3 = -2$. The boundary is $x_1 - 2 = 0$, i.e. $x_1 = 2$, halfway between the points.
+
+```diagram
+p = Plot(xlim=(0, 4), ylim=(0, 2), equal=True, w=360, xlabel="x₁", ylabel="x₂")
+p.region([(1, 0), (3, 0), (3, 2), (1, 2)], "hl")
+p.vline(2, "ln")
+p.vline(1, "lnd")
+p.vline(3, "lnd")
+p.points([(3, 1)], r=5)
+p.marks([(1, 1)])
+p.text(2, 1.75, "x₁ = 2", dx=6)
+emit(p, "Boundary x₁ = 2; both points are support vectors on the margins.")
+```
+@step
+What is the margin $1/\|\mathbf{w}\|$?
+?num 1
+@show
+$1/1 = 1$, which is half the distance between the two points, as it must be with only two points.
+@wrap
+- Use $\sum\alpha_iy_i = 0$ to cut variables; maximize the 1-D quadratic.
+- Recover $\mathbf{w}$ from $\alpha$, then $b$ from a margin point. Check that primal = dual.
+
+@ex 12-d 12.4 A kernel, its feature map, and a fake kernel
+In one dimension, take $k(x, z) = (xz + 1)^2$.
+@step
+Evaluate $k(2, 3)$ directly.
+?num 49
+@show
+$(6 + 1)^2 = 49$.
+@step
+Expand $(xz + 1)^2 = x^2z^2 + 2xz + 1$. This is $\phi(x)^\top\phi(z)$ for $\phi(x) = (1, \sqrt2x, x^2)$. Compute $\phi(2)^\top\phi(3)$.
+?num 49
+@show
+$\phi(2) = (1, 2\sqrt2, 4)$ and $\phi(3) = (1, 3\sqrt2, 9)$. Dot product: $1 + 12 + 36 = 49$. Same number: so $k$ is valid (every Gram matrix is $\Phi\Phi^\top$).
+@step
+Now test $g(x, z) = (x - z)^2$. Take the points $0$ and $1$. What is the Gram matrix's determinant?
+?num -1
+@show
+$G = \begin{pmatrix}g(0,0) & g(0,1)\\ g(1,0) & g(1,1)\end{pmatrix} = \begin{pmatrix}0 & 1\\ 1 & 0\end{pmatrix}$, determinant $-1$.
+@step
+Find $\mathbf{c}^\top G\mathbf{c}$ for $\mathbf{c} = (1, -1)$.
+?num -2
+@show
+$\mathbf{c}^\top G\mathbf{c} = 0 - 1 - 1 + 0 = -2 < 0$. One such vector proves $g$ is **not** a valid kernel.
+@wrap
+- Valid: show a feature map (or use closure rules).
+- Invalid: one small Gram matrix with a negative direction is enough.
+
+@ex 12-e 12.4 Kernel ridge regression with two points
+Data: $x_1 = 0$, $y_1 = 2$ and $x_2 = 1$, $y_2 = 4$. Use the RBF kernel with $\gamma = \ln 2$, so $k(x, z) = 2^{-(x - z)^2}$, and $\lambda = 0.5$.
+@step
+What is $k(0, 1)$?
+?num 0.5
+@show
+$2^{-1} = 0.5$. So $K = \begin{pmatrix}1 & 0.5\\ 0.5 & 1\end{pmatrix}$.
+@step
+Solve $(K + \lambda I)\boldsymbol\alpha = \mathbf{y}$. What is $\alpha_1$?
+?num 0.5
+@show
+$K + 0.5I = \begin{pmatrix}1.5 & 0.5\\ 0.5 & 1.5\end{pmatrix}$, determinant $2.25 - 0.25 = 2$. Inverse $\tfrac12\begin{pmatrix}1.5 & -0.5\\ -0.5 & 1.5\end{pmatrix}$.
+
+$\boldsymbol\alpha = \tfrac12(1.5\cdot2 - 0.5\cdot4,\ -0.5\cdot2 + 1.5\cdot4) = (0.5,\ 2.5)$.
+@step
+Predict at $x = 0$: $f(0) = \alpha_1k(0, 0) + \alpha_2k(1, 0)$.
+?num 1.75
+@show
+$0.5\cdot1 + 2.5\cdot0.5 = 1.75$, a bit below the target $2$ because of the penalty.
+@step
+Predict at $x = 2$.
+?num 1.28
+@show
+$k(0, 2) = 2^{-4} = 0.0625$ and $k(1, 2) = 0.5$. $f(2) = 0.5\cdot0.0625 + 2.5\cdot0.5 \approx 1.28$.
+
+```diagram
+f = lambda x: 0.5 * 2 ** (-x * x) + 2.5 * 2 ** (-(x - 1) ** 2)
+p = Plot(xlim=(-2, 4), ylim=(0, 4.5), xlabel="x", ylabel="f(x)", h=230)
+p.curve(lambda x: 0.5 * 2 ** (-x * x), "lnd")
+p.curve(lambda x: 2.5 * 2 ** (-(x - 1) ** 2), "lnd")
+p.curve(f)
+p.points([(0, 2), (1, 4)], "pt2", r=5)
+p.points([(2, f(2))], "pto", r=4.5)
+emit(p, "f is a sum of two Gaussian bumps (dashed) centred at the training points.")
+```
+@wrap
+- Kernel ridge = solve one $n\times n$ system, then predict with a weighted sum of kernels.
+- Far from the data, RBF predictions decay to $0$.
