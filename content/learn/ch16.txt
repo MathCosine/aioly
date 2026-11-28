@@ -1,0 +1,201 @@
+@ref 16.1
+- Tensor = NumPy-like array + device + autograd. `dim=` instead of `axis=`. `@`, broadcasting, slicing as in NumPy.
+- dtypes: float literals → `float32`; ints → `int64` (`long`); `torch.from_numpy` keeps `float64`. Use `torch.tensor(X, dtype=torch.float32)`.
+- Class labels for `CrossEntropyLoss`: `torch.long`.
+- Device: `device = "cuda" if torch.cuda.is_available() else "cpu"`; `.to(device)` for model and every batch.
+- `.item()` → Python number (one element). `.numpy()` needs `.detach()` (and `.cpu()`).
+
+@ref 16.2
+- `requires_grad=True` records operations; `loss.backward()` fills `.grad` of leaves (reverse-mode chain rule).
+- `.grad` starts as `None` and **accumulates**: zero it every step.
+- Non-scalar output: `y.backward(G)` with $G = \partial L/\partial y$.
+- `with torch.no_grad():` for evaluation and manual updates. `t.detach()` cuts from the graph.
+
+```python
+w = torch.tensor([1.0, -2.0], requires_grad=True)
+loss = (w ** 2).sum()
+loss.backward()            # w.grad = 2w
+with torch.no_grad():
+    w -= 0.1 * w.grad
+w.grad.zero_()
+```
+
+@ref 16.3
+- Subclass `nn.Module`: `super().__init__()` first, layers as attributes, compute in `forward`, call `model(x)`.
+- `nn.Linear(m, k)`: weight `(k, m)`, computes `x @ W.T + b`; $mk + k$ params.
+- `nn.Sequential(...)`, indexable (`model[0]`). Plain Python lists of layers are **not** registered: use `nn.ModuleList`.
+- Count params: `sum(p.numel() for p in model.parameters())`.
+- Save/load: `torch.save(model.state_dict(), path)`; `model.load_state_dict(torch.load(path))`.
+
+@ref 16.4
+```python
+loader = DataLoader(TensorDataset(X, y), batch_size=32, shuffle=True)
+loss_fn = nn.CrossEntropyLoss()                 # takes LOGITS + long labels
+opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+for epoch in range(E):
+    model.train()
+    for xb, yb in loader:
+        opt.zero_grad()                         # 1
+        loss = loss_fn(model(xb), yb)           # 2
+        loss.backward()                         # 3
+        opt.step()                              # 4
+    model.eval()
+    with torch.no_grad():
+        acc = (model(X_te).argmax(dim=1) == y_te).float().mean().item()
+```
+- No softmax before `CrossEntropyLoss`; binary: `BCEWithLogitsLoss`.
+- Optimizers: `SGD(params, lr, momentum=0.9)`, `Adam`, `AdamW` (decoupled weight decay).
+- Batches per epoch $= \lceil n/B\rceil$. Log `loss.item()`, not `loss`.
+- Debug: `zero_grad`? logits + long labels? `train`/`eval`? sane lr? overfits 10 examples?
+
+@ref 16.5
+- BN (training), per feature over the batch: $\mu$, $\sigma^2$ (divide by $n$), $\hat x = \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}}$, $y = \gamma\hat x + \beta$. $2k$ params; running mean/var are buffers, used in `eval()`.
+- Backward ($g = \partial L/\partial y$, $d = \gamma g$): $\partial L/\partial\gamma = \sum g\hat x$, $\partial L/\partial\beta = \sum g$,
+$$\frac{\partial L}{\partial x_i} = \frac{1}{n\sqrt{\sigma^2 + \epsilon}}\Big(nd_i - \sum_k d_k - \hat x_i\sum_k d_k\hat x_k\Big).$$
+- Input gradient sums to $0$ and is orthogonal to $\hat{\mathbf{x}}$.
+- Bias before BN is redundant. Batch of 1 fails in training. LayerNorm: per example, batch-independent.
+
+@ref 16.6
+- Inverted dropout (train): $h \cdot m/(1 - p)$, $m \sim \text{Bernoulli}(1 - p)$. Expectation preserved. Backward: same mask $\times\frac{1}{1-p}$. Eval: identity.
+- Interpretation: ensemble of thinned networks; prevents co-adaptation.
+- Weight decay: $+\lambda\mathbf{w}$ in the gradient (`AdamW(..., weight_decay=0.01)`). Early stopping: keep best-validation weights.
+- Forgetting `eval()`: random, batch-dependent predictions. Forgetting `train()`: dropout off, BN stats frozen.
+
+@ex 16-a 16.2 Autograd, checked by hand
+```python
+w = torch.tensor([2.0, -1.0], requires_grad=True)
+b = torch.tensor(0.5, requires_grad=True)
+x = torch.tensor([1.0, 3.0])
+loss = (w @ x + b - 2.0) ** 2
+loss.backward()
+```
+@step
+Forward: what is `w @ x + b`?
+?num -0.5
+@show
+$2\cdot1 + (-1)\cdot3 + 0.5 = -0.5$. The loss is $(-0.5 - 2)^2 = 6.25$.
+@step
+$\partial\text{loss}/\partial b = 2(\mathbf{w}^\top\mathbf{x} + b - 2)$. What is `b.grad`?
+?num -5
+@show
+$2\times(-2.5) = -5$.
+@step
+`w.grad` is $-5\,\mathbf{x}$. What is its second entry?
+?num -15
+@show
+$-5\times(1, 3) = (-5, -15)$.
+@step
+You run the last two lines (`loss = ...` and `loss.backward()`) once more without zeroing. What does `b.grad` become?
+?num -10
+@show
+Gradients accumulate: $-5 + (-5) = -10$. In a training loop, `opt.zero_grad()` (or `b.grad.zero_()`) resets them before each backward.
+@wrap
+- `backward` = the chain rule you would do by hand, stored in `.grad`.
+- `.grad` adds up across calls.
+
+@ex 16-b 16.4 Reading the training loop
+Spiral data: $300$ training examples, `batch_size=32`, `shuffle=True`, $40$ epochs, Adam.
+@step
+How many batches per epoch?
+?num 10
+@show
+$\lceil 300/32\rceil = 10$: nine of $32$ and one of $12$.
+@step
+How many times is `opt.step()` called in total?
+?num 400
+@show
+$40\times10 = 400$.
+@step
+A student puts `nn.Softmax(dim=1)` at the end of the model and keeps `nn.CrossEntropyLoss`. What happens?
+?pick
+- [ ] PyTorch raises an error
+- [x] Training runs, but the loss applies log-softmax to probabilities, a wrong and badly scaled objective
+- [ ] Nothing changes, since softmax is applied twice harmlessly
+@show
+`CrossEntropyLoss` already contains log-softmax. Feeding it probabilities in $[0, 1]$ squashes the scores, so gradients are weak and the model learns poorly. Remove the softmax: the model should output logits.
+@step
+Which line must come first inside the batch loop?
+?pick
+- [x] `opt.zero_grad()`
+- [ ] `opt.step()`
+- [ ] `loss.backward()`
+@show
+Zero, forward and loss, backward, step. Zeroing can also go right after `step`; what matters is that each `backward` starts from zero.
+@step
+For the test accuracy at the end of each epoch, what two things should wrap the evaluation?
+?pick
+- [x] `model.eval()` and `with torch.no_grad():`
+- [ ] `model.train()` and `opt.zero_grad()`
+- [ ] Only `torch.manual_seed(0)`
+@show
+`eval()` switches dropout and BN to inference behaviour; `no_grad()` skips graph building. Then `model.train()` again before the next epoch.
+@wrap
+- Steps $=$ epochs $\times\lceil n/B\rceil$.
+- Logits into `CrossEntropyLoss`; `eval()` + `no_grad()` to evaluate.
+
+@ex 16-c 16.5 Batch normalization forward and backward
+One feature, batch values $x = (2, 4, 6, 8)$, $\gamma = 2$, $\beta = 1$, $\epsilon = 0$.
+@step
+Batch mean and variance (divide by $n$). Enter $\sigma^2$.
+?num 5
+@show
+$\mu = 5$; deviations $-3, -1, 1, 3$; $\sigma^2 = (9 + 1 + 1 + 9)/4 = 5$.
+@step
+$\hat x$ for the value $8$? (Three decimals.)
+?num 1.342
+@show
+$3/\sqrt5 \approx 1.342$. All four: $\hat{\mathbf{x}} \approx (-1.342, -0.447, 0.447, 1.342)$.
+@step
+Output $y = \gamma\hat x + \beta$ for the value $8$? (Three decimals.)
+?num 3.683
+@show
+$2\times1.342 + 1 \approx 3.683$. The outputs have mean $\beta = 1$ and standard deviation $\gamma = 2$.
+@step
+Upstream gradient $g = (0, 0, 0, 1)$. What is $\partial L/\partial\gamma = \sum_i g_i\hat x_i$? (Three decimals.)
+?num 1.342
+@show
+Only the last term survives: $\hat x_4 \approx 1.342$. And $\partial L/\partial\beta = \sum g_i = 1$.
+@step
+Use the formula with $d = \gamma g = (0, 0, 0, 2)$, $\sum d = 2$, $\sum d\hat x \approx 2.683$, $n\sqrt{\sigma^2} = 4\sqrt5 \approx 8.944$. What is $\partial L/\partial x_4$? (Three decimals.)
+?num 0.268
+@show
+$(4\cdot2 - 2 - 1.342\times2.683)/8.944 = (8 - 2 - 3.6)/8.944 \approx 0.268$.
+
+All four: $(0.179, -0.089, -0.358, 0.268)$.
+@step
+What do the four entries of $\partial L/\partial\mathbf{x}$ sum to?
+?num 0
+@show
+$0$. Adding the same constant to all inputs does not change BN's output, so the loss cannot depend on that direction. They are also orthogonal to $\hat{\mathbf{x}}$ (scaling the inputs about their mean changes nothing either).
+@wrap
+- Forward: mean, variance ($/n$), standardize, scale and shift.
+- Backward: the two subtracted terms remove the mean and scale directions.
+
+@ex 16-d 16.6 Dropout by hand
+Activations $\mathbf{h} = (2, 4, 6, 8)$, dropout $p = 0.5$, training mode. This step's random mask is $\mathbf{m} = (1, 0, 0, 1)$.
+@step
+Output of the dropout layer: what is its last entry?
+?num 16
+@show
+$\mathbf{h}\odot\mathbf{m}/(1 - p) = (2, 0, 0, 8)\times2 = (4, 0, 0, 16)$.
+@step
+Averaged over all random masks, what is the expected value of the first output entry?
+?num 2
+@show
+$\mathbb{E}[m_1/(1-p)]\cdot2 = \frac{0.5}{0.5}\cdot2 = 2$: the input value. That is why no change is needed at test time.
+@step
+The upstream gradient is $(1, 1, 1, 1)$. What gradient reaches $h_2$?
+?num 0
+@show
+Backward multiplies by the same $\mathbf{m}/(1-p) = (2, 0, 0, 2)$: gradient $(2, 0, 0, 2)$. Unit 2 was dropped, so it gets nothing this step.
+@step
+In `model.eval()`, what does the layer output for the same $\mathbf{h}$?
+?pick
+- [x] $(2, 4, 6, 8)$
+- [ ] $(1, 2, 3, 4)$
+- [ ] $(4, 0, 0, 16)$
+@show
+Dropout is the identity at evaluation time. The $1/(1-p)$ scaling during training already matched the scales.
+@wrap
+- Train: zero with prob. $p$, scale survivors by $\frac{1}{1-p}$; backward uses the same mask.
+- Eval: do nothing.

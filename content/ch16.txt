@@ -1,0 +1,605 @@
+# Chapter 16 — PyTorch and Training Deep Networks
+
+=== q16-001 16.1 mcq 1
+Q: What does this print?
+```python
+import torch
+a = torch.tensor([[1., 2.], [3., 4.]])
+a.sum(dim=1)
+```
+- [x] `tensor([3., 7.])`
+- [ ] `tensor([4., 6.])`
+- [ ] `tensor(10.)`
+- [ ] `tensor([[3.], [7.]])`
+- [ ] `tensor([1., 2., 3., 4.])`
+H: `dim=1` sums across the columns of each row, like NumPy's `axis=1`.
+S: Row sums: $1 + 2 = 3$ and $3 + 4 = 7$. `dim=0` would give column sums `tensor([4., 6.])`.
+
+=== q16-002 16.1 mcq 1
+Q: What does this print?
+```python
+import torch
+b = torch.tensor([[1., 0.], [2., 1.]])
+b @ b
+```
+- [x] `tensor([[1., 0.], [4., 1.]])`
+- [ ] `tensor([[1., 0.], [2., 2.]])`
+- [ ] `tensor([[1., 0.], [2., 1.]])`
+- [ ] `tensor([[1., 0.], [4., 2.]])`
+- [ ] `tensor([[2., 0.], [4., 2.]])`
+H: `@` is matrix multiplication; `*` would be elementwise.
+S: Row 2 times the columns: $(2\cdot1 + 1\cdot2,\ 2\cdot0 + 1\cdot1) = (4, 1)$; row 1 gives $(1, 0)$.
+
+=== q16-003 16.1 multi 2
+Q: Which of these tensors have dtype `torch.float32`? Select all that apply.
+- [x] `torch.tensor([1., 2.])`
+- [x] `torch.randn(3)`
+- [x] `torch.tensor(np.array([1.5, 2.5]), dtype=torch.float32)`
+- [ ] `torch.tensor([1, 2])`
+- [ ] `torch.from_numpy(np.arange(3.0))`
+H: Python floats default to float32; integers to int64; `from_numpy` keeps NumPy's dtype.
+S: Float literals and `randn` give `float32`; an explicit `dtype` wins. `[1, 2]` is `int64`, and `from_numpy` of a NumPy float array keeps `float64`, which is why the book converts with `dtype=torch.float32`.
+
+=== q16-004 16.1 mcq 2
+Q: Training fails with *"Expected all tensors to be on the same device"*. What is the fix?
+- [x] Move the model and every batch to the same device with `.to(device)`
+- [ ] Convert everything to NumPy
+- [ ] Call `torch.manual_seed(0)`
+- [ ] Use `float64` everywhere
+- [ ] Restart the runtime
+H: One tensor is on the GPU and another on the CPU.
+S: Operations need their inputs on one device. The standard pattern is `device = "cuda" if torch.cuda.is_available() else "cpu"`, then `model.to(device)` once and `xb, yb = xb.to(device), yb.to(device)` for every batch.
+
+=== q16-005 16.1 mcq 2
+Q: For `nn.CrossEntropyLoss`, what dtype must the class labels have?
+- [x] Integer, `torch.long` (`int64`)
+- [ ] `torch.float32`
+- [ ] `torch.bool`
+- [ ] One-hot `float32` vectors only
+- [ ] Any dtype
+H: The labels index into the class scores.
+S: `CrossEntropyLoss` takes class indices as `torch.long`. `torch.tensor(y)` from a NumPy integer array gives `int64` automatically; labels stored as floats cause an error.
+
+=== q16-006 16.1 mcq 1
+Q: What does this print?
+```python
+import torch
+x = torch.arange(6).reshape(2, 3)
+x[:, 1]
+```
+- [x] `tensor([1, 4])`
+- [ ] `tensor([3, 4, 5])`
+- [ ] `tensor([0, 1, 2])`
+- [ ] `tensor([[1], [4]])`
+- [ ] `tensor([1, 2])`
+H: Rows `[0, 1, 2]` and `[3, 4, 5]`; take column 1.
+S: Indexing works as in NumPy: `[:, 1]` takes every row's second entry, $1$ and $4$, as a 1-D tensor.
+
+=== q16-007 16.1 fill 1
+Q: What does this print?
+```python
+import torch
+int((torch.ones(2, 3) + torch.tensor([1., 2., 3.])).sum().item())
+```
+A: 18
+H: Broadcasting adds the row vector to each of the two rows.
+S: Each row becomes $(2, 3, 4)$, summing to $9$; two rows give $18$.
+
+=== q16-008 16.1 mcq 1
+Q: What does `.item()` do?
+- [x] Returns the value of a one-element tensor as a plain Python number
+- [ ] Returns the first row of a tensor
+- [ ] Converts any tensor to a list
+- [ ] Moves a tensor to the CPU
+- [ ] Removes the gradient
+H: The book prints `loss.item()`.
+S: `.item()` works only for tensors with a single element, returning an `int` or `float`. For bigger tensors use `.tolist()` or `.numpy()`.
+
+=== q16-009 16.2 mcq 1
+Q: What does this print?
+```python
+import torch
+x = torch.tensor(3.0, requires_grad=True)
+y = x ** 2 + 2 * x
+y.backward()
+x.grad
+```
+- [x] `tensor(8.)`
+- [ ] `tensor(15.)`
+- [ ] `tensor(6.)`
+- [ ] `tensor(2.)`
+- [ ] `None`
+H: $\frac{d}{dx}(x^2 + 2x) = 2x + 2$.
+S: At $x = 3$: $2\cdot3 + 2 = 8$. `backward` stores it in the leaf's `.grad`.
+
+=== q16-010 16.2 fill 1
+Q: What does this print?
+```python
+import torch
+w = torch.tensor([1.0, 2.0], requires_grad=True)
+y = (w * torch.tensor([3.0, 4.0])).sum()
+y.backward()
+int(w.grad.sum().item())
+```
+A: 7
+H: $y = 3w_1 + 4w_2$.
+S: $\nabla_\mathbf{w}y = (3, 4)$, which sums to $7$.
+
+=== q16-011 16.2 mcq 2
+Q: What does this print?
+```python
+import torch
+w = torch.tensor([1.0, 2.0], requires_grad=True)
+print(w.grad)
+```
+- [x] `None`
+- [ ] `tensor([0., 0.])`
+- [ ] `tensor([1., 2.])`
+- [ ] An error
+- [ ] `tensor(0.)`
+H: No `backward` has run yet.
+S: `.grad` starts as `None` and is created by the first `backward`. After that, each `backward` adds into it.
+
+=== q16-012 16.2 mcq 2
+Q: You update a parameter by hand: `w -= lr * w.grad`. Why must this be inside `with torch.no_grad():`?
+- [x] Otherwise PyTorch records the update itself as part of the graph (and complains about in-place changes to a leaf that requires grad)
+- [ ] To zero the gradient
+- [ ] To move `w` to the GPU
+- [ ] To make the update faster but otherwise identical
+- [ ] It is not needed
+H: Which operations should be recorded for differentiation?
+S: Only the model's computation belongs in the graph. An in-place update of a leaf that requires grad raises an error outside `no_grad`. Optimizers do their updates under `no_grad` internally.
+
+=== q16-013 16.2 fill 2
+Q: What does this print?
+```python
+import torch
+w = torch.tensor(0.0, requires_grad=True)
+for _ in range(2):
+    loss = (w - 3) ** 2
+    loss.backward()
+    with torch.no_grad():
+        w -= 0.25 * w.grad
+    w.grad.zero_()
+int(round(100 * w.item()))
+```
+A: 225
+H: The gradient is $2(w - 3)$.
+S: Step 1: grad $= -6$, $w = 0 + 1.5 = 1.5$. Step 2: grad $= -3$, $w = 1.5 + 0.75 = 2.25$. So the answer is $225$. Without `w.grad.zero_()` the second gradient would be $-6 - 3 = -9$ and $w$ would jump to $3.75$.
+
+=== q16-014 16.2 mcq 2
+Q: `t = model(x)` requires grad. Why does `t.numpy()` fail, and what fixes it?
+- [x] A tensor that is part of a graph cannot be converted directly; use `t.detach().numpy()`
+- [ ] NumPy does not support float32; use `t.double().numpy()`
+- [ ] `t` is on the CPU; use `t.cuda().numpy()`
+- [ ] `numpy()` only works on scalars; use `t.item()`
+- [ ] It does not fail
+H: The book: `detach` returns a tensor cut off from the graph.
+S: Converting to NumPy would lose gradient tracking silently, so PyTorch refuses. `detach()` makes the intent explicit. (On a GPU you would also need `.cpu()`.)
+
+=== q16-015 16.2 mcq 2
+Q: What does this print (to 4 decimals)?
+```python
+import torch
+x = torch.tensor(2.0, requires_grad=True)
+torch.sin(x * x).backward()
+round(x.grad.item(), 4)
+```
+- [x] `-2.6146`
+- [ ] `-0.7568`
+- [ ] `1.6`
+- [ ] `-1.3073`
+- [ ] `0.9093`
+H: Chain rule: $\frac{d}{dx}\sin(x^2) = 2x\cos(x^2)$.
+S: $2\cdot2\cdot\cos4 = 4\cdot(-0.6536) \approx -2.6146$. Autograd applies exactly this chain rule through the recorded operations.
+
+=== q16-016 16.2 mcq 3
+Q: The book calls `yt.backward(torch.tensor(dy_np))` where `yt` is a matrix, not a scalar. What does the argument do?
+- [x] It supplies the upstream gradient $\partial L/\partial Y$, so backward computes vector–Jacobian products for some outer loss $L$
+- [ ] It sets the learning rate
+- [ ] It replaces `yt` with `dy_np`
+- [ ] It is ignored for non-scalar tensors
+- [ ] It zeroes the gradient
+H: `backward()` with no argument only works for scalars.
+S: For a scalar loss the starting gradient is $1$. For a non-scalar output you must say how the loss depends on it: passing $G = \partial L/\partial Y$ makes PyTorch compute $\partial L/\partial(\text{inputs})$ from $G$, just as a layer receives its upstream gradient in backprop.
+
+=== q16-017 16.2 mcq 2
+Q: When you call `.backward()` on a loss, where do gradients end up?
+- [x] In the `.grad` attribute of the leaf tensors that have `requires_grad=True` (such as model parameters)
+- [ ] In the loss tensor
+- [ ] In every intermediate tensor's `.grad`
+- [ ] In the optimizer
+- [ ] They are returned by `backward`
+H: Intermediate results are not leaves.
+S: Autograd walks the recorded graph backwards and accumulates into `.grad` of leaves, the tensors you created directly with `requires_grad=True`, which include every `nn.Parameter`. `backward` returns `None`.
+
+=== q16-018 16.3 fill 2
+Q: What does this print?
+```python
+import torch.nn as nn
+model = nn.Sequential(nn.Linear(4, 3), nn.ReLU(), nn.Linear(3, 1))
+sum(p.numel() for p in model.parameters())
+```
+A: 19
+H: $4\cdot3 + 3$ and $3\cdot1 + 1$; ReLU has no parameters.
+S: $15 + 4 = 19$.
+
+=== q16-019 16.3 mcq 1
+Q: What is `nn.Linear(4, 3).weight.shape`?
+- [x] `torch.Size([3, 4])`
+- [ ] `torch.Size([4, 3])`
+- [ ] `torch.Size([12])`
+- [ ] `torch.Size([3])`
+- [ ] `torch.Size([4])`
+H: PyTorch stores (out_features, in_features).
+S: The weight is $(3, 4)$ and the layer computes `x @ W.T + b`, with bias shape `(3,)`.
+
+=== q16-020 16.3 mcq 1
+Q: In a subclass of `nn.Module`, what must `__init__` do before creating layers?
+- [x] Call `super().__init__()`
+- [ ] Call `self.forward()`
+- [ ] Call `torch.manual_seed(0)`
+- [ ] Create an optimizer
+- [ ] Call `self.train()`
+H: The same pattern as subclassing in §2.11.
+S: `nn.Module.__init__` sets up the machinery that registers submodules and parameters. Assigning `self.fc = nn.Linear(...)` before it raises an error.
+
+=== q16-021 16.3 mcq 1
+Q: How do you apply a model `model` to a batch `x`?
+- [x] `model(x)`, which calls `forward` (plus PyTorch's hooks)
+- [ ] `model.forward_pass(x)`
+- [ ] `model.predict(x)`
+- [ ] `forward(model, x)`
+- [ ] `model.run(x)`
+H: Modules are callable.
+S: Calling the module runs `forward` along with any registered hooks. You define `forward` but call the module itself.
+
+=== q16-022 16.3 mcq 2
+Q: The book's PyTorch `MLP` builds `layers += [nn.Linear(m, n), nn.ReLU()]` for each pair, then uses `nn.Sequential(*layers[:-1])`. Why drop the last element?
+- [x] To remove the final ReLU, so the network outputs raw logits for `CrossEntropyLoss`
+- [ ] To remove the first layer
+- [ ] Because `Sequential` cannot end with a ReLU
+- [ ] To save one parameter
+- [ ] To add a softmax
+H: What should the last layer output for classification?
+S: A ReLU at the end would clip negative logits to $0$. `CrossEntropyLoss` wants unrestricted scores, so the last module must be the final `Linear`.
+
+=== q16-023 16.3 mcq 3
+Q: A model stores its layers in a plain Python list: `self.layers = [nn.Linear(2, 8), nn.Linear(8, 1)]`. Training does nothing: the loss never changes. Why?
+- [x] Layers in a plain list are not registered as submodules, so `model.parameters()` is empty and the optimizer updates nothing
+- [ ] Lists are slower than tuples
+- [ ] Linear layers need a ReLU between them
+- [ ] The learning rate is zero by default
+- [ ] PyTorch does not support more than one layer
+H: How does `parameters()` find tensors to return?
+S: `nn.Module` registers attributes that are modules, `nn.ModuleList`s or `nn.Sequential`s, not modules hidden inside a plain list. Use `nn.ModuleList([...])` or `nn.Sequential(...)`, and check with `sum(p.numel() for p in model.parameters())`.
+
+=== q16-024 16.3 mcq 2
+Q: How do you save a trained model's weights and load them back?
+- [x] `torch.save(model.state_dict(), path)`, then `model.load_state_dict(torch.load(path))`
+- [ ] `model.save(path)` and `model.load(path)`
+- [ ] `np.save(path, model)`
+- [ ] `print(model)` and copy the output
+- [ ] `torch.save(model.parameters(), path)`
+H: The state dict maps names to tensors.
+S: `state_dict()` holds every parameter and buffer (such as BatchNorm's running statistics). Loading it into a freshly built model of the same architecture restores the trained model.
+
+=== q16-025 16.3 mcq 1
+Q: For `model = nn.Sequential(nn.Linear(2, 4), nn.ReLU(), nn.Linear(4, 1))`, what is `model[0]`?
+- [x] The first `Linear(2, 4)` layer
+- [ ] The ReLU
+- [ ] The output of the first layer
+- [ ] The first parameter tensor
+- [ ] An error; `Sequential` cannot be indexed
+H: `print(model)` lists the submodules with indices.
+S: `Sequential` supports indexing, so `model[0]` is the first layer and `model[-1]` the last. `model[0].weight` is then its weight tensor.
+
+=== q16-026 16.4 fill 2
+Q: A `DataLoader` over $300$ examples uses `batch_size=32`. How many batches does one epoch produce (default `drop_last=False`)?
+A: 10
+H: Nine full batches, then the remainder.
+S: $9\times32 = 288$, leaving a final batch of $12$: $10$ batches.
+
+=== q16-027 16.4 mcq 2
+Q: A custom `Dataset` subclass must implement which methods?
+- [x] `__len__` and `__getitem__`
+- [ ] `forward` and `backward`
+- [ ] `fit` and `predict`
+- [ ] `__iter__` and `__next__`
+- [ ] `train` and `eval`
+H: It returns one example at a time and knows how many there are.
+S: `__len__` gives the number of examples and `__getitem__(i)` returns example $i$. The `DataLoader` handles shuffling and batching.
+
+=== q16-028 16.4 mcq 2
+Q: What does this print (to 4 decimals)?
+```python
+import torch
+import torch.nn as nn
+logits = torch.tensor([[0.0, 0.0]])
+round(nn.CrossEntropyLoss()(logits, torch.tensor([0])).item(), 4)
+```
+- [x] `0.6931`
+- [ ] `0.0`
+- [ ] `0.5`
+- [ ] `1.0`
+- [ ] `1.3863`
+H: Equal logits give a uniform softmax.
+S: Softmax of $(0, 0)$ is $(0.5, 0.5)$; the loss is $-\ln0.5 = \ln2 \approx 0.6931$.
+
+=== q16-029 16.4 mcq 2
+Q: What does this print (to 4 decimals)?
+```python
+import torch
+import torch.nn as nn
+logits = torch.tensor([[2.0, 0.0, 0.0]])
+round(nn.CrossEntropyLoss()(logits, torch.tensor([0])).item(), 4)
+```
+- [x] `0.2395`
+- [ ] `0.1192`
+- [ ] `2.0`
+- [ ] `0.7869`
+- [ ] `1.5514`
+H: $-\ln\frac{e^2}{e^2 + 2} = \ln(1 + 2e^{-2})$.
+S: $e^2 \approx 7.389$, so the true class gets $7.389/9.389 \approx 0.787$ and the loss is $-\ln0.787 \approx 0.2395$.
+
+=== q16-030 16.4 mcq 2
+Q: For a **binary** classifier with one output score per example, which loss should be used on the raw output?
+- [x] `nn.BCEWithLogitsLoss`
+- [ ] `nn.BCELoss` on the raw output
+- [ ] `nn.MSELoss` on the labels' log-odds
+- [ ] `nn.CrossEntropyLoss` with float labels
+- [ ] `nn.Softmax`
+H: The same logic as `CrossEntropyLoss`: logits in, sigmoid inside.
+S: `BCEWithLogitsLoss` applies the sigmoid internally in a numerically stable way. `BCELoss` expects probabilities, so it would need an explicit sigmoid and is less stable.
+
+=== q16-031 16.4 mcq 2
+Q: The book's debugging checklist ends: "a model that cannot drive the loss to near zero on 10 examples has a bug." Why is this a good test?
+- [x] Any reasonable network can memorize 10 examples, so failing to do so points to a bug (wrong loss input, missing `zero_grad`, bad learning rate) rather than to lack of data
+- [ ] Because 10 is the minimum batch size
+- [ ] Because it measures generalization
+- [ ] Because the test set has 10 examples
+- [ ] Because overfitting is always desirable
+H: Separate "the code is wrong" from "the problem is hard".
+S: Fitting a tiny batch removes generalization from the picture. If even that fails, the pipeline itself is broken. Once it passes, problems on the full data are about modelling, not plumbing.
+
+=== q16-032 16.4 mcq 1
+Q: In the book's loop, accuracy is computed as `(model(X_te).argmax(dim=1) == y_te).float().mean().item()`. What does `argmax(dim=1)` do?
+- [x] Picks the highest-scoring class for each example (row)
+- [ ] Picks the example with the highest score
+- [ ] Converts logits to probabilities
+- [ ] Sorts the classes
+- [ ] Computes the loss
+H: Rows are examples, columns are classes.
+S: The predicted class is the column with the largest logit; softmax is unnecessary because it does not change the order. Comparing with the labels gives booleans, which `.float().mean()` turns into accuracy.
+
+=== q16-033 16.4 mcq 3
+Q: Which statement about `model.eval()` is true?
+- [x] It switches layers like dropout and batch norm to evaluation behaviour, but does **not** stop gradient tracking; that is what `torch.no_grad()` does
+- [ ] It disables gradient computation for the whole model
+- [ ] It freezes the parameters permanently
+- [ ] It deletes the optimizer state
+- [ ] It is the same as `torch.no_grad()`
+H: The book uses both, for different reasons.
+S: `eval()` changes how modules behave; `no_grad()` stops building the graph, saving memory and time. Evaluation uses both, and training must switch back with `model.train()`.
+
+=== q16-034 16.4 mcq 2
+Q: What is `torch.optim.AdamW`?
+- [x] Adam with decoupled weight decay
+- [ ] Adam without momentum
+- [ ] SGD with a warm-up schedule
+- [ ] Adam for very wide networks
+- [ ] Adam that uses only the sign of the gradient
+H: The "W" is for weight decay.
+S: AdamW applies weight decay directly to the parameters, separately from Adam's adaptive scaling, which works better than adding $\lambda\mathbf{w}$ to the gradient. `AdamW(params, lr, weight_decay=0.01)` is a standard choice.
+
+=== q16-035 16.4 mcq 3
+Q: A student logs `losses.append(loss)` (not `loss.item()`) at every step of a long training run, and memory keeps growing. Why?
+- [x] Each stored loss tensor keeps a reference to its computational graph, so the graphs are never freed
+- [ ] Python lists cannot hold tensors
+- [ ] `append` copies the model
+- [ ] The optimizer stores every loss
+- [ ] `loss` is on the GPU, which never frees memory
+H: What does a tensor with `grad_fn` hold on to?
+S: A loss tensor remembers how it was computed, including intermediate activations. Keeping thousands of them keeps thousands of graphs alive. `loss.item()` stores a plain float.
+
+=== q16-036 16.4 fill 2
+Q: A training run uses $50$ epochs with $10$ batches per epoch, and calls `opt.step()` once per batch. How many parameter updates happen in total?
+A: 500
+H: One update per batch.
+S: $50\times10 = 500$ steps. Learning-rate schedules and step counts in papers are usually stated in steps, not epochs.
+
+=== q16-037 16.4 mcq 2
+Q: `torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)` implements which update from Chapter 9?
+- [x] Gradient descent with momentum: a running velocity of past gradients is added to each step
+- [ ] Adam
+- [ ] Newton's method
+- [ ] Plain gradient descent with learning rate $0.9$
+- [ ] Coordinate descent
+H: `momentum=0.9` keeps 90% of the previous step's velocity.
+S: The update uses $\mathbf{v} \leftarrow 0.9\mathbf{v} + \mathbf{g}$, $\mathbf{w} \leftarrow \mathbf{w} - 0.1\mathbf{v}$, which smooths noisy gradients and speeds progress along consistent directions.
+
+=== q16-038 16.5 fill 2
+Q: Batch normalization (training mode, $\epsilon = 0$, $\gamma = 1$, $\beta = 0$) is applied to a single feature with batch values $2, 4, 6, 8$. What is the output for the value $8$? Give $100\times$ it, rounded to the nearest integer.
+A: 134
+H: BN uses the batch mean and the variance that divides by $n$.
+S: $\mu = 5$, $\sigma^2 = (9 + 1 + 1 + 9)/4 = 5$. $\hat x = (8 - 5)/\sqrt5 \approx 1.342$, so $134$.
+
+=== q16-039 16.5 mcq 2
+Q: In training mode, a BN layer with $\gamma = 3$ and $\beta = 2$ produces outputs for one feature over the batch. What are their mean and standard deviation (divide by $n$, $\epsilon \to 0$)?
+- [x] Mean $2$, standard deviation $3$
+- [ ] Mean $0$, standard deviation $1$
+- [ ] Mean $3$, standard deviation $2$
+- [ ] Mean $5$, standard deviation $1$
+- [ ] Mean $0$, standard deviation $3$
+H: $\hat x$ has mean $0$ and standard deviation $1$ over the batch.
+S: $y = \gamma\hat x + \beta$ has mean $\beta = 2$ and standard deviation $|\gamma| = 3$. The learnable $\gamma, \beta$ let the network choose any scale and shift, including undoing the normalization.
+
+=== q16-040 16.5 mcq 3
+Q: What does this print?
+```python
+import torch.nn as nn
+bn = nn.BatchNorm1d(4)
+[name for name, _ in bn.named_buffers()]
+```
+- [x] `['running_mean', 'running_var', 'num_batches_tracked']`
+- [ ] `['weight', 'bias']`
+- [ ] `['running_mean', 'running_var']`
+- [ ] `[]`
+- [ ] `['mean', 'var', 'weight', 'bias']`
+H: The book: running statistics are stored as buffers, not trained.
+S: Buffers are saved with the model but not updated by the optimizer. `weight` ($\gamma$) and `bias` ($\beta$) are the $2k$ parameters; the running mean and variance (plus a counter) are buffers used at evaluation time.
+
+=== q16-041 16.5 fill 1
+Q: A BN layer receives the upstream gradient $\partial L/\partial y = (1, 2, -1)$ for one feature over a batch of three. What is $\partial L/\partial\beta$?
+A: 2
+H: $y_i = \gamma\hat x_i + \beta$.
+S: $\partial L/\partial\beta = \sum_i\partial L/\partial y_i = 1 + 2 - 1 = 2$. (And $\partial L/\partial\gamma = \sum_i g_i\hat x_i$.)
+
+=== q16-042 16.5 mcq 3
+Q: For one BN feature, the input gradient satisfies $\sum_i\partial L/\partial x_i = 0$. Which **other** identity does it satisfy?
+- [x] $\sum_i\frac{\partial L}{\partial x_i}\,\hat x_i = 0$
+- [ ] $\sum_i\frac{\partial L}{\partial x_i} = 1$
+- [ ] $\frac{\partial L}{\partial x_i} = \gamma g_i$ for every $i$
+- [ ] $\sum_i\left(\frac{\partial L}{\partial x_i}\right)^2 = 1$
+- [ ] None
+H: BN's output is also unchanged if the inputs are scaled about their mean.
+S: Replacing $x_i$ by $x_i + c$ or by $\mu + s(x_i - \mu)$ (with $s > 0$) leaves the output unchanged (for $\epsilon = 0$). So the gradient has no component along $\mathbf{1}$ or along $\mathbf{x} - \mu\mathbf{1} \propto \hat{\mathbf{x}}$. Algebraically, $\sum_i(nd_i - \sum_kd_k - \hat x_i\sum_kd_k\hat x_k)\hat x_i = n\sum d_i\hat x_i - 0 - n\sum_kd_k\hat x_k = 0$, using $\sum\hat x_i = 0$ and $\sum\hat x_i^2 = n$.
+
+=== q16-043 16.5 mcq 2
+Q: How does **layer** normalization differ from batch normalization?
+- [x] It normalizes across the features of each example rather than across the batch, so it does not depend on the batch
+- [ ] It normalizes across the batch for each feature
+- [ ] It has no learnable parameters
+- [ ] It is only used at evaluation time
+- [ ] It divides by the number of layers
+H: Rows versus columns.
+S: LayerNorm computes a mean and variance per example over its features. It behaves the same in training and evaluation and with any batch size, which is why transformers use it.
+
+=== q16-044 16.5 mcq 2
+Q: Which benefit does the book attribute to batch normalization?
+- [x] It keeps each layer's inputs at a stable scale, allowing larger learning rates and making training less sensitive to initialization
+- [ ] It removes the need for a loss function
+- [ ] It makes the network convex
+- [ ] It reduces the number of parameters
+- [ ] It replaces dropout entirely in all networks
+H: Think about §15.5's exploding and vanishing signals.
+S: Re-standardizing activations at every BN layer prevents the scale drifting through depth, so training is more robust to the choice of initial weights and step size.
+
+=== q16-045 16.5 mcq 3
+Q: A `Linear` layer is immediately followed by `BatchNorm1d`. Why is the `Linear` layer's bias redundant?
+- [x] BN subtracts the batch mean of each feature, which removes any constant bias; BN's own $\beta$ supplies the shift
+- [ ] Because BN sets all weights to $1$
+- [ ] Because biases are not allowed before BN
+- [ ] Because the bias doubles the variance
+- [ ] It is not redundant
+H: Add a constant $c$ to every value of a feature, then subtract the batch mean.
+S: $(x_i + c) - (\mu + c) = x_i - \mu$, so the bias cancels and receives zero gradient. Architectures often use `nn.Linear(..., bias=False)` before BN for this reason.
+
+=== q16-046 16.5 mcq 3
+Q: What goes wrong if a BN layer in training mode sees a batch containing a **single** example?
+- [x] Each feature's batch variance is $0$, so every normalized output is $0$ and the batch statistics are meaningless
+- [ ] Nothing; BN works per example
+- [ ] The output doubles
+- [ ] Gradients explode to infinity, always
+- [ ] BN switches to layer normalization
+H: Compute the mean and variance of one number.
+S: With $n = 1$, $\mu = x$ and $\sigma^2 = 0$, so $\hat x = 0/\sqrt{\epsilon} = 0$ for every input. PyTorch raises an error for this case in training mode. BN needs reasonably sized batches; LayerNorm does not.
+
+=== q16-047 16.5 mcq 2
+Q: In evaluation mode, why does BN use running statistics instead of the current batch's?
+- [x] So that the prediction for one example does not depend on which other examples are in its batch
+- [ ] Because the test set has no mean
+- [ ] To make evaluation slower but more accurate
+- [ ] Because running statistics are always smaller
+- [ ] To avoid using $\gamma$ and $\beta$
+H: Should your model's answer for image A change if image B is in the same batch?
+S: With batch statistics, predictions would vary with batch composition and fail for a single example. The running averages collected during training give a fixed, deterministic transformation.
+
+=== q16-048 16.6 fill 1
+Q: Inverted dropout with rate $p = 0.75$ is applied during training. By what factor are the surviving activations multiplied?
+A: 4
+H: $1/(1 - p)$.
+S: $1/(1 - 0.75) = 4$. Only a quarter of the units survive, each scaled by $4$, so the expected value is unchanged.
+
+=== q16-049 16.6 mcq 2
+Q: Why does inverted dropout need **no** adjustment at test time?
+- [x] Scaling the survivors by $1/(1 - p)$ during training makes the expected output equal to the input, which is what the test-time identity gives
+- [ ] Because dropout is applied only at test time
+- [ ] Because $p$ is always $0.5$
+- [ ] Because the weights are rescaled after training
+- [ ] It does need an adjustment: multiply by $p$
+H: $\mathbb{E}[m] = 1 - p$.
+S: $\mathbb{E}[\frac{m}{1-p}h] = h$. So the network sees, on average, the same activation scale in training as at test time, when dropout is the identity.
+
+=== q16-050 16.6 mcq 2
+Q: During training, a dropout layer used the mask $\mathbf{m} = (1, 0, 1, 0)$ with $p = 0.5$. The upstream gradient is $(3, 3, 3, 3)$. What gradient flows to the layer's input?
+- [x] $(6, 0, 6, 0)$
+- [ ] $(3, 0, 3, 0)$
+- [ ] $(1.5, 0, 1.5, 0)$
+- [ ] $(3, 3, 3, 3)$
+- [ ] $(6, 6, 6, 6)$
+H: The forward pass multiplies by $\mathbf{m}/(1 - p)$, a constant for a fixed mask.
+S: The backward pass multiplies by the same $\mathbf{m}/(1 - p) = (2, 0, 2, 0)$: $(6, 0, 6, 0)$. Dropped units get no gradient for this step.
+
+=== q16-051 16.6 mcq 1
+Q: What does this print?
+```python
+import torch
+import torch.nn as nn
+drop = nn.Dropout(p=0.5)
+drop.eval()
+drop(torch.ones(3))
+```
+- [x] `tensor([1., 1., 1.])`
+- [ ] `tensor([2., 2., 2.])`
+- [ ] `tensor([0.5000, 0.5000, 0.5000])`
+- [ ] A random mix of `0.` and `2.`
+- [ ] `tensor([0., 0., 0.])`
+H: Evaluation mode.
+S: In evaluation mode dropout is the identity. In training mode the entries would be `0.` or `2.`.
+
+=== q16-052 16.6 mcq 2
+Q: In **training** mode, `nn.Dropout(p=0.2)(torch.ones(1000))` returns a tensor whose entries are:
+- [x] Each $0$ or $1.25$, with about 200 zeros
+- [ ] Each $0$ or $1$
+- [ ] Each $0.8$
+- [ ] Each $0$ or $5$, with about 800 zeros
+- [ ] All $1$
+H: Zeroed with probability $p$; survivors scaled by $1/(1 - p)$.
+S: Each entry is $0$ with probability $0.2$ and otherwise $1/0.8 = 1.25$. The mean stays close to $1$.
+
+=== q16-053 16.6 mcq 2
+Q: Which interpretation of dropout does the book give?
+- [x] It trains a huge ensemble of thinned networks that share weights, and stops units relying on particular other units
+- [ ] It removes unnecessary layers permanently
+- [ ] It speeds up inference
+- [ ] It is a learning-rate schedule
+- [ ] It normalizes activations
+H: Each step uses a different random sub-network.
+S: Every mask defines a thinned network; training over random masks fits all of them with shared weights, and the test-time network approximates their average. Units cannot co-adapt, because their partners may be missing.
+
+=== q16-054 16.6 mcq 2
+Q: Adding weight decay $\tfrac{\lambda}{2}\|\mathbf{w}\|^2$ to the loss changes each parameter's gradient by:
+- [x] $+\lambda\mathbf{w}$
+- [ ] $+\lambda$
+- [ ] $+2\lambda\mathbf{w}$
+- [ ] $-\lambda\mathbf{w}$
+- [ ] Nothing
+H: Differentiate $\tfrac{\lambda}{2}\mathbf{w}^\top\mathbf{w}$.
+S: $\nabla\tfrac\lambda2\|\mathbf{w}\|^2 = \lambda\mathbf{w}$, so each step also shrinks the weights toward zero: the ridge penalty of Chapter 10.
+
+=== q16-055 16.6 mcq 2
+Q: What does **early stopping** do?
+- [x] Monitors validation loss during training and keeps the parameters from the epoch where it was lowest
+- [ ] Stops training after one epoch
+- [ ] Stops when the training loss reaches zero
+- [ ] Uses the test set to decide when to stop
+- [ ] Lowers the learning rate when the loss plateaus
+H: Training loss keeps falling; validation loss eventually rises.
+S: Once the model starts overfitting, validation loss turns upward. Saving the best-validation parameters (and stopping some epochs later) acts as a regularizer without changing the loss.
+
+=== q16-056 16.6 fill 2
+Q: Dropout with $p = 0.1$ is applied to a layer of $200$ units. What is the expected number of units zeroed at each step?
+A: 20
+H: Each unit is dropped independently with probability $p$.
+S: $200\times0.1 = 20$ on average (the actual number is Binomial$(200, 0.1)$).
