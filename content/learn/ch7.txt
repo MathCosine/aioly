@@ -1,0 +1,125 @@
+@ref 7.1
+- Derivative = best linear approximation: $f(x + h) \approx f(x) + f'(x)h$.
+- Rules: product, quotient, chain $(f\circ g)' = f'(g)\,g'$.
+
+@ref 7.2
+- Partial derivative: vary one input. Gradient $\nabla f = (\partial f/\partial x_1, \dots)$, same shape as $\mathbf{x}$.
+- Directional derivative along unit $\mathbf{u}$: $\nabla f\cdot\mathbf{u}$. Steepest ascent along $\nabla f$, rate $\|\nabla f\|$; $\nabla f \perp$ level sets.
+
+@ref 7.3
+- Jacobian $J_{ij} = \partial y_i/\partial x_j$ (shape: outputs × inputs). Chain rule: $J_{f\circ g} = J_f J_g$.
+- Scalar loss: $\nabla_\mathbf{x}L = J^\top\nabla_\mathbf{y}L$ (backpropagation).
+
+@ref 7.4
+
+| $f$ | $\nabla f$ |
+|---|---|
+| $\mathbf{a}^\top\mathbf{x}$ | $\mathbf{a}$ |
+| $\mathbf{x}^\top A\mathbf{x}$ | $(A + A^\top)\mathbf{x}$ ($2A\mathbf{x}$ if symmetric) |
+| $\lVert\mathbf{x}\rVert^2$ | $2\mathbf{x}$ |
+| $\lVert A\mathbf{x} - \mathbf{b}\rVert^2$ | $2A^\top(A\mathbf{x} - \mathbf{b})$ |
+| $\operatorname{tr}(A^\top W)$ | $A$ |
+
+- Differential trick: if $df = \operatorname{tr}(G^\top dW)$ then $\nabla_W f = G$.
+- $\sigma' = \sigma(1 - \sigma)$; softmax + cross-entropy: $\nabla_\mathbf{z} = \mathbf{p} - \mathbf{y}$.
+
+@ref 7.5
+- Hessian $H_{ij} = \partial^2 f/\partial x_i\partial x_j$ (symmetric). Second-order Taylor: $f(\mathbf{x} + \mathbf{h}) \approx f + \nabla f^\top\mathbf{h} + \tfrac12\mathbf{h}^\top H\mathbf{h}$.
+- At a critical point: $H$ PD → min; ND → max; indefinite → saddle; semidefinite → inconclusive.
+
+@ref 7.6
+- Central difference $\frac{f(x + h) - f(x - h)}{2h}$ (error $O(h^2)$); forward difference error $O(h)$. $h \approx 10^{-5}$.
+- Relative error $\frac{\|g_{\text{num}} - g\|}{\|g_{\text{num}} + g\|}$: tiny (like $10^{-8}$) = correct.
+
+@ex 7-a 7.2 Gradient and directional derivative
+$f(x, y) = x^2y + 3y^2$ at the point $(1, 2)$.
+@step
+$\partial f/\partial x = 2xy$. Value at $(1, 2)$?
+?num 4
+@show
+$2\cdot1\cdot2 = 4$.
+@step
+$\partial f/\partial y = x^2 + 6y$. Value?
+?num 13
+@show
+$1 + 12 = 13$. So $\nabla f(1, 2) = (4, 13)$.
+@step
+Directional derivative along the unit vector $\mathbf{u} = (0.6, 0.8)$?
+?num 12.8
+@show
+$\nabla f\cdot\mathbf{u} = 4(0.6) + 13(0.8) = 2.4 + 10.4 = 12.8$.
+@step
+What is the largest possible directional derivative at this point? (Two decimals.)
+?num 13.60
+@show
+Along $\nabla f/\|\nabla f\|$ it equals $\|\nabla f\| = \sqrt{16 + 169} \approx 13.60$. Gradient descent steps the opposite way.
+@wrap
+- Gradient = vector of partials; directional derivative = dot with a unit vector.
+- Steepest increase: along $\nabla f$, at rate $\|\nabla f\|$.
+
+@ex 7-b 7.3 The chain rule with Jacobians
+$\mathbf{y} = g(\mathbf{x}) = (x_1x_2,\ x_1 + x_2)$ and $L = y_1^2 + 3y_2$, at $\mathbf{x} = (2, 1)$.
+@step
+Forward: $\mathbf{y} = (2, 3)$. $\nabla_\mathbf{y}L = (2y_1, 3)$. What is its first entry?
+?num 4
+@show
+$2y_1 = 4$, so $\nabla_\mathbf{y}L = (4, 3)$.
+@step
+Jacobian $J = \begin{pmatrix}x_2 & x_1\\ 1 & 1\end{pmatrix} = \begin{pmatrix}1 & 2\\ 1 & 1\end{pmatrix}$. Backprop: $\nabla_\mathbf{x}L = J^\top\nabla_\mathbf{y}L$. First entry?
+?num 7
+@show
+$J^\top = \begin{pmatrix}1 & 1\\ 2 & 1\end{pmatrix}$, so $J^\top(4, 3) = (4 + 3,\ 8 + 3) = (7, 11)$.
+@step
+Check directly: $L = x_1^2x_2^2 + 3(x_1 + x_2)$, so $\partial L/\partial x_2 = 2x_1^2x_2 + 3$. Value?
+?num 11
+@show
+$2\cdot4\cdot1 + 3 = 11$. Same answer: backprop is the chain rule organised as $J^\top$ times the upstream gradient.
+@wrap
+- Jacobian rows = outputs, columns = inputs.
+- $\nabla_\mathbf{x}L = J^\top\nabla_\mathbf{y}L$.
+
+@ex 7-c 7.4 Two matrix-calculus identities
+@step
+$f(\mathbf{x}) = \mathbf{x}^\top A\mathbf{x}$ with the non-symmetric $A = \begin{pmatrix}1 & 2\\ 0 & 3\end{pmatrix}$. Using $\nabla f = (A + A^\top)\mathbf{x}$, what is the second entry at $\mathbf{x} = (1, 1)$?
+?num 8
+@show
+$A + A^\top = \begin{pmatrix}2 & 2\\ 2 & 6\end{pmatrix}$, times $(1, 1)$: $(4, 8)$. Check: $f = x_1^2 + 2x_1x_2 + 3x_2^2$, $\partial f/\partial x_2 = 2x_1 + 6x_2 = 8$. Using $2A\mathbf{x}$ would be wrong here because $A$ is not symmetric.
+@step
+$g(\mathbf{x}) = \|A\mathbf{x} - \mathbf{b}\|^2$ with $A = \begin{pmatrix}1 & 0\\ 1 & 1\end{pmatrix}$, $\mathbf{b} = (1, 0)$, at $\mathbf{x} = (1, 1)$. Residual $A\mathbf{x} - \mathbf{b}$: enter its second entry.
+?num 2
+@show
+$A\mathbf{x} = (1, 2)$, residual $(0, 2)$.
+@step
+$\nabla g = 2A^\top(A\mathbf{x} - \mathbf{b})$. First entry?
+?num 4
+@show
+$A^\top(0, 2) = (0 + 2,\ 0 + 2) = (2, 2)$, times $2$: $(4, 4)$. Setting this to zero gives the normal equations.
+@wrap
+- Quadratic form: $(A + A^\top)\mathbf{x}$. Least squares: $2A^\top(\text{residual})$.
+- Check shapes: the gradient has the shape of $\mathbf{x}$.
+
+@ex 7-d 7.5 Classifying critical points
+$f(x, y) = x^3 - 3x + y^2$.
+@step
+$\nabla f = (3x^2 - 3, 2y)$. How many critical points are there?
+?num 2
+@show
+$3x^2 = 3$ and $y = 0$: $(1, 0)$ and $(-1, 0)$.
+@step
+Hessian $\begin{pmatrix}6x & 0\\ 0 & 2\end{pmatrix}$. At $(1, 0)$ it is $\operatorname{diag}(6, 2)$. What kind of point?
+?pick
+- [x] Local minimum (Hessian positive definite)
+- [ ] Local maximum
+- [ ] Saddle point
+@show
+Both eigenvalues positive. $f(1, 0) = 1 - 3 = -2$.
+@step
+At $(-1, 0)$ the Hessian is $\operatorname{diag}(-6, 2)$. What kind of point?
+?pick
+- [ ] Local minimum
+- [ ] Local maximum
+- [x] Saddle point (indefinite Hessian)
+@show
+Curving down along $x$ and up along $y$. Note $(1, 0)$ is only a **local** minimum: $f \to -\infty$ as $x \to -\infty$, since $f$ is not convex.
+@wrap
+- Solve $\nabla f = 0$, then read the Hessian's eigenvalue signs.

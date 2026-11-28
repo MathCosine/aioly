@@ -1,0 +1,147 @@
+@ref 8.1
+- $P(A\mid B) = \dfrac{P(A\cap B)}{P(B)}$. Independence: $P(A\cap B) = P(A)P(B)$.
+- Total probability: $P(B) = \sum_i P(B\mid A_i)P(A_i)$.
+- Bayes: $P(A\mid B) = \dfrac{P(B\mid A)P(A)}{P(B)}$: posterior ∝ likelihood × prior. Never ignore the base rate.
+
+@ref 8.2
+- $\mathbb{E}[aX + bY + c] = a\mathbb{E}X + b\mathbb{E}Y + c$ (always). $\operatorname{Var}(aX + c) = a^2\operatorname{Var}X$.
+- $\operatorname{Var}X = \mathbb{E}[X^2] - (\mathbb{E}X)^2$. Independent: variances add; $\operatorname{Var}(\bar X) = \sigma^2/n$.
+- Bernoulli($p$): mean $p$, var $p(1-p)$. Binomial($n, p$): $np$, $np(1-p)$. Uniform$[a, b]$: $\frac{a+b}{2}$, $\frac{(b-a)^2}{12}$. Exponential($\lambda$): $1/\lambda$, $1/\lambda^2$. Gaussian $N(\mu, \sigma^2)$.
+
+@ref 8.3
+- Covariance matrix $\Sigma = \mathbb{E}[(\mathbf{X} - \boldsymbol\mu)(\mathbf{X} - \boldsymbol\mu)^\top]$: symmetric PSD. $\operatorname{Cov}(A\mathbf{X} + \mathbf{b}) = A\Sigma A^\top$.
+- Correlation $\rho = \operatorname{Cov}(X, Y)/(\sigma_X\sigma_Y) \in [-1, 1]$. Uncorrelated ≠ independent (except jointly Gaussian).
+- Multivariate Gaussian $N(\boldsymbol\mu, \Sigma)$: sample as $\boldsymbol\mu + L\mathbf{z}$ with $LL^\top = \Sigma$.
+
+@ref 8.4
+- MLE: maximize $\sum_i\log p(x_i\mid\theta)$. Bernoulli: $\hat p = k/n$. Gaussian: $\hat\mu = \bar x$, $\hat\sigma^2 = \frac1n\sum(x_i - \bar x)^2$ (biased).
+- Unbiased sample variance divides by $n - 1$.
+- Gaussian noise ⇒ MLE = least squares. MAP = MLE + log-prior: Gaussian prior ⇒ ridge, Laplace ⇒ lasso.
+
+@ref 8.5
+- LLN: $\bar X \to \mu$. CLT: $\bar X \approx N(\mu, \sigma^2/n)$.
+- Markov $P(X \ge a) \le \mathbb{E}X/a$; Chebyshev $P(|X - \mu| \ge k\sigma) \le 1/k^2$.
+- Hoeffding ($X_i \in [a, b]$): $P(|\bar X - \mu| \ge \varepsilon) \le 2e^{-2n\varepsilon^2/(b-a)^2}$; 0/1 data: $n \ge \frac{\ln(2/\delta)}{2\varepsilon^2}$.
+- Union bound $P(\cup A_i) \le \sum P(A_i)$.
+
+@ref 8.6
+- `rng = np.random.default_rng(seed)`; `rng.normal`, `rng.uniform`, `rng.integers(low, high)` (high excluded), `rng.choice`, `rng.permutation`.
+- Monte Carlo: estimate $\mathbb{E}f(X)$ by an average; error $\propto 1/\sqrt n$.
+
+@ref 8.7
+- `pd.read_csv`, `df.head()`, `df.shape`, `df.info()`, `df.describe()`, `df.isna().sum()`, `value_counts()`.
+- Select: `df["col"]`, `df[["a", "b"]]`, `df.loc[rows, cols]` (labels, inclusive), `df.iloc[...]` (positions), boolean masks `df[df.x > 0]` (combine with `&`, `|`, parentheses).
+- `groupby("k")["v"].mean()`, `agg`, `merge`, `fillna`, `dropna`, `pd.get_dummies`, `sort_values`.
+
+@ex 8-a 8.1 Bayes' rule with a base rate
+A condition affects $2\%$ of people. A test detects it $95\%$ of the time when present, and gives a false positive $10\%$ of the time when absent.
+@step
+$P(\text{positive})$ by total probability? (Three decimals.)
+?num 0.117
+@show
+$0.95\cdot0.02 + 0.10\cdot0.98 = 0.019 + 0.098 = 0.117$.
+@step
+$P(\text{condition}\mid\text{positive})$? (Three decimals.)
+?num 0.162
+@show
+$0.019/0.117 \approx 0.162$. Most positives are false alarms because the condition is rare.
+@step
+In a group of $1000$ people, about how many true positives are there?
+?num 19
+@show
+$1000\times0.02\times0.95 = 19$, against $98$ false positives. Counting a concrete population is a quick way to check Bayes calculations.
+@wrap
+- Posterior ∝ likelihood × prior; rare conditions keep the posterior low.
+
+@ex 8-b 8.2 Expectation and variance rules
+$X$ is a fair six-sided die roll.
+@step
+$\mathbb{E}X$?
+?num 3.5
+@show
+$(1 + 2 + \cdots + 6)/6 = 21/6 = 3.5$.
+@step
+$\operatorname{Var}X = \mathbb{E}[X^2] - 3.5^2$ with $\mathbb{E}[X^2] = 91/6$. (Three decimals.)
+?num 2.917
+@show
+$91/6 - 12.25 = 35/12 \approx 2.917$.
+@step
+$Y = 2X - 1$. $\operatorname{Var}Y$? (Two decimals.)
+?num 11.67
+@show
+$2^2\operatorname{Var}X = 4\cdot35/12 \approx 11.67$. The $-1$ shifts but does not spread.
+@step
+The average of $10$ independent dice. Its variance? (Three decimals.)
+?num 0.292
+@show
+$\sigma^2/n = 2.917/10 \approx 0.292$. Averaging $n$ independent copies divides the variance by $n$.
+@wrap
+- Expectation is linear; variance scales by $a^2$; independent variances add; $\operatorname{Var}\bar X = \sigma^2/n$.
+
+@ex 8-c 8.4 Maximum likelihood and MAP for a coin
+A coin shows $7$ heads in $10$ flips.
+@step
+The log-likelihood is $7\ln p + 3\ln(1 - p)$. Setting its derivative to zero, what is $\hat p_{\text{MLE}}$?
+?num 0.7
+@show
+$\frac7p - \frac{3}{1 - p} = 0 \Rightarrow 7(1 - p) = 3p \Rightarrow p = 0.7$.
+@step
+Now add a prior $p(\theta) \propto \theta(1 - \theta)$ (a Beta(2, 2) prior, favouring fair coins). The log-posterior is $8\ln p + 4\ln(1 - p) + \text{const}$. MAP estimate? (Three decimals.)
+?num 0.667
+@show
+$\frac8p = \frac{4}{1 - p} \Rightarrow p = 8/12 \approx 0.667$. The prior pulls the estimate toward $\tfrac12$, like a ridge penalty pulls weights toward $0$.
+@step
+With $700$ heads in $1000$ flips and the same prior, the MAP estimate is $701/1002$. Closer to which value?
+?pick
+- [x] The MLE $0.7$: with much data the prior matters little
+- [ ] $0.5$
+@show
+$701/1002 \approx 0.6996$. The likelihood dominates as $n$ grows.
+@wrap
+- MLE: maximize log-likelihood. MAP: add the log-prior. More data ⇒ prior matters less.
+
+@ex 8-d 8.5 How many samples are enough?
+You estimate a model's accuracy by testing on $n$ fresh examples (each 0/1). You want $P(|\hat{\text{acc}} - \text{acc}| \ge 0.05) \le 0.05$.
+@step
+Hoeffding with $b - a = 1$: $n \ge \frac{\ln(2/\delta)}{2\varepsilon^2}$. What is $\ln(2/\delta)$ for $\delta = 0.05$? (Three decimals.)
+?num 3.689
+@show
+$\ln 40 \approx 3.689$.
+@step
+Smallest integer $n$?
+?num 738
+@show
+$3.689/(2\cdot0.0025) = 737.8$, so $n = 738$.
+@step
+If you want $\varepsilon = 0.025$ instead (half as large), the required $n$ is multiplied by:
+?num 4
+@show
+$n \propto 1/\varepsilon^2$: halving $\varepsilon$ needs four times the data.
+@wrap
+- Hoeffding gives distribution-free sample sizes; $n$ grows like $1/\varepsilon^2$ and only like $\ln(1/\delta)$.
+
+@ex 8-e 8.7 A pandas groupby
+```python
+df = pd.DataFrame({"team": ["A", "B", "A", "B", "A"],
+                   "score": [3, 5, 4, 1, 8]})
+```
+@step
+`df.groupby("team")["score"].mean()["A"]`?
+?num 5
+@show
+Team A's scores are $3, 4, 8$: mean $5$. Team B: $5, 1$, mean $3$.
+@step
+`len(df[df["score"] > 3])`?
+?num 3
+@show
+Scores $5, 4, 8$. A boolean mask keeps the rows where it is `True`.
+@step
+Which selects team A rows with score above 3?
+?pick
+- [x] `df[(df["team"] == "A") & (df["score"] > 3)]`
+- [ ] `df[df["team"] == "A" and df["score"] > 3]`
+- [ ] `df[df["team"] == "A" & df["score"] > 3]`
+@show
+Use `&` (not `and`) for elementwise logic, with parentheses around each comparison, because `&` binds tighter than `==` and `>`. Result: the rows with $4$ and $8$.
+@wrap
+- `groupby(key)[col].agg`; masks with `&`, `|`, `~` and parentheses.
