@@ -80,14 +80,17 @@
     mistCh: 0,
     mistCount: 0,
     mistFeedback: "instant",
-    contestChs: CH_NUMS.slice(),
+    contestChs: CH_NUMS.filter((k) => k <= 18),
+    contestRound: 1,
   };
   const U = Object.assign({}, PREF_DEFAULT, readJSON(KEY_U, {}));
   U.sel = U.sel.filter((id) => LEAF[id]);
   if (!U.diffs.length) U.diffs = [1, 2, 3];
   if (!U.types.length) U.types = ["mcq", "fill", "multi"];
-  U.contestChs = U.contestChs.filter((n) => CH[n]);
-  if (!U.contestChs.length) U.contestChs = CH_NUMS.slice();
+  const ROUND_CHS = { 1: CH_NUMS.filter((k) => k <= 18), 2: CH_NUMS.slice() };
+  if (!ROUND_CHS[U.contestRound]) U.contestRound = 1;
+  U.contestChs = U.contestChs.filter((n) => ROUND_CHS[U.contestRound].includes(n));
+  if (!U.contestChs.length) U.contestChs = ROUND_CHS[U.contestRound].slice();
   if (!CH[U.reviewCh]) U.reviewCh = MAX_CH;
 
   const saveP = () => { writeJSON(KEY_P, P); updateBadge(); };
@@ -606,11 +609,14 @@
   function contestPool() {
     return QS.filter((q) => U.contestChs.includes(q.ch) && q.type !== "multi");
   }
+  const ADV = (k) => k >= 19;
   VIEWS.contest = () => {
     const pool = contestPool();
     const past = P.hist.filter((h) => h.mode === "contest").slice(-5).reverse();
+    const r2 = U.contestRound === 2;
+    const nAdv = contestAdvShare(pool);
     app.innerHTML = `
-      <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round 1, Part 1 simulation</h1>
+      <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round ${U.contestRound}, Part 1 simulation</h1>
       <p>Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit.</p></div></div>
       ${resumeBanner()}
       <div class="grid2" style="margin-top:18px">
@@ -620,15 +626,18 @@
             <dt>Problems</dt><dd>${CONTEST_N}: multiple choice with five options, or an integer answer from 000 to 999</dd>
             <dt>Time</dt><dd>60 minutes; the session submits itself when time runs out</dd>
             <dt>Scoring</dt><dd>Correct 7.5 · blank 1.5 · incorrect 0 · maximum 150</dd>
+            <dt>Syllabus</dt><dd>${r2 ? "Round 2 (by invitation) has the same format and covers the whole syllabus, including Chapters 19–25" : "Round 1 covers Chapters 1–18"}</dd>
           </dl>
           <div class="panel" style="margin-top:18px"><div class="panel-title">When to answer</div>
           <div class="prose small">A blank earns 1.5, so answering pays off exactly when you are more than 20% sure (Proposition 18.1). A blind guess among five choices gains nothing on average, but ruling out even one choice makes answering worthwhile. Never guess a fill-in answer at random.</div></div>
           ${past.length ? `<div class="card-head" style="margin:22px 0 6px"><h2>Recent attempts</h2></div><div class="hist">${past.map((h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span><span>${esc(h.title)}</span><span class="hv">${h.score} / ${h.max}</span></div>`).join("")}</div>` : ""}
         </section>
         <aside class="card glass sticky${A()}">
-          <div class="card-head"><h2>Draw problems from</h2></div>
-          <div class="chips">${CH_NUMS.map((k) => `<button type="button" class="chip" data-act="chip" data-pref="contestChs" data-val="${k}" aria-pressed="${U.contestChs.includes(k)}">Ch. ${k}</button>`).join("")}</div>
-          <p class="muted small" style="margin:14px 0 0">Unseen problems are preferred. Difficulty rises roughly through the set, as in a real paper.</p>
+          <div class="card-head"><h2>Round</h2></div>
+          <div class="seg full" role="group">${[1, 2].map((r) => `<button type="button" data-act="cround" data-val="${r}" aria-pressed="${U.contestRound === r}">Round ${r} · Ch. 1–${Math.max(...ROUND_CHS[r])}</button>`).join("")}</div>
+          <div class="card-head" style="margin-top:18px"><h2>Draw problems from</h2></div>
+          <div class="chips">${ROUND_CHS[U.contestRound].map((k) => `<button type="button" class="chip" data-act="chip" data-pref="contestChs" data-val="${k}" aria-pressed="${U.contestChs.includes(k)}">Ch. ${k}</button>`).join("")}</div>
+          <p class="muted small" style="margin:14px 0 0">Unseen problems are preferred. Difficulty rises roughly through the set, as in a real paper.${r2 && nAdv ? ` About ${nAdv} of the ${CONTEST_N} come from Chapters 19–25.` : ""}</p>
           <div class="summary-line" style="margin-top:14px">
             <div><div class="big num">${Math.min(CONTEST_N, pool.length)}</div><div class="muted small">problems · 60:00</div></div>
             <button class="btn btn-primary btn-lg" data-act="start-contest" ${pool.length ? "" : "disabled"}>Start contest</button>
@@ -636,6 +645,20 @@
         </aside>
       </div>`;
   };
+  // Round 2 papers mix the whole syllabus; reserve a share for Chapters 19-25.
+  function contestAdvShare(pool) {
+    const adv = pool.filter((q) => ADV(q.ch)).length;
+    return U.contestRound === 2 && adv && adv < pool.length ? 8 : 0;
+  }
+  function pickByDiff(pool, n, target, w) {
+    let pick = [];
+    for (const d of [1, 2, 3]) pick = pick.concat(weightedSample(pool.filter((q) => q.diff === d), target[d], w));
+    if (pick.length < n) {
+      const have = new Set(pick.map((q) => q.id));
+      pick = pick.concat(weightedSample(pool.filter((q) => !have.has(q.id)), n - pick.length, w));
+    }
+    return pick.slice(0, n);
+  }
   async function startContest() {
     const pool = contestPool();
     if (!pool.length) return;
@@ -645,16 +668,17 @@
       ok: "Start",
     });
     if (!ok) return;
-    const target = { 1: 5, 2: 9, 3: 6 };
     const w = (q) => (stat(q.id) ? 1 : 4);
-    let pick = [];
-    for (const d of [1, 2, 3]) pick = pick.concat(weightedSample(pool.filter((q) => q.diff === d), target[d], w));
-    if (pick.length < CONTEST_N) {
-      const have = new Set(pick.map((q) => q.id));
-      pick = pick.concat(weightedSample(pool.filter((q) => !have.has(q.id)), CONTEST_N - pick.length, w));
-    }
+    const nAdv = contestAdvShare(pool);
+    let pick;
+    if (nAdv) {
+      const adv = pickByDiff(pool.filter((q) => ADV(q.ch)), nAdv, { 1: 2, 2: 4, 3: 2 }, w);
+      const base = pickByDiff(pool.filter((q) => !ADV(q.ch)), CONTEST_N - adv.length, { 1: 3, 2: 5, 3: 4 }, w);
+      pick = adv.concat(base);
+    } else pick = pickByDiff(pool, CONTEST_N, { 1: 5, 2: 9, 3: 6 }, w);
     pick = pick.slice(0, CONTEST_N).map((q) => ({ q, k: q.diff + Math.random() * 1.6 })).sort((a, b) => a.k - b.k).map((x) => x.q);
-    const title = U.contestChs.length === CH_NUMS.length ? "All chapters" : "Ch. " + U.contestChs.slice().sort().join(", ");
+    const all = U.contestChs.length === ROUND_CHS[U.contestRound].length;
+    const title = `Round ${U.contestRound} · ` + (all ? "All chapters" : "Ch. " + U.contestChs.slice().sort((a, b) => a - b).join(", "));
     makeSession("contest", title, pick, "end", CONTEST_MS);
   }
 
@@ -1603,6 +1627,14 @@
       const k = el.dataset.pref;
       const v = el.dataset.val;
       U[k] = typeof PREF_DEFAULT[k] === "number" ? Number(v) : v;
+      saveU();
+      render();
+    },
+    cround(el) {
+      const r = Number(el.dataset.val);
+      if (r === U.contestRound) return;
+      U.contestRound = r;
+      U.contestChs = ROUND_CHS[r].slice();
       saveU();
       render();
     },

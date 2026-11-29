@@ -2,7 +2,7 @@
 
 A practice site for *The AI Olympiad Book*, Chapters 1–25 (the whole book: the Round 1 syllabus and the Round 2 chapters): 1735 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions; a Learn mode with a reference sheet and step-by-step worked examples for each chapter; and 97 coding exercises that run Python (NumPy, pandas, scikit-learn) in the browser with Pyodide and check the code against tests. It is a static site served from `docs/`.
 
-Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, a timed Round 1 contest simulation (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring), a progress dashboard, and export/import of progress. Light and dark themes.
+Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, timed Round 1 and Round 2 contest simulations (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring; Round 2 draws about 8 problems from Chapters 19–25), a progress dashboard, and export/import of progress. Light and dark themes.
 
 ## Layout
 
