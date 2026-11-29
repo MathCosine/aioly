@@ -75,8 +75,7 @@ $\tfrac12(1 + 0.25 - 1 + 1.386) \approx 0.818$; a Monte Carlo average of $\log q
 p = Plot(xlim=(0, 3), ylim=(0, 2), w=380, h=220, xlabel="σ", ylabel="KL (µ = 0)", xticks=[0, 0.5, 1, 2, 3], yticks=[0, 1, 2])
 p.curve(lambda s: 0.5 * (s * s - 1 - math.log(s * s)), xr=(0.2, 3))
 p.points([(1, 0)], "pt2")
-p.text(1.05, 0.15, "minimum at σ = 1")
-emit(p, "The variance part of the KL: shrinking σ toward 0 costs −log σ, growing it costs about σ²/2.")
+emit(p, "Minimum 0 at σ = 1 (dot). The variance part of the KL: shrinking σ toward 0 costs −log σ, growing it costs about σ²/2.")
 ```
 @step
 Keep $\mu = 1$ but set $\sigma = 1$. New KL?

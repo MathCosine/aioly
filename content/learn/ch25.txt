@@ -67,7 +67,7 @@ for t in range(1, 1001):
     if t % 10 == 0:
         pts_s.append((t, math.sqrt(ab))); pts_n.append((t, math.sqrt(1 - ab)))
 p.path(pts_s, "ln"); p.path(pts_n, "ln2")
-p.text(60, 0.9, "signal √ᾱ"); p.text(620, 0.9, "noise √(1 − ᾱ)")
+p.text(760, 0.1, "signal √ᾱ"); p.text(640, 0.88, "noise √(1 − ᾱ)")
 emit(p, "Coefficients of x0 and of the noise in q(xt | x0). By t = 1000 the signal is gone.")
 ```
 @wrap

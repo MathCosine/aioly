@@ -143,10 +143,10 @@ $1 + 4 = 5$. Overlapping contributions are summed; with uneven overlap this caus
 The book's UNet with $c = 16$, one input channel, $2$ classes, input $64\times64$.
 
 ```diagram
-nodes = {"e1": (60, 30, "e1: 16×64×64"), "e2": (100, 100, "e2: 32×32×32"), "b": (230, 165, "b: 64×16×16"),
-         "d2": (360, 100, "d2: 32×32×32"), "d1": (400, 30, "d1: 16×64×64"), "o": (530, 30, "out: 2×64×64", "nodehl")}
+nodes = {"e1": (60, 30, "e1: 16×64×64"), "e2": (150, 110, "e2: 32×32×32"), "b": (290, 185, "b: 64×16×16"),
+         "d2": (430, 110, "d2: 32×32×32"), "d1": (520, 30, "d1: 16×64×64"), "o": (660, 30, "out: 2×64×64", "nodehl")}
 edges = [("e1", "e2", "pool"), ("e2", "b", "pool"), ("b", "d2", "up"), ("d2", "d1", "up"), ("d1", "o", "1×1"), ("e1", "d1", "concat", "edgehl"), ("e2", "d2", "concat", "edgehl")]
-emit(Graph(nodes, edges, w=610, h=190), "Encoder on the left, decoder on the right; highlighted edges are concatenating skips.")
+emit(Graph(nodes, edges, w=740, h=210), "Encoder on the left, decoder on the right; highlighted edges are concatenating skips.")
 ```
 @step
 Channels after `enc2`?
