@@ -1,0 +1,223 @@
+@code 25-schedule 25.1 The noise schedule and the forward jump
+@packages numpy
+@task
+Write `linear_schedule(T, beta_1, beta_T)` returning `(betas, alphas, alpha_bar)` as arrays of length `T` (index `t - 1` holds step `t`), with betas evenly spaced from `beta_1` to `beta_T`. Then write `q_sample(x0, t, eps, alpha_bar)` for a batch: `x0` and `eps` have shape $(B, d)$ and `t` holds a **0-based** step index per example; return $\sqrt{\bar\alpha_t}\,\mathbf{x}_0 + \sqrt{1 - \bar\alpha_t}\,\boldsymbol\varepsilon$ row by row.
+@starter
+```python
+import numpy as np
+
+def linear_schedule(T, beta_1, beta_T):
+    pass
+
+def q_sample(x0, t, eps, alpha_bar):
+    pass
+```
+@tests
+```python
+# the book's values for the standard schedule
+betas, alphas, ab = linear_schedule(1000, 1e-4, 0.02)
+check(np.round(ab[[0, 99, 499]], 3), np.array([1.0, 0.897, 0.079]), "alpha_bar at t = 1, 100, 500")
+check(round(ab[-1] * 1e5), 4, "alpha_bar at t = 1000, times 1e5")
+check(alphas, 1 - betas, "alphas")
+```
+```python
+# per-example noise levels
+x0 = np.array([[5.0], [5.0]]); eps = np.array([[-1.0], [2.0]])
+ab3 = np.array([0.9, 0.72, 0.36])
+check(q_sample(x0, np.array([2, 0]), eps, ab3), np.array([[2.2], [5 * np.sqrt(0.9) + 2 * np.sqrt(0.1)]]), "two examples, two steps")
+```
+```python
+# moments match Theorem 25.1
+rng = np.random.default_rng(0)
+x0 = np.full((200000, 1), 2.0)
+xt = q_sample(x0, np.full(200000, 49), rng.normal(size=(200000, 1)), ab)
+check(round(xt.mean(), 2), round(2 * np.sqrt(ab[49]), 2), "mean at t = 50")
+check(round(xt.var(), 3), round(1 - ab[49], 3), "variance at t = 50")
+```
+@hint
+`betas = np.linspace(beta_1, beta_T, T)`, `alpha_bar = np.cumprod(1 - betas)`. In `q_sample`, `a = alpha_bar[t][:, None]` broadcasts over the columns.
+@solution
+```python
+import numpy as np
+
+def linear_schedule(T, beta_1, beta_T):
+    betas = np.linspace(beta_1, beta_T, T)
+    alphas = 1 - betas
+    return betas, alphas, np.cumprod(alphas)
+
+def q_sample(x0, t, eps, alpha_bar):
+    a = alpha_bar[t][:, None]
+    return np.sqrt(a) * x0 + np.sqrt(1 - a) * eps
+```
+
+@code 25-steps 25.1 Step by step equals the jump
+@packages numpy
+@task
+Write `forward_steps(x0, betas, noise)` that applies the forward process one step at a time: `noise` has shape $(T, n)$ with row `s` the $\boldsymbol\varepsilon$ of step $s + 1$, and `x0` has shape $(n,)$. Return the final $\mathbf{x}_T$. Then write `jump_coeffs(betas)` returning $(\sqrt{\bar\alpha_T}, \sqrt{1 - \bar\alpha_T})$, the mean coefficient and standard deviation the theorem predicts.
+@starter
+```python
+import numpy as np
+
+def forward_steps(x0, betas, noise):
+    pass
+
+def jump_coeffs(betas):
+    pass
+```
+@tests
+```python
+# two steps by hand
+x = forward_steps(np.array([1.0]), np.array([0.19, 0.36]), np.array([[1.0], [0.0]]))
+check(np.round(x, 4), np.array([round(0.8 * (0.9 + np.sqrt(0.19)), 4)]), "two steps")
+check(np.round(jump_coeffs(np.array([0.19, 0.36])), 4), (0.72, round(np.sqrt(1 - 0.72 ** 2), 4)), "jump coefficients")
+```
+```python
+# many samples: same mean and spread as the jump
+rng = np.random.default_rng(0)
+betas = np.linspace(1e-4, 0.02, 50)
+n = 50000
+xT = forward_steps(np.full(n, 2.0), betas, rng.normal(size=(50, n)))
+m, s = jump_coeffs(betas)
+check(xT.mean(), 2 * m, "mean", tol=0.01)
+check(xT.std(), s, "standard deviation", tol=0.005)
+```
+@hint
+Loop `for s in range(len(betas))`: `x = np.sqrt(1 - betas[s]) * x + np.sqrt(betas[s]) * noise[s]`. For the coefficients, `ab = np.prod(1 - betas)`.
+@solution
+```python
+import numpy as np
+
+def forward_steps(x0, betas, noise):
+    x = x0.astype(float)
+    for s in range(len(betas)):
+        x = np.sqrt(1 - betas[s]) * x + np.sqrt(betas[s]) * noise[s]
+    return x
+
+def jump_coeffs(betas):
+    ab = np.prod(1 - betas)
+    return float(np.sqrt(ab)), float(np.sqrt(1 - ab))
+```
+
+@code 25-sampler 25.2 A DDPM sampler with an exact denoiser
+@packages numpy
+@task
+For 1-D data $\mathcal{N}(m, s^2)$ the best noise prediction is known in closed form (`oracle_eps`, provided). Write `predict_x0(x_t, eps_hat, ab_t)` $= (x_t - \sqrt{1 - \bar\alpha_t}\,\hat\varepsilon)/\sqrt{\bar\alpha_t}$, `ddpm_step(x_t, t, eps_hat, betas, alpha_bar, z)` returning $\frac{1}{\sqrt{\alpha_t}}\big(x_t - \frac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\hat\varepsilon\big) + \sqrt{\beta_t}\,z$ (0-based `t`; add **no** noise when `t == 0`), and `sample(n, betas, eps_fn, rng)`: start from $\mathcal{N}(0, 1)$ and apply `ddpm_step` for `t = T-1, ..., 0`, drawing fresh `z = rng.normal(size=n)` at each step.
+@starter
+```python
+import numpy as np
+
+def oracle_eps(x_t, ab_t, m, s):
+    """E[eps | x_t] when the data are N(m, s^2)."""
+    return np.sqrt(1 - ab_t) * (x_t - np.sqrt(ab_t) * m) / (ab_t * s ** 2 + 1 - ab_t)
+
+def predict_x0(x_t, eps_hat, ab_t):
+    pass
+
+def ddpm_step(x_t, t, eps_hat, betas, alpha_bar, z):
+    pass
+
+def sample(n, betas, eps_fn, rng):
+    alpha_bar = np.cumprod(1 - betas)
+    x = rng.normal(size=n)
+    # your loop here; eps_fn(x, t, alpha_bar[t]) gives the noise prediction
+    return x
+```
+@tests
+```python
+# one step by hand
+betas = np.array([0.19, 0.19]); ab = np.array([0.81, 0.64])
+check(round(ddpm_step(1.0, 1, 0.6, betas, ab, 1.0), 3), round(0.9 + np.sqrt(0.19), 3), "step t = 1 (0-based) with z = 1")
+check(ddpm_step(1.0, 0, 0.6, betas, ab, 5.0), (1.0 - 0.19 / np.sqrt(0.19) * 0.6) / 0.9, "last step adds no noise")
+check(predict_x0(3.4, 0.5, 0.36), 5.0, "predict_x0")
+```
+```python
+# the full sampler recovers N(3, 0.5^2)
+betas = np.linspace(1e-4, 0.05, 200)
+fn = lambda x, t, ab_t: oracle_eps(x, ab_t, 3.0, 0.5)
+x = sample(20000, betas, fn, np.random.default_rng(0))
+check(round(x.mean(), 1), 3.0, "sample mean")
+check(round(x.std(), 1), 0.5, "sample standard deviation")
+```
+```python
+# another target: N(-1, 1)
+x = sample(20000, betas, lambda x, t, ab_t: oracle_eps(x, ab_t, -1.0, 1.0), np.random.default_rng(1))
+check((round(x.mean(), 1), round(x.std(), 1)), (-1.0, 1.0), "mean and std for N(-1, 1)")
+```
+@hint
+`ddpm_step`: `a = 1 - betas[t]`; `mean = (x_t - betas[t] / np.sqrt(1 - alpha_bar[t]) * eps_hat) / np.sqrt(a)`; return `mean` if `t == 0`. The sampler loops `for t in reversed(range(len(betas)))`.
+@solution
+```python
+import numpy as np
+
+def oracle_eps(x_t, ab_t, m, s):
+    """E[eps | x_t] when the data are N(m, s^2)."""
+    return np.sqrt(1 - ab_t) * (x_t - np.sqrt(ab_t) * m) / (ab_t * s ** 2 + 1 - ab_t)
+
+def predict_x0(x_t, eps_hat, ab_t):
+    return (x_t - np.sqrt(1 - ab_t) * eps_hat) / np.sqrt(ab_t)
+
+def ddpm_step(x_t, t, eps_hat, betas, alpha_bar, z):
+    a = 1 - betas[t]
+    mean = (x_t - betas[t] / np.sqrt(1 - alpha_bar[t]) * eps_hat) / np.sqrt(a)
+    if t == 0:
+        return mean
+    return mean + np.sqrt(betas[t]) * z
+
+def sample(n, betas, eps_fn, rng):
+    alpha_bar = np.cumprod(1 - betas)
+    x = rng.normal(size=n)
+    for t in reversed(range(len(betas))):
+        eps_hat = eps_fn(x, t, alpha_bar[t])
+        x = ddpm_step(x, t, eps_hat, betas, alpha_bar, rng.normal(size=n))
+    return x
+```
+
+@code 25-embed-cfg 25.3 Time embeddings and guidance
+@packages numpy
+@task
+Write `time_embedding(t, n_freq=8, max_period=1000)` like the book's denoiser: `freqs = exp(-arange(n_freq) * log(max_period) / n_freq)`, angles `t[:, None] * freqs[None, :]`, and output `[sin(angles), cos(angles)]` concatenated along columns, shape $(n, 2\,n_{\text{freq}})$. Then write `cfg(eps_uncond, eps_cond, w)` $= \boldsymbol\varepsilon_\varnothing + w(\boldsymbol\varepsilon_c - \boldsymbol\varepsilon_\varnothing)$.
+@starter
+```python
+import numpy as np
+
+def time_embedding(t, n_freq=8, max_period=1000):
+    pass
+
+def cfg(eps_uncond, eps_cond, w):
+    pass
+```
+@tests
+```python
+# shape and t = 0
+E = time_embedding(np.array([0, 5, 199]))
+check(E.shape, (3, 16), "shape")
+check(E[0], np.r_[np.zeros(8), np.ones(8)], "t = 0 gives sin 0 and cos 0")
+check(E[1, 0], np.sin(5.0), "first frequency is 1")
+```
+```python
+# distinct steps get distinct embeddings, all bounded
+E = time_embedding(np.arange(200))
+check(bool(np.all(np.abs(E) <= 1)), True, "bounded by 1")
+check(len({tuple(np.round(r, 6)) for r in E}), 200, "200 distinct rows")
+```
+```python
+# guidance
+eu, ec = np.array([0.1, 0.4]), np.array([0.3, 0.2])
+check(cfg(eu, ec, 5), np.array([1.1, -0.6]), "w = 5")
+check(cfg(eu, ec, 1), ec, "w = 1 is conditional")
+check(cfg(eu, ec, 0), eu, "w = 0 is unconditional")
+```
+@hint
+`freqs = np.exp(-np.arange(n_freq) * np.log(max_period) / n_freq)`; `ang = np.asarray(t, float)[:, None] * freqs[None, :]`; `np.concatenate([np.sin(ang), np.cos(ang)], axis=1)`.
+@solution
+```python
+import numpy as np
+
+def time_embedding(t, n_freq=8, max_period=1000):
+    freqs = np.exp(-np.arange(n_freq) * np.log(max_period) / n_freq)
+    ang = np.asarray(t, dtype=float)[:, None] * freqs[None, :]
+    return np.concatenate([np.sin(ang), np.cos(ang)], axis=1)
+
+def cfg(eps_uncond, eps_cond, w):
+    return eps_uncond + w * (eps_cond - eps_uncond)
+```
