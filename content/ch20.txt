@@ -334,3 +334,85 @@ Q: The training loop draws `torch.randint(vocab, (64, n))` fresh at every step. 
 - [ ] The targets become random
 H: An unlimited supply of fresh examples.
 S: With new random sequences every step, training data are effectively infinite; the targets are still deterministic (the reversed input), so the model must learn the actual rule.
+
+=== q20-036 20.1 fill 3
+Q: A query $\mathbf{q} = (2, 0)$ attends to keys $(1, 0)$, $(0, 1)$, $(-1, 0)$ with scalar values $10$, $0$, $-10$, and $d_k = 2$. What is the output, rounded to the nearest integer?
+A: 7
+H: Scores $2/\sqrt2$, $0$, $-2/\sqrt2$.
+S: Scores $\approx 1.414, 0, -1.414$; $e^{\cdot} \approx 4.11, 1, 0.243$; weights $\approx 0.768, 0.187, 0.045$. Output $\approx 7.68 - 0.45 = 7.23 \approx 7$.
+
+=== q20-037 20.1 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+S = np.array([[0.0, np.log(3.0), -np.inf]])
+E = np.exp(S - S.max())
+np.round(E / E.sum(), 2)
+```
+- [x] `array([[0.25, 0.75, 0.  ]])`
+- [ ] `array([[0.33, 0.33, 0.33]])`
+- [ ] `array([[0.5, 0.5, 0. ]])`
+- [ ] `array([[0.25, 0.75, nan]])`
+- [ ] `array([[0.  , 1.  , 0.  ]])`
+H: $e^0 = 1$, $e^{\ln3} = 3$, $e^{-\infty} = 0$.
+S: The weights are proportional to $1, 3, 0$: $0.25, 0.75, 0$. Subtracting the finite maximum keeps the masked entry at $-\infty$, so no `nan` appears.
+
+=== q20-038 20.1 fill 1
+Q: In a causal attention layer over $n = 5$ tokens, how many entries of each $5\times5$ attention-weight matrix are exactly $0$?
+A: 10
+H: Count the entries above the diagonal.
+S: $\frac{5\cdot4}{2} = 10$ masked entries; the other $15$ are positive.
+
+=== q20-039 20.1 mcq 3
+Q: Self-attention uses $W_Q = W_K = I$, and all token vectors have the same length. For query $i$, which key gets the highest score?
+- [x] Key $i$ itself (or a token with the same vector)
+- [ ] The first token
+- [ ] The last token
+- [ ] A token orthogonal to token $i$
+- [ ] All scores are equal
+H: Cauchy–Schwarz: $\mathbf{x}_i\cdot\mathbf{x}_j \le \lVert\mathbf{x}_i\rVert\lVert\mathbf{x}_j\rVert$.
+S: With equal lengths, $\mathbf{x}_i\cdot\mathbf{x}_j \le \lVert\mathbf{x}_i\rVert^2 = \mathbf{x}_i\cdot\mathbf{x}_i$, with equality only for the same direction. Separate learned $W_Q$ and $W_K$ let a token attend mainly to *other* tokens.
+
+=== q20-040 20.1 fill 3
+Q: Computing $QK^\top$ for one head with $n = 100$ tokens and $d_k = 64$ takes how many thousand multiply-adds?
+A: 640
+H: Each of the $n^2$ scores is a dot product of length $d_k$.
+S: $100^2\cdot64 = 640{,}000$. Doubling $n$ quadruples this.
+
+=== q20-041 20.2 fill 2
+Q: How many parameters (weights and biases) does a multi-head attention layer of width $d = 10$ have, with $Q$, $K$, $V$ and output projections?
+A: 440
+H: Four $d\times d$ matrices and four bias vectors.
+S: $4d^2 + 4d = 400 + 40 = 440$, whatever the number of heads.
+
+=== q20-042 20.2 fill 2
+Q: Multi-head self-attention with $h = 4$ heads runs on a batch of $B = 2$ sequences of $n = 10$ tokens. How many attention weights are computed in total?
+A: 800
+H: Each head of each sequence has an $n\times n$ weight matrix.
+S: $2\cdot4\cdot10\cdot10 = 800$.
+
+=== q20-043 20.3 fill 3
+Q: A tiny decoder has a vocabulary of $10$, a learned position table for $4$ positions, width $d = 4$, one pre-norm block with $d_{ff} = 16$ and biases, a final layer norm, and an output head tied to the token embeddings. How many parameters does it have?
+A: 308
+H: Block: $12d^2 + 13d$. Add the two embedding tables and the final layer norm.
+S: Token table $40$, position table $16$, block $12\cdot16 + 13\cdot4 = 244$, final LN $8$, tied head $0$: total $308$.
+
+=== q20-044 20.3 mcq 2
+Q: Sinusoidal position vectors are **added** to the token embeddings. What does this change?
+- [x] Self-attention is no longer permutation-equivariant in the tokens: the same token at a different position gives a different input vector
+- [ ] Nothing; attention ignores the input vectors
+- [ ] It makes attention causal
+- [ ] It adds learned parameters to every block
+- [ ] It doubles the model width
+H: Two copies of the same word at positions 2 and 7.
+S: Without positions, reordering the tokens just reorders the outputs. With positions added, order becomes part of the input, which tasks such as reversing a sequence need.
+
+=== q20-045 20.4 mcq 1
+Q: A decoder with vocabulary $1000$ processes a batch of $4$ sequences of $16$ tokens. What is the shape of its output logits?
+- [x] $(4, 16, 1000)$
+- [ ] $(4, 1000)$
+- [ ] $(64, 16)$
+- [ ] $(4, 16)$
+- [ ] $(16, 1000)$
+H: One distribution over the vocabulary at every position.
+S: Every position predicts its next token, so the logits keep the batch and sequence axes and add a vocabulary axis.

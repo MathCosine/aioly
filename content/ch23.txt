@@ -278,3 +278,37 @@ Q: Suppose the encoder's distribution $q$ had no closed-form KL to the prior. Ho
 - [ ] It cannot be estimated without a closed form
 H: $\operatorname{KL}(q\|p) = E_q[\log q - \log p]$.
 S: KL is an expectation under $q$, so a Monte Carlo average over samples from $q$ estimates it without bias. For $\mu = 1$, $\sigma = 0.5$ the book's million-sample average and the closed form both give $0.8181$.
+
+=== q23-030 23.2 fill 3
+Q: One latent coordinate has $\mu = 0$ and $\log\sigma^2 = -2$. What is its KL divergence to $\mathcal{N}(0, 1)$, multiplied by $100$ and rounded to the nearest integer?
+A: 57
+H: $\tfrac12(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$ with $\sigma^2 = e^{-2} \approx 0.135$.
+S: $\tfrac12(0.135 - 1 + 2) \approx 0.568$, so $57$. A too-narrow code costs about $-\log\sigma$.
+
+=== q23-031 23.2 fill 2
+Q: A VAE encoder ends with two heads, `mu = nn.Linear(64, 4)` and `logvar = nn.Linear(64, 4)`. How many parameters do the two heads have together?
+A: 520
+H: Each is $64\cdot4$ weights plus $4$ biases.
+S: $2\cdot(256 + 4) = 520$.
+
+=== q23-032 23.1 fill 2
+Q: Centred data have covariance eigenvalues $5, 3, 1, 1$. What percentage of the total variance does an optimal linear autoencoder with a $2$-dimensional code keep?
+A: 80
+H: It keeps the top two eigenvalues.
+S: $(5 + 3)/10 = 80\%$; the average squared reconstruction error is the remaining $2$.
+
+=== q23-033 23.2 fill 2
+Q: A Bernoulli decoder outputs probability $0.8$ for a pixel whose true value is $1$. What is that pixel's reconstruction loss $-\log p$, multiplied by $1000$ and rounded to the nearest integer?
+A: 223
+H: $-\ln0.8$.
+S: $-\ln0.8 \approx 0.2231$, so $223$. The reconstruction term sums this over all pixels.
+
+=== q23-034 23.2 mcq 3
+Q: A VAE has a Gaussian decoder with fixed variance $s^2$, so its reconstruction term is $\frac{1}{2s^2}\lVert\mathbf{x} - g_\theta(\mathbf{z})\rVert^2$. What happens as $s$ is made smaller?
+- [x] Reconstruction outweighs the KL term more and more, so codes carry more information and move away from the prior
+- [ ] The KL term dominates and the codes collapse to the prior
+- [ ] Nothing, because $s$ is a constant
+- [ ] The samples become blurrier
+- [ ] The latent dimension shrinks
+H: $s$ sets the weight of one term against the other.
+S: A small $s$ is like a $\beta$-VAE with $\beta < 1$: sharper reconstructions, but prior samples fit worse. A large $s$ pushes toward the prior and blurrier outputs.

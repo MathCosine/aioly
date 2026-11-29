@@ -269,3 +269,43 @@ Q: Which network turns the text prompt into the embeddings that Stable Diffusion
 - [ ] The UNet's own first layer
 H: A model trained to match images with captions.
 S: CLIP's text transformer is trained so that captions and matching images have similar embeddings, which makes its token embeddings a good conditioning signal.
+
+=== q25-032 25.1 fill 2
+Q: A forward process uses the constant schedule $\beta_t = 0.36$. What is $\sqrt{\bar\alpha_2}$, as a percentage?
+A: 64
+H: $\bar\alpha_2 = 0.64^2$.
+S: $\bar\alpha_2 = 0.4096$ and $\sqrt{0.4096} = 0.64$: with a constant schedule, $\sqrt{\bar\alpha_t} = (\sqrt{1 - \beta})^t$.
+
+=== q25-033 25.1 fill 2
+Q: With the constant schedule $\beta_t = 0.1$, what is the smallest $t$ for which $\bar\alpha_t < 0.5$?
+A: 7
+H: $\bar\alpha_t = 0.9^t$.
+S: $0.9^6 \approx 0.531$ and $0.9^7 \approx 0.478$, so $t = 7$. From then on the noise has more variance than the signal.
+
+=== q25-034 25.1 fill 1
+Q: At some step $\bar\alpha_t = 0.8$. What is the signal-to-noise ratio $\bar\alpha_t/(1 - \bar\alpha_t)$?
+A: 4
+H: $0.8/0.2$.
+S: $4$: the signal's variance is four times the noise's.
+
+=== q25-035 25.1 mcq 3
+Q: For the standard schedule ($\beta_t$ linear from $10^{-4}$ to $0.02$, $T = 1000$), at about which step does the signal-to-noise ratio first drop below $1$ (that is, $\bar\alpha_t < 0.5$)?
+- [x] About $260$
+- [ ] About $26$
+- [ ] About $100$
+- [ ] About $500$
+- [ ] About $900$
+H: $\ln\bar\alpha_t \approx -\sum_{s\le t}\beta_s$; solve $\sum_{s\le t}\beta_s \approx \ln2 \approx 0.69$.
+S: $\sum_{s\le t}\beta_s \approx 10^{-4}t + \frac{0.02}{2\cdot1000}t^2 = 10^{-4}t + 10^{-5}t^2$. Setting this to $0.69$ gives $t \approx 258$; the exact product first drops below $0.5$ at $t = 260$. The book's values $\bar\alpha_{100} = 0.897$ and $\bar\alpha_{500} = 0.079$ bracket it.
+
+=== q25-036 25.4 fill 2
+Q: With classifier-free guidance, $\varepsilon_\varnothing = 0.5$ and $\varepsilon_c = 0.8$ at one coordinate. Which guidance scale $w$ gives $\tilde\varepsilon = 2$?
+A: 5
+H: Solve $0.5 + w(0.8 - 0.5) = 2$.
+S: $0.3w = 1.5$, so $w = 5$.
+
+=== q25-037 25.4 fill 2
+Q: A latent diffusion model samples with $50$ DDIM steps and classifier-free guidance, evaluating the conditional and unconditional predictions separately. How many UNet evaluations does one image need?
+A: 100
+H: Two per step.
+S: $2\cdot50 = 100$ (plus one text-encoder pass and one VAE decoder pass). Batching the two inputs halves the number of calls, not the computation.

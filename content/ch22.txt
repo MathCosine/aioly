@@ -306,3 +306,45 @@ Q: What does the encoder of a UNet mainly capture, and what do the skip connecti
 - [ ] The skips supply the noise level
 H: Pooling throws away exact positions.
 S: Deep, low-resolution features know which object is present; concatenating the high-resolution encoder maps gives the decoder back precise edges and thin structures.
+
+=== q22-036 22.1 fill 2
+Q: What is the IoU of the boxes $(0, 0, 3, 3)$ and $(1, 1, 4, 4)$, as a percentage rounded to the nearest integer?
+A: 29
+H: The intersection is $(1, 1, 3, 3)$.
+S: Intersection $4$, union $9 + 9 - 4 = 14$, IoU $= 4/14 \approx 0.286 \approx 29\%$.
+
+=== q22-037 22.1 fill 3
+Q: There are $3$ ground-truth objects. Detections sorted by score are TP, FP, TP, FP, FP, TP. What is the interpolated AP, as a percentage rounded to the nearest integer?
+A: 72
+H: Recall rises by $\tfrac13$ at detections 1, 3 and 6. Find the interpolated precision at each.
+S: Precisions: $1, \tfrac12, \tfrac23, \tfrac12, \tfrac25, \tfrac12$. Interpolated at the TPs: $1$, $\max(\tfrac23, \tfrac12, \tfrac25, \tfrac12) = \tfrac23$, and $\tfrac12$. AP $= \tfrac13(1 + \tfrac23 + \tfrac12) = \tfrac{13}{18} \approx 72\%$.
+
+=== q22-038 22.1 fill 1
+Q: A detector makes $10$ detections of one class; $6$ are true positives, and the image contains $8$ objects of that class. What is the recall, as a percentage?
+A: 75
+H: Recall = TP / number of objects.
+S: $6/8 = 75\%$. Precision is $6/10 = 60\%$.
+
+=== q22-039 22.1 fill 2
+Q: A one-stage detector predicts on a $13\times13$ grid with $5$ anchor boxes per cell. How many candidate boxes does it output per image before NMS?
+A: 845
+H: One prediction per anchor per cell.
+S: $13\cdot13\cdot5 = 845$. Most have low objectness; thresholding and NMS reduce them to a handful.
+
+=== q22-040 22.2 fill 2
+Q: A transposed convolution has kernel $3$, stride $3$ and no padding. What output size does it give for an input of size $5$?
+A: 15
+H: $(n - 1)s - 2p + k$.
+S: $4\cdot3 + 3 = 15$. With kernel equal to stride, every input value paints its own non-overlapping $3$-wide block.
+
+=== q22-041 22.3 fill 2
+Q: The original 2015 UNet used $3\times3$ convolutions **without** padding. A $64\times64$ feature map passes through two of them. What is its side length afterwards?
+A: 60
+H: Each valid $3\times3$ convolution removes one pixel from each border.
+S: $64 \to 62 \to 60$. That is why the original UNet had to crop encoder maps before concatenating them; padding of $1$ (as in the book) avoids it.
+
+=== q22-042 22.3 fill 1
+Q: The first convolution of a UNet block is `nn.Conv2d(1, 16, 3, padding=1)`. How many parameters does it have?
+A: 160
+H: $c_{\text{in}}\cdot c_{\text{out}}\cdot k^2$ weights plus $c_{\text{out}}$ biases.
+S: $1\cdot16\cdot9 + 16 = 160$.

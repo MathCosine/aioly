@@ -248,3 +248,21 @@ round(float(x.std()), 2)
 - [ ] `4.25`
 H: Variance $=$ within-mode variance $+$ variance of the means.
 S: $0.25 + 4 = 4.25$, so the standard deviation is $\sqrt{4.25} \approx 2.06$ (the book's run gave $2.07$ for both data and samples). Matching the spread alone does not prove both modes are covered; the book also checks the fraction below $0$.
+
+=== q24-027 24.1 fill 3
+Q: On two outcomes, $p = (1, 0)$ and $q = (\tfrac12, \tfrac12)$. What is $\operatorname{JSD}(p\|q)$ in nats, multiplied by $1000$ and rounded to the nearest integer?
+A: 216
+H: $m = (\tfrac34, \tfrac14)$. Compute $\operatorname{KL}(p\|m)$ and $\operatorname{KL}(q\|m)$.
+S: $\operatorname{KL}(p\|m) = \ln\frac43 \approx 0.2877$. $\operatorname{KL}(q\|m) = \tfrac12\ln\frac23 + \tfrac12\ln2 \approx 0.1438$. JSD $= \tfrac12(0.2877 + 0.1438) \approx 0.2158$, so $216$ (below the maximum $\ln2 \approx 0.693$).
+
+=== q24-028 24.2 fill 2
+Q: The discriminator gives a fake sample $D(G(\mathbf{z})) = e^{-3}$. What is the generator's non-saturating loss $-\log D(G(\mathbf{z}))$ for that sample?
+A: 3
+H: $-\ln e^{-3}$.
+S: $3$. The original objective $\log(1 - e^{-3}) \approx -0.05$ is nearly flat here, which is why the non-saturating form is used.
+
+=== q24-029 24.2 fill 1
+Q: Real data are an equal mixture of $8$ Gaussians. A generator produces only samples from $2$ of them, equally often. What percentage of the data's modes does it cover?
+A: 25
+H: Mode collapse in numbers.
+S: $2/8 = 25\%$. Each covered mode receives $50\%$ of the samples instead of $12.5\%$.

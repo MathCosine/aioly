@@ -362,3 +362,49 @@ Q: To predict a property of a whole molecule (one label per graph) with a GNN, w
 - [ ] Nothing; a GNN outputs one vector per graph
 H: Different molecules have different numbers of atoms.
 S: A permutation-invariant pooling (mean, sum or max) turns any number of node vectors into one fixed-size vector, independent of how the atoms are numbered.
+
+=== q21-042 21.1 fill 3
+Q: BERT pre-training uses batches of $32$ sequences of $128$ tokens and chooses $15\%$ of positions for prediction. In expectation, how many positions per batch contribute to the loss, rounded down to an integer?
+A: 614
+H: Every chosen position has a label, whether it became `[MASK]`, a random token or stayed the same.
+S: $32\cdot128\cdot0.15 = 614.4$. Only about $15\%$ of tokens give a training signal, one reason masked LMs learn less per token than causal LMs, which predict at every position.
+
+=== q21-043 21.1 mcq 2
+Q: A masked language model with a vocabulary of $30{,}000$ tokens predicts the uniform distribution at every masked position. Its loss per masked token is about:
+- [x] $10.3$
+- [ ] $0.15$
+- [ ] $1$
+- [ ] $30{,}000$
+- [ ] $4.5$
+H: $-\ln\frac1{|V|}$.
+S: $\ln30{,}000 \approx 10.31$ nats, the usual starting loss before training.
+
+=== q21-044 21.2 fill 2
+Q: LoRA with rank $r = 16$ adapts a frozen weight $W \in \mathbb{R}^{4096\times1024}$. How many trainable parameters does it add, in thousands (rounded to the nearest thousand)?
+A: 82
+H: $r(d + k)$ with $k = 4096$, $d = 1024$.
+S: $16\cdot(1024 + 4096) = 81{,}920 \approx 82$ thousand, versus about $4.2$ million in $W$ ($2\%$).
+
+=== q21-045 21.2 fill 2
+Q: For feature extraction, a frozen encoder of width $256$ gets a new head `nn.Linear(256, 3)` for a 3-class task. How many parameters are trained?
+A: 771
+H: Weights plus biases of the head only.
+S: $256\cdot3 + 3 = 771$; the encoder's millions of weights stay frozen.
+
+=== q21-046 21.3 fill 3
+Q: Two candidate tokens have logits $\ln9$ and $0$. With temperature $T = 2$, what is the probability of the first token, as a percentage?
+A: 75
+H: $e^{z/T}$ with $z = \ln9$ and $T = 2$ is $\sqrt9$.
+S: Weights $\propto (3, 1)$, so $75\%$, down from $90\%$ at $T = 1$.
+
+=== q21-047 21.4 fill 2
+Q: A ViT reads $256\times256$ images with $16\times16$ patches and a `[CLS]` token. How many tokens enter the encoder?
+A: 257
+H: $(256/16)^2 + 1$.
+S: $16^2 = 256$ patches plus `[CLS]`. The position table learned at one resolution has to be interpolated to use another.
+
+=== q21-048 21.5 fill 2
+Q: In the path graph $1 - 2 - 3 - 4$, a GCN normalizes $\hat A = A + I$ symmetrically. What is the weight between nodes $2$ and $3$, as a percentage rounded to the nearest integer?
+A: 33
+H: Degrees in $\hat A$: $2, 3, 3, 2$.
+S: $1/\sqrt{3\cdot3} = \tfrac13 \approx 33\%$.
