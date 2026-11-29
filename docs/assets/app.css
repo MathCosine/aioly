@@ -796,3 +796,18 @@ body { zoom: calc(var(--z) * var(--zs)); }
 }
 .top-tools { display: flex; align-items: center; gap: 2px; flex: none; }
 @media (pointer: coarse) { .kbd { display: none; } }
+
+/* coding round */
+.ctview .ct-tabs { margin: 4px 0 14px; }
+.ct-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.ctdot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); flex: none; }
+.ctdot.ok { background: var(--ok); }
+.ctdot.bad { background: var(--bad); }
+.ct-title { font-weight: 600; }
+.ctres { margin-top: 14px; }
+.ctres .verdict { margin-top: 12px; }
+.ctsum { margin-top: 18px; }
+.ctdet { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ctdet > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-2); }
+.ctdet > summary:hover { color: var(--text); }
+.ctdet .prose { margin-top: 8px; }

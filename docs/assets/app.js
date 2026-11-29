@@ -82,6 +82,7 @@
     mistFeedback: "instant",
     contestChs: CH_NUMS.filter((k) => k <= 18),
     contestRound: 1,
+    contestPart: 1,
   };
   const U = Object.assign({}, PREF_DEFAULT, readJSON(KEY_U, {}));
   U.sel = U.sel.filter((id) => LEAF[id]);
@@ -89,6 +90,7 @@
   if (!U.types.length) U.types = ["mcq", "fill", "multi"];
   const ROUND_CHS = { 1: CH_NUMS.filter((k) => k <= 18), 2: CH_NUMS.slice() };
   if (!ROUND_CHS[U.contestRound]) U.contestRound = 1;
+  if (U.contestPart !== 2) U.contestPart = 1;
   U.contestChs = U.contestChs.filter((n) => ROUND_CHS[U.contestRound].includes(n));
   if (!U.contestChs.length) U.contestChs = ROUND_CHS[U.contestRound].slice();
   if (!CH[U.reviewCh]) U.reviewCh = MAX_CH;
@@ -112,7 +114,7 @@
   const LETTERS = "ABCDEF";
   const DIFF = ["", "Warm-up", "Standard", "Challenging"];
   const TYPE = { mcq: "Multiple choice", multi: "Select all that apply", fill: "Fill in 000–999" };
-  const MODE = { practice: "Practice", review: "Review", mistakes: "Mistakes", contest: "Contest" };
+  const MODE = { practice: "Practice", review: "Review", mistakes: "Mistakes", contest: "Contest", coding: "Coding round" };
   const fmtClock = (ms) => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -301,7 +303,7 @@
     current = r;
     currentKey = key;
     routedAt = Date.now();
-    const tab = r === "quiz" || r === "results" ? (S && S.mode) || "practice" : r;
+    const tab = r === "quiz" || r === "results" ? (S && S.mode) || "practice" : r === "coding" ? "contest" : r;
     document.querySelectorAll("[data-nav]").forEach((a) => {
       if (a.dataset.nav === tab) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -611,17 +613,23 @@
   }
   const ADV = (k) => k >= 19;
   VIEWS.contest = () => {
-    const pool = contestPool();
-    const past = P.hist.filter((h) => h.mode === "contest").slice(-5).reverse();
+    const part2 = U.contestPart === 2;
+    const pool = part2 ? [] : contestPool();
+    const cpool = part2 ? codingPool() : [];
+    const past = P.hist.filter((h) => h.mode === (part2 ? "coding" : "contest")).slice(-5).reverse();
     const r2 = U.contestRound === 2;
-    const nAdv = contestAdvShare(pool);
-    app.innerHTML = `
-      <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round ${U.contestRound}, Part 1 simulation</h1>
-      <p>Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit.</p></div></div>
-      ${resumeBanner()}
-      <div class="grid2" style="margin-top:18px">
-        <section class="card glass${A()}">
-          <div class="card-head"><h2>Format</h2></div>
+    const nAdv = part2 ? 0 : contestAdvShare(pool);
+    const chs = ROUND_CHS[U.contestRound].filter((k) => !part2 || (CODE[k] || []).length);
+    const nTasks = Math.min(CT_N, cpool.length);
+    const format = part2 ? `
+          <dl class="kv">
+            <dt>Tasks</dt><dd>${CT_N} coding tasks in Python, one per chapter where possible</dd>
+            <dt>Time</dt><dd>75 minutes; grading starts when you submit or time runs out</dd>
+            <dt>While coding</dt><dd>Run your code and check it against the first (sample) test. The other tests stay hidden until the end. No hints or solutions.</dd>
+            <dt>Scoring</dt><dd>Tests passed across all tasks; a task is solved when every test passes</dd>
+          </dl>
+          <div class="panel" style="margin-top:18px"><div class="panel-title">How this differs from the real Part 2</div>
+          <div class="prose small">The real Part 2 runs in Google Colab and can ask for answers, files or trained models (Chapter 18). Here every task is a function checked by tests, run in the browser. The workflow carries over: read the whole task, get a simple correct version passing the sample, then handle edge cases.</div></div>` : `
           <dl class="kv">
             <dt>Problems</dt><dd>${CONTEST_N}: multiple choice with five options, or an integer answer from 000 to 999</dd>
             <dt>Time</dt><dd>60 minutes; the session submits itself when time runs out</dd>
@@ -629,18 +637,32 @@
             <dt>Syllabus</dt><dd>${r2 ? "Round 2 (by invitation) has the same format and covers the whole syllabus, including Chapters 19–25" : "Round 1 covers Chapters 1–18"}</dd>
           </dl>
           <div class="panel" style="margin-top:18px"><div class="panel-title">When to answer</div>
-          <div class="prose small">A blank earns 1.5, so answering pays off exactly when you are more than 20% sure (Proposition 18.1). A blind guess among five choices gains nothing on average, but ruling out even one choice makes answering worthwhile. Never guess a fill-in answer at random.</div></div>
-          ${past.length ? `<div class="card-head" style="margin:22px 0 6px"><h2>Recent attempts</h2></div><div class="hist">${past.map((h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span><span>${esc(h.title)}</span><span class="hv">${h.score} / ${h.max}</span></div>`).join("")}</div>` : ""}
+          <div class="prose small">A blank earns 1.5, so answering pays off exactly when you are more than 20% sure (Proposition 18.1). A blind guess among five choices gains nothing on average, but ruling out even one choice makes answering worthwhile. Never guess a fill-in answer at random.</div></div>`;
+    const pastRow = (h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span><span>${esc(h.title)}</span><span class="hv">${part2 ? `${h.right}/${h.n} tests` : `${h.score} / ${h.max}`}</span></div>`;
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round ${U.contestRound}, Part ${U.contestPart} simulation</h1>
+      <p>${part2 ? "Timed coding: four tasks in seventy-five minutes, graded by hidden tests when you submit." : "Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit."}</p></div></div>
+      ${resumeBanner()}${ctBanner()}
+      <div class="grid2" style="margin-top:18px">
+        <section class="card glass${A()}">
+          <div class="card-head"><h2>Format</h2></div>${format}
+          ${past.length ? `<div class="card-head" style="margin:22px 0 6px"><h2>Recent attempts</h2></div><div class="hist">${past.map(pastRow).join("")}</div>` : ""}
         </section>
         <aside class="card glass sticky${A()}">
           <div class="card-head"><h2>Round</h2></div>
           <div class="seg full" role="group">${[1, 2].map((r) => `<button type="button" data-act="cround" data-val="${r}" aria-pressed="${U.contestRound === r}">Round ${r} · Ch. 1–${Math.max(...ROUND_CHS[r])}</button>`).join("")}</div>
-          <div class="card-head" style="margin-top:18px"><h2>Draw problems from</h2></div>
-          <div class="chips">${ROUND_CHS[U.contestRound].map((k) => `<button type="button" class="chip" data-act="chip" data-pref="contestChs" data-val="${k}" aria-pressed="${U.contestChs.includes(k)}">Ch. ${k}</button>`).join("")}</div>
-          <p class="muted small" style="margin:14px 0 0">Unseen problems are preferred. Difficulty rises roughly through the set, as in a real paper.${r2 && nAdv ? ` About ${nAdv} of the ${CONTEST_N} come from Chapters 19–25.` : ""}</p>
+          <div class="seg full" role="group" style="margin-top:10px">${[[1, "Part 1 · problems"], [2, "Part 2 · coding"]].map(([v, l]) => `<button type="button" data-act="cpart" data-val="${v}" aria-pressed="${U.contestPart === v}">${l}</button>`).join("")}</div>
+          <div class="card-head" style="margin-top:18px"><h2>Draw ${part2 ? "tasks" : "problems"} from</h2></div>
+          <div class="chips">${chs.map((k) => `<button type="button" class="chip" data-act="chip" data-pref="contestChs" data-val="${k}" aria-pressed="${U.contestChs.includes(k)}">Ch. ${k}</button>`).join("")}</div>
+          <p class="muted small" style="margin:14px 0 0">${part2
+            ? `Unsolved exercises are preferred.${r2 ? " At least two tasks come from Chapters 19–25." : ""}`
+            : `Unseen problems are preferred. Difficulty rises roughly through the set, as in a real paper.${r2 && nAdv ? ` About ${nAdv} of the ${CONTEST_N} come from Chapters 19–25.` : ""}`}</p>
           <div class="summary-line" style="margin-top:14px">
-            <div><div class="big num">${Math.min(CONTEST_N, pool.length)}</div><div class="muted small">problems · 60:00</div></div>
-            <button class="btn btn-primary btn-lg" data-act="start-contest" ${pool.length ? "" : "disabled"}>Start contest</button>
+            ${part2
+              ? `<div><div class="big num">${nTasks}</div><div class="muted small">tasks · 75:00</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-coding" ${nTasks ? "" : "disabled"}>Start coding round</button>`
+              : `<div><div class="big num">${Math.min(CONTEST_N, pool.length)}</div><div class="muted small">problems · 60:00</div></div>
+            <button class="btn btn-primary btn-lg" data-act="start-contest" ${pool.length ? "" : "disabled"}>Start contest</button>`}
           </div>
         </aside>
       </div>`;
@@ -1347,8 +1369,57 @@
   }
 
   // Python runs in a worker so a long or endless loop can be stopped.
-  let pyw = null, pyBooted = false, pyReq = 0, pyTimer = null, pyFor = null;
+  // Calls are queued: practice runs, contest runs and contest grading share one worker.
+  let pyw = null, pyBooted = false, pyReq = 0, pyTimer = null, pyCur = null;
+  const pyQueue = [];
   const PY_LIMIT = 15000;
+  const PY_LOADING = "Loading Python (first run only, a few seconds)…";
+  function pyCall(job, onStatus) {
+    return new Promise((resolve) => {
+      pyQueue.push({ job, onStatus: onStatus || (() => {}), resolve });
+      pyPump();
+    });
+  }
+  function pyPump() {
+    if (pyCur || !pyQueue.length) return;
+    pyCur = pyQueue.shift();
+    if (!pyw) {
+      pyw = new Worker("assets/py-worker.js");
+      pyw.onmessage = onPy;
+      pyw.onerror = (ev) => pyEnd({ fatal: "Python could not start: " + (ev.message || "network error. Check your connection and try again.") }, true);
+    }
+    pyCur.id = ++pyReq;
+    pyCur.t0 = performance.now();
+    pyCur.onStatus(pyBooted ? "Running…" : PY_LOADING);
+    pyw.postMessage(Object.assign({ id: pyCur.id }, pyCur.job));
+  }
+  function onPy(ev) {
+    const m = ev.data;
+    if (!pyCur || m.id !== pyCur.id) return;
+    if (m.status === "boot") pyCur.onStatus(PY_LOADING);
+    else if (m.status === "packages") pyCur.onStatus(`Loading ${m.detail}…`);
+    else if (m.status === "running") {
+      pyBooted = true;
+      pyCur.t0 = performance.now();
+      pyCur.onStatus("Running…");
+      clearTimeout(pyTimer);
+      pyTimer = setTimeout(() => pyEnd({ timeout: true }, true), PY_LIMIT);
+    }
+    if (m.done) pyEnd({ out: m.out, res: m.res || null, fatal: m.fatal || null, secs: (performance.now() - pyCur.t0) / 1000 });
+  }
+  function pyEnd(r, kill) {
+    clearTimeout(pyTimer);
+    if (kill) {
+      if (pyw) pyw.terminate();
+      pyw = null;
+      pyBooted = false;
+    }
+    const c = pyCur;
+    pyCur = null;
+    if (c) c.resolve(r);
+    pyPump();
+  }
+  const pyStopped = () => `Stopped after ${PY_LIMIT / 1000} seconds. Is there an endless loop? (Python reloads on the next run.)`;
   function pyRun(mode) {
     const e = CX[codeId];
     if (!e) return;
@@ -1359,61 +1430,20 @@
     CP.code[e.id] = code;
     CP.tried[e.id] = Date.now();
     saveC();
-    Object.assign(s, { busy: true, out: "", res: null, fatal: null, status: pyBooted ? "Running…" : "Loading Python (first run only, a few seconds)…", mode });
-    renderCodeRes();
-    if (!pyw) {
-      pyw = new Worker("assets/py-worker.js");
-      pyw.onmessage = onPy;
-      pyw.onerror = (ev) => pyFail("Python could not start: " + (ev.message || "network error. Check your connection and try again."));
-    }
-    pyFor = e.id;
-    s.t0 = performance.now();
-    pyw.postMessage({ id: ++pyReq, code, tests: e.tests, packages: e.packages, mode });
-  }
-  function onPy(ev) {
-    const m = ev.data;
-    if (m.id !== pyReq || !pyFor) return;
-    const s = cs(pyFor);
-    if (m.status === "boot") s.status = "Loading Python (first run only, a few seconds)…";
-    else if (m.status === "packages") s.status = `Loading ${m.detail}…`;
-    else if (m.status === "running") {
-      pyBooted = true;
-      s.status = "Running…";
-      s.t0 = performance.now();
-      clearTimeout(pyTimer);
-      pyTimer = setTimeout(pyTimeout, PY_LIMIT);
-    }
-    if (m.done) {
-      clearTimeout(pyTimer);
-      const secs = ((performance.now() - s.t0) / 1000).toFixed(2);
-      Object.assign(s, { busy: false, out: m.out, res: m.res || null, fatal: m.fatal || null, status: m.fatal ? "" : `Finished in ${secs} s` });
-      if (m.res && s.mode === "check" && !m.res.error && m.res.tests.length && m.res.tests.every((t) => t[1])) {
-        if (!CP.done[pyFor]) { CP.done[pyFor] = Date.now(); saveC(); toast("All tests passed."); }
+    const id = e.id;
+    const show = () => { if (codeId === id && current === "learn") renderCodeRes(); };
+    Object.assign(s, { busy: true, out: "", res: null, fatal: null, status: pyBooted ? "Running…" : PY_LOADING, mode });
+    show();
+    pyCall({ code, tests: e.tests, packages: e.packages, mode }, (st) => { s.status = st; show(); }).then((r) => {
+      if (r.timeout) Object.assign(s, { busy: false, status: "", res: { error: pyStopped(), tests: [] } });
+      else Object.assign(s, { busy: false, out: r.out, res: r.res, fatal: r.fatal, status: r.fatal ? "" : `Finished in ${r.secs.toFixed(2)} s` });
+      if (r.res && mode === "check" && !r.res.error && r.res.tests.length && r.res.tests.every((t) => t[1]) && !CP.done[id]) {
+        CP.done[id] = Date.now();
+        saveC();
+        toast("All tests passed.");
       }
-      pyFor = null;
-    }
-    if (codeId && s === cs(codeId)) renderCodeRes();
-  }
-  function pyTimeout() {
-    if (pyw) pyw.terminate();
-    pyw = null;
-    pyBooted = false;
-    const s = pyFor && cs(pyFor);
-    pyFor = null;
-    if (!s) return;
-    Object.assign(s, { busy: false, status: "", res: { error: `Stopped after ${PY_LIMIT / 1000} seconds. Is there an endless loop? (Python reloads on the next run.)`, tests: [] } });
-    renderCodeRes();
-  }
-  function pyFail(msg) {
-    clearTimeout(pyTimer);
-    if (pyw) pyw.terminate();
-    pyw = null;
-    pyBooted = false;
-    const s = pyFor && cs(pyFor);
-    pyFor = null;
-    if (!s) return;
-    Object.assign(s, { busy: false, status: "", fatal: msg });
-    renderCodeRes();
+      show();
+    });
   }
 
   function edInsert(ta, text) {
@@ -1426,7 +1456,12 @@
     const ta = ev.target;
     const v = ta.value;
     const a = ta.selectionStart, b = ta.selectionEnd;
-    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") { ev.preventDefault(); pyRun(ev.shiftKey ? "run" : "check"); return; }
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      if (current === "coding") ctRun(ev.shiftKey ? "run" : "sample");
+      else pyRun(ev.shiftKey ? "run" : "check");
+      return;
+    }
     if (ev.key === "Tab") {
       ev.preventDefault();
       const ls = v.lastIndexOf("\n", a - 1) + 1;
@@ -1463,7 +1498,16 @@
   let codeSaveTimer = null;
   app.addEventListener("input", (ev) => {
     const ta = ev.target;
-    if (!ta.matches || !ta.matches(".ed-ta") || !codeId) return;
+    if (!ta.matches || !ta.matches(".ed-ta")) return;
+    if (current === "coding") {
+      if (!CT || CT.submitted) return;
+      syncEditor(ta);
+      const tid = CT.ids[CT.i];
+      clearTimeout(codeSaveTimer);
+      codeSaveTimer = setTimeout(() => { CT.code[tid] = ta.value; saveCT(); }, 300);
+      return;
+    }
+    if (!codeId) return;
     syncEditor(ta);
     clearTimeout(codeSaveTimer);
     const id = codeId;
@@ -1474,6 +1518,264 @@
     const ta = ev.target;
     if (ta.matches && ta.matches(".ed-ta")) ta.previousElementSibling.scrollLeft = ta.scrollLeft;
   }, true);
+
+  // ------------------------------------------------------------ coding round (Part 2 simulation)
+  const CT_N = 4;
+  const CT_MS = 75 * 60 * 1000;
+  const KEY_CT = "aio-coding-v1";
+  let CT = readJSON(KEY_CT, null);
+  if (CT && (!Array.isArray(CT.ids) || !CT.ids.length || !CT.ids.every((id) => CX[id]))) CT = null;
+  const saveCT = () => writeJSON(KEY_CT, CT);
+  let ctTimerId = null, ctGrading = false;
+  function codingPool() {
+    return Object.values(CX).filter((e) => U.contestChs.includes(e.ch));
+  }
+  function pickCodingTasks() {
+    const pool = codingPool();
+    const w = (e) => (CP.done[e.id] ? 1 : 4);
+    const pick = [];
+    const take = (cands) => {
+      const used = new Set(pick.map((e) => e.ch));
+      const fresh = cands.filter((e) => !pick.includes(e) && !used.has(e.ch));
+      const any = cands.filter((e) => !pick.includes(e));
+      const got = weightedSample(fresh.length ? fresh : any, 1, w)[0];
+      if (got) pick.push(got);
+      return got;
+    };
+    if (U.contestRound === 2) {
+      const adv = pool.filter((e) => ADV(e.ch));
+      if (adv.length && adv.length < pool.length) for (let k = 0; k < 2; k++) take(adv);
+    }
+    while (pick.length < Math.min(CT_N, pool.length) && take(pool));
+    return pick.sort((a, b) => a.ch - b.ch || a.idx - b.idx);
+  }
+  async function startCoding() {
+    if (CT && !CT.finished) {
+      const ok = await confirmModal({ title: "Replace the unfinished round?", body: "Your unfinished coding round will be discarded.", ok: "Replace", danger: true });
+      if (!ok) return;
+    }
+    const tasks = pickCodingTasks();
+    if (!tasks.length) return;
+    const ok = await confirmModal({
+      title: "Start the clock?",
+      body: `You will have 75 minutes for ${plural(tasks.length, "coding task")}. Python loads in the background; the first run may take a few seconds.`,
+      ok: "Start",
+    });
+    if (!ok) return;
+    const all = U.contestChs.length === ROUND_CHS[U.contestRound].length;
+    CT = {
+      round: U.contestRound,
+      title: `Round ${U.contestRound} · ` + (all ? "All chapters" : "Ch. " + U.contestChs.slice().sort((a, b) => a - b).join(", ")),
+      ids: tasks.map((e) => e.id), code: {}, sample: {}, i: 0,
+      started: Date.now(), deadline: Date.now() + CT_MS, submitted: 0, finished: 0, results: {},
+    };
+    for (const e of tasks) { CS["ct:" + e.id] = {}; }
+    saveCT();
+    // Warm up Python and the packages the tasks need while the student reads.
+    const pk = [...new Set(tasks.flatMap((e) => e.packages))];
+    pyCall({ code: "pass", tests: [], packages: pk, mode: "run" });
+    location.hash = "#/coding";
+  }
+  function ctBanner() {
+    if (!CT || CT.finished) return "";
+    const left = CT.deadline - Date.now();
+    return `<div class="banner glass${A()}"><div><b>Unfinished coding round</b>
+      <span class="muted"> · ${esc(CT.title)} · ${left > 0 ? fmtClock(left) + " left" : "time is up"}</span></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" data-act="ct-discard">Discard</button>
+      <a class="btn btn-sm btn-primary" href="#/coding">${left > 0 && !CT.submitted ? "Resume" : "See results"}</a></div></div>`;
+  }
+  const ctCode = (id) => (CT.code[id] != null ? CT.code[id] : CX[id].starter);
+  function ctTabs() {
+    return CT.ids.map((id, k) => {
+      const st = CT.sample[id];
+      const dot = st === true ? `<i class="ctdot ok"></i>` : st === false ? `<i class="ctdot bad"></i>` : `<i class="ctdot"></i>`;
+      return `<button type="button" data-act="ct-task" data-val="${k}" aria-pressed="${k === CT.i}">${dot}Task ${k + 1}</button>`;
+    }).join("");
+  }
+  VIEWS.coding = () => {
+    stopCtTimer();
+    if (!CT) { app.innerHTML = `<section class="card glass"><div class="empty"><h3>No coding round in progress</h3><p class="muted">Start one from the Contest tab.</p><a class="btn btn-primary" href="#/contest">Go to Contest</a></div></section>`; return; }
+    if (!CT.finished && !CT.submitted && Date.now() >= CT.deadline) { CT.submitted = Date.now(); saveCT(); toast("Time is up. Your code has been submitted."); }
+    if (CT.finished) return ctResults();
+    if (CT.submitted) {
+      const done = Object.keys(CT.results).length;
+      app.innerHTML = `<div class="quiz codeview"><section class="card glass${A()}"><div class="empty"><div class="run-status busy"><i class="spin"></i>Grading task ${Math.min(done + 1, CT.ids.length)} of ${CT.ids.length}…</div>
+        <p class="muted small">Every test runs on your final code. This takes a few seconds per task.</p></div></section></div>`;
+      ctGrade();
+      return;
+    }
+    const id = CT.ids[CT.i];
+    const e = CX[id];
+    const src = ctCode(id);
+    const pk = e.packages.length ? e.packages.map((p) => `<span class="tag mono">${esc(p)}</span>`).join("") : "";
+    app.innerHTML = `
+      <div class="quiz learn codeview ctview">
+        <div class="quiz-top"><span class="ct-title">Round ${CT.round} · Part 2</span><span class="spacer"></span>
+          <span class="timer num" id="ct-timer">${fmtClock(CT.deadline - Date.now())}</span>
+          <button class="btn btn-sm btn-primary" data-act="ct-submit">Submit</button></div>
+        <div class="seg full ct-tabs" id="ct-tabs" role="group">${ctTabs()}</div>
+        <article class="qcard glass lintro${A()}">
+          <div class="qmeta"><span class="tag mono">Task ${CT.i + 1} of ${CT.ids.length}</span><span>${plural(e.tests.length - 1, "hidden test")}</span><span style="flex:1"></span>${pk}</div>
+          <h2 class="ex-title">${esc(e.title)}</h2>
+          <div class="qtext">${e.task}</div>
+        </article>
+        <article class="qcard glass codecard${A()}">
+          <div class="ed-bar">
+            <button class="btn btn-sm" data-act="ct-run">Run</button>
+            <button class="btn btn-sm btn-primary" data-act="ct-sample">Run sample test<span class="kbd" style="color:inherit;opacity:.7">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}↵</span></button>
+            <span class="spacer"></span>
+            <button class="btn btn-sm btn-ghost" data-act="ct-reset">Reset</button>
+          </div>
+          <div class="editor"><pre class="ed-hl" aria-hidden="true"><code>${hlPy(src)}</code></pre><textarea class="ed-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code editor">${esc(src)}</textarea></div>
+          <div id="code-res"></div>
+        </article>
+        <div class="qactions">
+          ${CT.i > 0 ? `<button class="btn btn-ghost" data-act="ct-task" data-val="${CT.i - 1}">${I.left}Task ${CT.i}</button>` : ""}
+          <span class="spacer"></span>
+          ${CT.i < CT.ids.length - 1 ? `<button class="btn" data-act="ct-task" data-val="${CT.i + 1}">Task ${CT.i + 2}${I.right}</button>` : `<button class="btn btn-primary" data-act="ct-submit">Submit</button>`}
+        </div>
+      </div>`;
+    sizeEditor(app.querySelector(".ed-ta"));
+    renderCtRes();
+    startCtTimer();
+  };
+  function startCtTimer() {
+    stopCtTimer();
+    const tick = () => {
+      if (current !== "coding" || !CT || CT.submitted || CT.finished) return stopCtTimer();
+      const rem = CT.deadline - Date.now();
+      if (rem <= 0) {
+        stopCtTimer();
+        ctFlush();
+        CT.submitted = Date.now();
+        saveCT();
+        toast("Time is up. Your code has been submitted.");
+        render();
+        return;
+      }
+      const el = document.getElementById("ct-timer");
+      if (el) {
+        el.textContent = fmtClock(rem);
+        el.classList.toggle("low", rem < 5 * 60e3);
+      }
+    };
+    tick();
+    ctTimerId = setInterval(tick, 1000);
+  }
+  function stopCtTimer() {
+    if (ctTimerId) clearInterval(ctTimerId);
+    ctTimerId = null;
+  }
+  function ctFlush() {
+    const ta = current === "coding" && app.querySelector(".ed-ta");
+    if (ta && CT && !CT.submitted) { clearTimeout(codeSaveTimer); CT.code[CT.ids[CT.i]] = ta.value; saveCT(); }
+  }
+  function renderCtRes() {
+    const box = document.getElementById("code-res");
+    if (!box || !CT || current !== "coding") return;
+    const s = cs("ct:" + CT.ids[CT.i]);
+    let h = "";
+    if (s.status) h += `<div class="run-status${s.busy ? " busy" : ""}">${s.busy ? `<i class="spin"></i>` : ""}${esc(s.status)}</div>`;
+    if (s.fatal) h += `<div class="panel run-err"><div class="panel-title">Could not run</div><pre class="run-out">${esc(s.fatal)}</pre></div>`;
+    if (s.out && s.out.trim()) h += `<div class="panel"><div class="panel-title">Output</div><pre class="run-out">${esc(s.out.replace(/\n+$/, ""))}</pre></div>`;
+    if (s.res && s.res.error) h += `<div class="panel run-err"><div class="panel-title">Error</div><pre class="run-out">${esc(s.res.error)}</pre></div>`;
+    if (s.res && s.res.tests && s.res.tests.length) {
+      const t = s.res.tests[0];
+      h += `<div class="verdict ${t[1] ? "ok" : "bad"}"><span class="vicon">${t[1] ? I.check : I.x}</span>Sample test ${t[1] ? "passed" : "failed"}</div>
+        ${t[1] ? `<p class="muted small" style="margin:8px 0 0">The hidden tests run when you submit. Think about edge cases before moving on.</p>` : `<div class="tests"><div class="trow2 bad"><span class="ti">${I.x}</span><span class="tn">${esc(t[0])}</span><pre class="tm">${esc(t[2])}</pre></div></div>`}`;
+    }
+    box.innerHTML = h;
+  }
+  function ctRun(mode) {
+    if (!CT || CT.submitted) return;
+    const id = CT.ids[CT.i];
+    const e = CX[id];
+    const s = cs("ct:" + id);
+    if (s.busy) return;
+    ctFlush();
+    const code = ctCode(id);
+    const show = () => { if (current === "coding" && CT && CT.ids[CT.i] === id) renderCtRes(); };
+    Object.assign(s, { busy: true, out: "", res: null, fatal: null, status: pyBooted ? "Running…" : PY_LOADING });
+    show();
+    const job = mode === "sample" ? { code, tests: [e.tests[0]], packages: e.packages, mode: "check" } : { code, tests: [], packages: e.packages, mode: "run" };
+    pyCall(job, (st) => { s.status = st; show(); }).then((r) => {
+      if (r.timeout) Object.assign(s, { busy: false, status: "", res: { error: pyStopped(), tests: [] } });
+      else Object.assign(s, { busy: false, out: r.out, res: r.res, fatal: r.fatal, status: r.fatal ? "" : `Finished in ${r.secs.toFixed(2)} s` });
+      if (mode === "sample" && CT && !CT.submitted) {
+        CT.sample[id] = !!(r.res && !r.res.error && r.res.tests.length && r.res.tests[0][1]);
+        saveCT();
+        const tabs = document.getElementById("ct-tabs");
+        if (tabs && current === "coding") tabs.innerHTML = ctTabs();
+      }
+      show();
+    });
+  }
+  async function ctGrade() {
+    if (ctGrading || !CT || CT.finished) return;
+    ctGrading = true;
+    const run = CT;
+    for (const id of run.ids) {
+      if (run.results[id]) continue;
+      const e = CX[id];
+      const r = await pyCall({ code: run.code[id] != null ? run.code[id] : e.starter, tests: e.tests, packages: e.packages, mode: "check" });
+      const error = r.timeout ? pyStopped() : r.fatal ? r.fatal : r.res && r.res.error ? r.res.error : null;
+      const got = (r.res && r.res.tests) || [];
+      // Any test that did not report counts as failed.
+      run.results[id] = { tests: e.tests.map((t, k) => got[k] || [t[0], false, error ? "not run" : "no result"]), error };
+      if (CT !== run) { ctGrading = false; return; }
+      saveCT();
+      if (current === "coding") render();
+    }
+    ctGrading = false;
+    if (CT !== run) return;
+    let right = 0, n = 0, solved = 0;
+    for (const id of run.ids) {
+      const t = run.results[id].tests;
+      const p = t.filter((x) => x[1]).length;
+      right += p;
+      n += t.length;
+      if (p === t.length && !run.results[id].error) {
+        solved++;
+        if (!CP.done[id]) CP.done[id] = Date.now();
+      }
+      CP.tried[id] = CP.tried[id] || Date.now();
+    }
+    saveC();
+    run.finished = Date.now();
+    run.summary = { right, n, solved };
+    saveCT();
+    P.hist.push({ t: run.finished, mode: "coding", title: run.title, n, right, solved, tasks: run.ids.length, dur: run.submitted - run.started });
+    if (P.hist.length > 200) P.hist = P.hist.slice(-200);
+    saveP();
+    if (current === "coding") render(true);
+  }
+  function ctResults() {
+    const sm = CT.summary || { right: 0, n: 0, solved: 0 };
+    const used = Math.min(CT.submitted || CT.finished, CT.deadline) - CT.started;
+    const frac = sm.n ? sm.right / sm.n : 0;
+    const cards = CT.ids.map((id, k) => {
+      const e = CX[id];
+      const r = CT.results[id] || { tests: [], error: null };
+      const pass = r.tests.filter((t) => t[1]).length;
+      const all = pass === r.tests.length && !r.error;
+      return `<section class="card glass ctres${A()}">
+        <div class="qmeta"><span class="tag mono">Task ${k + 1}</span><span class="tag mono">§${e.sec}</span><span>${esc(SEC[e.sec].title)}</span></div>
+        <h2 class="ex-title">${esc(e.title)}</h2>
+        <div class="verdict ${all ? "ok" : "bad"}"><span class="vicon">${all ? I.check : I.x}</span>${all ? "All tests passed" : `${pass} of ${r.tests.length} tests passed`}</div>
+        ${r.error ? `<div class="panel run-err"><div class="panel-title">Error</div><pre class="run-out">${esc(r.error)}</pre></div>` : ""}
+        <div class="tests">${r.tests.map((t) => `<div class="trow2 ${t[1] ? "ok" : "bad"}"><span class="ti">${t[1] ? I.check : I.x}</span><span class="tn">${esc(t[0])}</span>${t[1] ? "" : `<pre class="tm">${esc(t[2])}</pre>`}</div>`).join("")}</div>
+        <details class="ctdet"><summary>Your code</summary><div class="prose"><pre><code>${hlPy(ctCode(id)).replace(/\n$/, "")}</code></pre></div></details>
+        <details class="ctdet"><summary>Reference solution</summary><div class="prose">${e.solution_html}</div></details>
+        <div class="qactions"><span class="spacer"></span><a class="btn btn-ghost" href="#/learn/code/${id}">Practise this exercise</a></div>
+      </section>`;
+    }).join("");
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Contest · Part 2 results</div><h1>${sm.right} of ${sm.n} tests passed</h1>
+        <p>${esc(CT.title)} · ${sm.solved} of ${CT.ids.length} tasks solved · ${fmtClock(Math.max(0, used))} used</p></div></div>
+      <div class="ctsum glass card${A()}"><div class="hbar"><i class="m" style="width:${Math.round(frac * 100)}%"></i></div>
+        <div class="qactions" style="margin-top:14px"><a class="btn btn-ghost" href="#/contest">Back to Contest</a><span class="spacer"></span><button class="btn btn-primary" data-act="ct-new">New coding round</button></div></div>
+      ${cards}`;
+  }
 
   // ------------------------------------------------------------ progress
   VIEWS.progress = () => {
@@ -1500,7 +1802,7 @@
     }
     const hist = P.hist.slice(-12).reverse().map((h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span>
       <span><b style="font-weight:600">${MODE[h.mode] || h.mode}</b> <span class="muted">· ${esc(h.title)}</span></span>
-      <span class="hv">${h.mode === "contest" ? `${h.score} / ${h.max}` : `${h.right}/${h.n}`}</span></div>`).join("");
+      <span class="hv">${h.mode === "contest" ? `${h.score} / ${h.max}` : h.mode === "coding" ? `${h.right}/${h.n} tests` : `${h.right}/${h.n}`}</span></div>`).join("");
 
     app.innerHTML = `
       <div class="page-head${A()}"><div><div class="eyebrow">Progress</div><h1>Where you stand</h1>
@@ -1709,6 +2011,64 @@
     "start-review": startReview,
     "start-mistakes": startMistakes,
     "start-contest": startContest,
+    "start-coding": startCoding,
+    cpart(el) {
+      const v = Number(el.dataset.val);
+      if (v === U.contestPart) return;
+      U.contestPart = v;
+      saveU();
+      render();
+    },
+    "ct-task"(el) {
+      if (!CT || CT.submitted) return;
+      ctFlush();
+      CT.i = Math.max(0, Math.min(CT.ids.length - 1, Number(el.dataset.val)));
+      saveCT();
+      render();
+      window.scrollTo({ top: 0 });
+    },
+    "ct-run"() { ctRun("run"); },
+    "ct-sample"() { ctRun("sample"); },
+    async "ct-reset"() {
+      if (!CT || CT.submitted) return;
+      const ok = await confirmModal({ title: "Reset this task?", body: "Your code for this task goes back to the starter code.", ok: "Reset", danger: true });
+      if (!ok) return;
+      const id = CT.ids[CT.i];
+      delete CT.code[id];
+      delete CT.sample[id];
+      CS["ct:" + id] = {};
+      saveCT();
+      render();
+    },
+    async "ct-submit"() {
+      if (!CT || CT.submitted) return;
+      ctFlush();
+      const left = CT.deadline - Date.now();
+      const untouched = CT.ids.filter((id) => CT.code[id] == null || CT.code[id] === CX[id].starter).length;
+      const ok = await confirmModal({
+        title: "Submit your code?",
+        body: `${left > 0 ? fmtClock(left) + " is left. " : ""}${untouched ? `${plural(untouched, "task")} still ${untouched === 1 ? "has" : "have"} the starter code. ` : ""}All tests run on your final code.`,
+        ok: "Submit",
+      });
+      if (!ok || !CT || CT.submitted) return;
+      CT.submitted = Date.now();
+      saveCT();
+      render();
+    },
+    async "ct-discard"() {
+      const ok = await confirmModal({ title: "Discard this coding round?", body: "Your code for these tasks will be lost.", ok: "Discard", danger: true });
+      if (!ok) return;
+      CT = null;
+      saveCT();
+      render();
+    },
+    "ct-new"() {
+      CT = null;
+      saveCT();
+      U.contestPart = 2;
+      saveU();
+      location.hash = "#/contest";
+    },
     resume() { location.hash = "#/quiz"; },
     async discard() {
       const ok = await confirmModal({ title: "Discard this session?", body: "Answers you already checked stay in your progress. Unchecked answers are dropped.", ok: "Discard", danger: true });
@@ -1765,6 +2125,8 @@
       P = { v: 1, q: {}, hist: [] };
       L = { done: {}, at: {} };
       CP = { code: {}, done: {}, tried: {} };
+      CT = null;
+      saveCT();
       saveC();
       saveP();
       saveL();
