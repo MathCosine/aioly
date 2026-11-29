@@ -1,0 +1,265 @@
+@code 22-iou 22.1 IoU, one pair and all pairs
+@packages numpy
+@task
+Write `iou(a, b)` for two boxes $(x_1, y_1, x_2, y_2)$, and `iou_matrix(P, G)` for arrays of boxes `P` $(n, 4)$ and `G` $(m, 4)$ returning the $(n, m)$ matrix of IoUs **without Python loops** (use broadcasting). Disjoint or edge-touching boxes have IoU $0$.
+@starter
+```python
+import numpy as np
+
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = (ix2 - ix1) * (iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def iou_matrix(P, G):
+    pass
+```
+@tests
+```python
+# single pairs
+check(iou((0, 0, 4, 4), (2, 2, 6, 6)), 1 / 7, "overlapping squares")
+check(iou((0, 0, 2, 2), (3, 3, 5, 5)), 0.0, "disjoint boxes")
+check(iou((0, 0, 2, 2), (2, 0, 4, 2)), 0.0, "touching along an edge")
+```
+```python
+# all pairs
+P = np.array([[0, 0, 4, 4], [1, 0, 5, 4], [6, 1, 9, 4]], float)
+G = np.array([[0, 0, 4, 4], [2, 2, 6, 6]], float)
+check(iou_matrix(P, G), np.array([[iou(p, g) for g in G] for p in P]), "matches the pairwise loop")
+check(iou_matrix(P, G).shape, (3, 2), "shape")
+```
+@hint
+Clamp the overlap: `max(0, ix2 - ix1)`. For the matrix, use `P[:, None, 0]` against `G[None, :, 0]` to get $(n, m)$ arrays, and `np.clip(..., 0, None)`.
+@solution
+```python
+import numpy as np
+
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def iou_matrix(P, G):
+    ix1 = np.maximum(P[:, None, 0], G[None, :, 0])
+    iy1 = np.maximum(P[:, None, 1], G[None, :, 1])
+    ix2 = np.minimum(P[:, None, 2], G[None, :, 2])
+    iy2 = np.minimum(P[:, None, 3], G[None, :, 3])
+    inter = np.clip(ix2 - ix1, 0, None) * np.clip(iy2 - iy1, 0, None)
+    area = lambda B: (B[:, 2] - B[:, 0]) * (B[:, 3] - B[:, 1])
+    return inter / (area(P)[:, None] + area(G)[None, :] - inter)
+```
+
+@code 22-nms 22.1 Non-maximum suppression
+@packages numpy
+@task
+Write `nms(boxes, scores, threshold=0.5)`: repeatedly keep the highest-scoring remaining box and delete every remaining box whose IoU with it is **at least** `threshold`. Return the kept indices (Python ints) in the order they were kept. An `iou` function is provided.
+@starter
+```python
+import numpy as np
+
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def nms(boxes, scores, threshold=0.5):
+    pass
+```
+@tests
+```python
+# the book's example
+boxes = [(10, 10, 50, 50), (12, 12, 52, 52), (100, 100, 140, 140), (11, 9, 49, 51), (102, 98, 141, 139)]
+scores = np.array([0.9, 0.75, 0.8, 0.6, 0.85])
+check(nms(boxes, scores), [0, 4], "two clusters")
+```
+```python
+# threshold matters
+boxes = [(0, 0, 4, 4), (1, 0, 5, 4), (6, 1, 9, 4)]
+scores = np.array([0.9, 0.8, 0.7])
+check(nms(boxes, scores, 0.5), [0, 2], "IoU 0.6 is suppressed at 0.5")
+check(nms(boxes, scores, 0.7), [0, 1, 2], "but not at 0.7")
+check(nms(boxes, np.array([0.1, 0.8, 0.7]), 0.5), [1, 2], "the best box wins, wherever it is")
+```
+@hint
+`order = list(np.argsort(-scores, kind="stable"))`; while `order`: pop the first, append it, and filter `order` to boxes with `iou(...) < threshold`.
+@solution
+```python
+import numpy as np
+
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def nms(boxes, scores, threshold=0.5):
+    order = [int(i) for i in np.argsort(-scores, kind="stable")]
+    keep = []
+    while order:
+        i = order.pop(0)
+        keep.append(i)
+        order = [j for j in order if iou(boxes[i], boxes[j]) < threshold]
+    return keep
+```
+
+@code 22-ap 22.1 Average precision
+@packages numpy
+@task
+Write `average_precision(is_tp, scores, n_positives)`: sort detections by score (highest first), compute cumulative precision and recall, replace each precision by the maximum precision at that or any later position, and return $\sum_i (r_i - r_{i-1})\,\tilde p_i$ with $r_0 = 0$.
+@starter
+```python
+import numpy as np
+
+def average_precision(is_tp, scores, n_positives):
+    pass
+```
+@tests
+```python
+# the book's example
+is_tp = [True, True, False, True, False, False, True]
+scores = np.array([0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5])
+check(round(average_precision(is_tp, scores, 5), 4), 0.6643, "book example")
+```
+```python
+# hand examples
+check(average_precision([True, True, False, False, True], np.array([5, 4, 3, 2, 1.0]), 3), 2.6 / 3, "TP TP FP FP TP, 3 objects")
+check(average_precision([False, True, True], np.array([3, 2, 1.0]), 2), 2 / 3, "FP TP TP, 2 objects")
+check(average_precision([True, True, False], np.array([1.0, 3, 2]), 2), 5 / 6, "unsorted input: sorted it is TP, FP, TP")
+```
+@hint
+`order = np.argsort(-scores, kind="stable")`; `t = np.array(is_tp)[order]`; `tp = np.cumsum(t)`, `fp = np.cumsum(~t)`. Interpolate with `np.maximum.accumulate(precision[::-1])[::-1]`.
+@solution
+```python
+import numpy as np
+
+def average_precision(is_tp, scores, n_positives):
+    order = np.argsort(-np.asarray(scores), kind="stable")
+    t = np.array(is_tp, dtype=bool)[order]
+    tp, fp = np.cumsum(t), np.cumsum(~t)
+    recall = tp / n_positives
+    precision = tp / (tp + fp)
+    precision = np.maximum.accumulate(precision[::-1])[::-1]
+    r_prev = np.concatenate([[0.0], recall[:-1]])
+    return float(np.sum((recall - r_prev) * precision))
+```
+
+@code 22-convt 22.2 A transposed convolution from scratch
+@packages numpy
+@task
+Write `conv_transpose2d(X, K, stride=1)` for one channel, no padding: start from zeros of size $(n - 1)s + k$ per side and, for every input entry, add `X[i, j] * K` into the block whose top-left corner is `(i * stride, j * stride)`. Also write `conv2d(X, K, stride=1)`, the valid cross-correlation $Y_{ij} = \sum_{a,b} X_{is + a,\,js + b}K_{ab}$.
+@starter
+```python
+import numpy as np
+
+def conv2d(X, K, stride=1):
+    pass
+
+def conv_transpose2d(X, K, stride=1):
+    pass
+```
+@tests
+```python
+# the book's block upsampling
+check(conv_transpose2d(np.array([[1., 2.], [3., 4.]]), np.ones((2, 2)), 2),
+      np.array([[1, 1, 2, 2], [1, 1, 2, 2], [3, 3, 4, 4], [3, 3, 4, 4.]]), "ones kernel, stride 2")
+check(conv_transpose2d(np.array([[1., 2.], [3., 4.]]), np.eye(2), 1), np.array([[1, 2, 0], [3, 5, 2], [0, 3, 4.]]), "overlap at stride 1")
+```
+```python
+# sizes
+check(conv_transpose2d(np.zeros((16, 16)), np.zeros((2, 2)), 2).shape, (32, 32), "16 -> 32")
+check(conv2d(np.zeros((7, 7)), np.zeros((3, 3)), 2).shape, (3, 3), "conv2d 7 -> 3 at stride 2")
+```
+```python
+# transposed = adjoint: <conv(X), G> = <X, convT(G)>
+rng = np.random.default_rng(0)
+X = rng.normal(size=(7, 7)); K = rng.normal(size=(3, 3)); G = rng.normal(size=(3, 3))
+check(np.sum(conv2d(X, K, 2) * G), np.sum(X * conv_transpose2d(G, K, 2)), "adjoint identity")
+```
+@hint
+`conv2d`: output side `(n - k) // s + 1`; `Y[i, j] = np.sum(X[i*s:i*s+k, j*s:j*s+k] * K)`. `conv_transpose2d`: `out[i*s:i*s+k, j*s:j*s+k] += X[i, j] * K`.
+@solution
+```python
+import numpy as np
+
+def conv2d(X, K, stride=1):
+    n, k, s = X.shape[0], K.shape[0], stride
+    m = (n - k) // s + 1
+    Y = np.zeros((m, m))
+    for i in range(m):
+        for j in range(m):
+            Y[i, j] = np.sum(X[i*s:i*s+k, j*s:j*s+k] * K)
+    return Y
+
+def conv_transpose2d(X, K, stride=1):
+    n, k, s = X.shape[0], K.shape[0], stride
+    out = np.zeros(((n - 1) * s + k, (n - 1) * s + k))
+    for i in range(n):
+        for j in range(n):
+            out[i*s:i*s+k, j*s:j*s+k] += X[i, j] * K
+    return out
+```
+
+@code 22-dice 22.3 Dice score and soft Dice loss
+@packages numpy
+@task
+Write `dice(pred, target)` for boolean masks, $\frac{2|P\cap T|}{|P| + |T|}$ (return $1.0$ when both are empty), `pixel_accuracy(pred, target)`, and `soft_dice_loss(probs, target, eps=1e-6)` $= 1 - \frac{2\sum p_i t_i + \epsilon}{\sum p_i + \sum t_i + \epsilon}$ for foreground probabilities `probs` and a 0/1 `target`.
+@starter
+```python
+import numpy as np
+
+def dice(pred, target):
+    pass
+
+def pixel_accuracy(pred, target):
+    pass
+
+def soft_dice_loss(probs, target, eps=1e-6):
+    pass
+```
+@tests
+```python
+# counts
+P = np.zeros((10, 10), bool); P[:3, :] = True          # 30 pixels
+T = np.zeros((10, 10), bool); T[2:4, :] = True         # 20 pixels, 10 shared
+check(dice(P, T), 0.4, "dice")
+check(dice(np.zeros((3, 3), bool), np.zeros((3, 3), bool)), 1.0, "both empty")
+```
+```python
+# accuracy hides a tiny foreground
+T = np.zeros((50, 50), bool); T[:5, :10] = True        # 2% of pixels
+empty = np.zeros_like(T)
+check(pixel_accuracy(empty, T), 0.98, "all-background accuracy")
+check(dice(empty, T), 0.0, "all-background dice")
+```
+```python
+# soft dice
+t = T.astype(float)
+check(soft_dice_loss(t, t), 0.0, "perfect probabilities", tol=1e-6)
+check(soft_dice_loss(np.full(t.shape, 0.5), t), 1 - 50 / 1300, "all 0.5", tol=1e-6)
+```
+@hint
+`inter = np.logical_and(pred, target).sum()`; `pixel_accuracy` is `(pred == target).mean()`. Soft Dice: `inter = (probs * target).sum()`.
+@solution
+```python
+import numpy as np
+
+def dice(pred, target):
+    total = pred.sum() + target.sum()
+    if total == 0:
+        return 1.0
+    return float(2 * np.logical_and(pred, target).sum() / total)
+
+def pixel_accuracy(pred, target):
+    return float((pred == target).mean())
+
+def soft_dice_loss(probs, target, eps=1e-6):
+    inter = (probs * target).sum()
+    return float(1 - (2 * inter + eps) / (probs.sum() + target.sum() + eps))
+```

@@ -1,0 +1,308 @@
+# Chapter 22 — Object Detection and Segmentation
+
+=== q22-001 22.1 fill 1
+Q: Boxes are given as $(x_1, y_1, x_2, y_2)$. What is the IoU of $(0, 0, 6, 4)$ and $(3, 0, 9, 4)$, as a percentage rounded to the nearest integer?
+A: 33
+H: The intersection is $(3, 0, 6, 4)$.
+S: Intersection $3\times4 = 12$. Union $24 + 24 - 12 = 36$. IoU $= 12/36 = \tfrac13 \approx 33\%$.
+
+=== q22-002 22.1 fill 2
+Q: A ground-truth box is $(0, 0, 10, 10)$ and the prediction is the same square shifted by $2$ in both $x$ and $y$: $(2, 2, 12, 12)$. What is the IoU, as a percentage rounded to the nearest integer?
+A: 47
+H: The overlap is an $8\times8$ square.
+S: Intersection $64$, union $100 + 100 - 64 = 136$, IoU $= 64/136 \approx 0.471$. A shift of only 20% of the side in each direction already drops below the usual $0.5$ threshold.
+
+=== q22-003 22.1 fill 3
+Q: Two $12\times12$ squares are identical except that the second is shifted horizontally by $s$ (an integer, $0 \le s \le 12$). What is the **largest** $s$ for which the IoU is still at least $0.5$?
+A: 4
+H: Show that the IoU is $\frac{12 - s}{12 + s}$.
+S: Intersection $12(12 - s)$; union $2\cdot144 - 12(12 - s) = 12(12 + s)$. IoU $= \frac{12 - s}{12 + s} \ge \tfrac12 \iff 24 - 2s \ge 12 + s \iff s \le 4$. At $s = 4$ the IoU is exactly $0.5$.
+
+=== q22-004 22.1 mcq 2
+Q: The ground truth is $(0, 0, 10, 10)$. A prediction $(0, 0, 10, 5)$ covers exactly its top half. With the usual rule (true positive if IoU $\ge 0.5$), the prediction is:
+- [x] A true positive, with IoU exactly $0.5$
+- [ ] A false positive, with IoU $0.25$
+- [ ] A true positive, with IoU $1$, since it lies inside the box
+- [ ] A false positive, because it is smaller
+- [ ] Undefined, because one box contains the other
+H: Intersection is the small box; union is the large one.
+S: Intersection $50$, union $100$, IoU $= 0.5$, which meets the threshold. Containment does not give IoU $1$: the union is still the larger box.
+
+=== q22-005 22.1 mcq 2
+Q: What does this print?
+```python
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+iou((0, 0, 2, 2), (2, 0, 4, 2)), iou((0, 0, 2, 2), (3, 3, 5, 5))
+```
+- [x] `(0.0, 0.0)`
+- [ ] `(0.0, 0.14285714285714285)`
+- [ ] `(0.5, 0.0)`
+- [ ] `(1.0, 0.0)`
+- [ ] A `ZeroDivisionError`
+H: For the second pair, what would $(ix_2 - ix_1)(iy_2 - iy_1)$ be without the `max(0, ...)`?
+S: The first pair only touches along an edge, so the overlap width is $0$. The second pair is disjoint: both differences are $-1$, and without the clamps their product would be $+1$, a phantom intersection (giving $1/7$). The clamps make it $0$.
+
+=== q22-006 22.1 mcq 1
+Q: A box is given by centre, width and height $(c_x, c_y, w, h) = (5, 5, 4, 2)$. What are its corners $(x_1, y_1, x_2, y_2)$?
+- [x] $(3, 4, 7, 6)$
+- [ ] $(5, 5, 9, 7)$
+- [ ] $(1, 3, 9, 7)$
+- [ ] $(3, 3, 7, 7)$
+- [ ] $(4, 3, 6, 7)$
+H: Go half the width left and right, half the height up and down.
+S: $x_1 = 5 - 2$, $x_2 = 5 + 2$, $y_1 = 5 - 1$, $y_2 = 5 + 1$.
+
+=== q22-007 22.1 mcq 2
+Q: In an anchor-based detector, what does the network predict for each anchor box?
+- [x] An objectness score, class scores, and small offsets that turn the anchor into the predicted box
+- [ ] Only the class of the whole image
+- [ ] A segmentation mask for every pixel
+- [ ] The anchor's size and aspect ratio, from scratch
+- [ ] The IoU with every other anchor
+H: Anchors are fixed reference boxes at each location.
+S: The anchors' sizes and aspect ratios are fixed in advance; the network predicts whether each holds an object, which class, and how to shift and stretch it.
+
+=== q22-008 22.1 mcq 2
+Q: How does Faster R-CNN, a two-stage detector, obtain its region proposals?
+- [x] A small network on top of the shared CNN feature map proposes regions likely to contain objects
+- [ ] It slides every possible box over the raw image
+- [ ] It uses the ground-truth boxes at test time
+- [ ] It runs NMS on random boxes
+- [ ] It does not use proposals
+H: "Faster" because proposing became part of the network.
+S: Stage one scores anchors on the shared feature map to propose regions; stage two classifies each proposal and refines its box.
+
+=== q22-009 22.1 mcq 2
+Q: What is distinctive about DETR, the transformer detector?
+- [x] It predicts a fixed-size set of boxes and matches them one-to-one with the ground truth, so it needs neither anchors nor NMS
+- [ ] It is a two-stage detector with region proposals
+- [ ] It uses only convolutions
+- [ ] It predicts a single box per image
+- [ ] It outputs a segmentation mask instead of boxes
+H: One-to-one matching removes duplicates by construction.
+S: Training with a one-to-one assignment teaches the model not to produce duplicates, so the NMS post-processing step and hand-designed anchors disappear.
+
+=== q22-010 22.1 mcq 2
+Q: A detector's training loss typically combines:
+- [x] A classification loss and a box-regression loss (such as smooth $\ell_1$ or an IoU-based loss) on anchors matched to objects
+- [ ] Only mean squared error on the class labels
+- [ ] Only the IoU between predicted boxes
+- [ ] Average precision, which is differentiated directly
+- [ ] The Dice loss over boxes
+H: Two things are predicted: what and where.
+S: Class scores are trained with cross-entropy-like losses, and box offsets with a regression loss, for the anchors assigned to ground-truth objects.
+
+=== q22-011 22.1 fill 2
+Q: NMS with threshold $0.5$ is run on four boxes: $A = (0, 0, 10, 10)$ score $0.9$; $B = (1, 1, 11, 11)$ score $0.8$; $C = (20, 20, 30, 30)$ score $0.7$; $D = (5, 0, 15, 10)$ score $0.6$. How many boxes survive?
+A: 3
+H: $\operatorname{IoU}(A, B) \approx 0.68$ and $\operatorname{IoU}(A, D) = \tfrac13$.
+S: Keep $A$; delete $B$ ($0.68 \ge 0.5$); $C$ and $D$ overlap $A$ less than $0.5$. Next keep $C$; $D$ does not overlap it. Keep $D$. Survivors: $A$, $C$, $D$.
+
+=== q22-012 22.1 mcq 2
+Q: In the previous setting, the NMS threshold is lowered from $0.5$ to $0.3$. What changes?
+- [x] $D$ is now also suppressed, because its IoU with $A$ is $\tfrac13 \ge 0.3$
+- [ ] Nothing changes
+- [ ] $B$ now survives
+- [ ] $A$ is suppressed by $D$
+- [ ] All four boxes survive
+H: A lower threshold suppresses more.
+S: Any box overlapping a kept box with IoU at least the threshold is deleted. Lowering it removes more boxes, which helps with duplicates but can wrongly delete a second object that overlaps the first.
+
+=== q22-013 22.1 mcq 3
+Q: Two people stand close together in a crowd, and their correct boxes overlap with IoU $0.6$. The detector scores both highly. What does NMS with threshold $0.5$ do?
+- [x] Keeps only the higher-scoring box, so one person is missed
+- [ ] Keeps both, because they are different people
+- [ ] Merges them into one large box
+- [ ] Deletes both
+- [ ] Keeps the lower-scoring box
+H: NMS only looks at scores and overlaps.
+S: NMS cannot tell a duplicate from a second, overlapping object. This is a known weakness in crowded scenes; set-based detectors such as DETR avoid it.
+
+=== q22-014 22.1 fill 2
+Q: There are $2$ ground-truth objects. Detections sorted by score are FP, TP, TP. Using interpolated precision (each precision replaced by the maximum precision at any higher or equal recall), what is the AP, as a percentage rounded to the nearest integer?
+A: 67
+H: After each detection: precision $0, \tfrac12, \tfrac23$ and recall $0, \tfrac12, 1$.
+S: Recall rises by $\tfrac12$ at the second and third detections. Interpolated precisions there are $\max(\tfrac12, \tfrac23) = \tfrac23$ and $\tfrac23$. AP $= \tfrac12\cdot\tfrac23 + \tfrac12\cdot\tfrac23 = \tfrac23 \approx 67\%$.
+
+=== q22-015 22.1 mcq 3
+Q: There are $2$ ground-truth objects. Detections sorted by score are TP, TP, FP, FP, FP. What is the AP?
+- [x] $1$: the false positives come after recall has reached $1$, so they do not matter
+- [ ] $0.4$
+- [ ] $0.5$
+- [ ] $0.7$
+- [ ] $0$
+H: Which detections increase the recall?
+S: The two true positives come first, with precision $1$ at recall $\tfrac12$ and $1$. AP only adds area where recall increases, so the later false positives add nothing. AP rewards ranking the true detections above the false ones.
+
+=== q22-016 22.1 mcq 2
+Q: On the COCO benchmark, "mAP" averages AP over:
+- [x] All classes and several IoU thresholds from $0.5$ to $0.95$
+- [ ] All images, at IoU $0.5$ only
+- [ ] All anchors
+- [ ] The training and test sets
+- [ ] Several NMS thresholds
+H: It is stricter than the single-threshold version.
+S: Averaging over IoU thresholds $0.5, 0.55, \dots, 0.95$ rewards precise localization, not just finding the object roughly.
+
+=== q22-017 22.1 mcq 2
+Q: The IoU threshold for counting a detection as a true positive is raised from $0.5$ to $0.75$, with the same predictions. The AP:
+- [x] Stays the same or decreases
+- [ ] Always increases
+- [ ] Always stays the same
+- [ ] Can increase or decrease
+- [ ] Becomes undefined
+H: Can a stricter rule turn a false positive into a true positive?
+S: Every detection that is a TP at $0.75$ is also a TP at $0.5$, so precisions and recalls can only drop. Loosely placed boxes stop counting.
+
+=== q22-018 22.2 mcq 1
+Q: How does **instance** segmentation differ from **semantic** segmentation?
+- [x] Instance segmentation also separates individual objects of the same class; semantic segmentation only labels each pixel's class
+- [ ] Instance segmentation labels only one pixel per object
+- [ ] Semantic segmentation also outputs bounding boxes
+- [ ] They are the same task
+- [ ] Instance segmentation works only on videos
+H: Two cats side by side.
+S: Semantic segmentation paints both cats "cat"; instance segmentation gives each its own mask. Mask R-CNN adds a mask branch to a detector for this.
+
+=== q22-019 22.2 fill 2
+Q: A transposed convolution has kernel $3$, stride $2$ and padding $1$. What output size does it give for a $7\times7$ input?
+A: 13
+H: $(n - 1)s - 2p + k$.
+S: $6\cdot2 - 2 + 3 = 13$.
+
+=== q22-020 22.2 fill 2
+Q: A transposed convolution has kernel $5$, stride $3$ and no padding. What output size does it give for a $10\times10$ input?
+A: 32
+H: $(n - 1)s - 2p + k$.
+S: $9\cdot3 - 0 + 5 = 32$.
+
+=== q22-021 22.2 fill 2
+Q: A 1-D transposed convolution with kernel $(1, 1, 1)$ and stride $2$ is applied to the input $(1, 2)$. The output has length $5$. What is its **middle** entry?
+A: 3
+H: Each input value paints the whole kernel, scaled by itself; input step $i$ starts at output position $2i$.
+S: The value $1$ paints positions $0, 1, 2$ with $1$; the value $2$ paints positions $2, 3, 4$ with $2$. The output is $(1, 1, 3, 2, 2)$: position $2$ receives both. This uneven overlap is the source of checkerboard artifacts.
+
+=== q22-022 22.2 mcq 2
+Q: When do transposed convolutions tend to produce checkerboard artifacts, and what is a common fix?
+- [x] When the kernel is larger than the stride, so painted blocks overlap unevenly; fix with plain upsampling followed by a convolution
+- [ ] When the kernel equals the stride; fix with a larger kernel
+- [ ] Always; fix with max-pooling
+- [ ] Only with padding; fix by removing padding
+- [ ] When the stride is 1; fix with batch norm
+H: Look at the previous question's output.
+S: Some output positions receive more contributions than others, producing a regular pattern. Upsampling (nearest or bilinear) and then a normal convolution spreads contributions evenly.
+
+=== q22-023 22.2 mcq 2
+Q: How many parameters does `nn.ConvTranspose2d(64, 32, kernel_size=2, stride=2)` have?
+- [x] $8224$
+- [ ] $8192$
+- [ ] $8256$
+- [ ] $4128$
+- [ ] $16{,}416$
+H: Weights: in-channels × out-channels × kernel area; plus one bias per output channel.
+S: $64\cdot32\cdot4 = 8192$ weights plus $32$ biases $= 8224$. Stride does not affect the count.
+
+=== q22-024 22.2 mcq 3
+Q: A convolution is multiplication by a matrix $C$, and the transposed convolution with the same kernel is multiplication by $C^\top$. Is the transposed convolution the **inverse** of the convolution?
+- [x] No: $C^\top C$ is generally not the identity, so it restores the shape, not the values
+- [ ] Yes, always
+- [ ] Yes, when the stride is 2
+- [ ] Yes, when the kernel is all ones
+- [ ] No, because $C^\top$ has the wrong shape
+H: Is $C$ orthogonal?
+S: $C^\top$ maps back to the input's size, but $C^\top C\mathbf{x} \ne \mathbf{x}$ in general (a convolution usually loses information). "Transposed" means adjoint, which is why it computes gradients; in a UNet its kernel is learned.
+
+=== q22-025 22.2 fill 1
+Q: A valid 1-D convolution with kernel size $3$ (stride $1$) maps inputs of length $8$ to length $6$. What length does the transposed convolution with the same kernel produce from a length-$6$ input?
+A: 8
+H: $C$ is $6\times8$, so $C^\top$ is $8\times6$.
+S: $(6 - 1)\cdot1 - 0 + 3 = 8$: it maps back to the input's length, which is why it carries $\partial L/\partial\mathbf{y}$ back to $\partial L/\partial\mathbf{x}$.
+
+=== q22-026 22.3 fill 1
+Q: A UNet has $4$ levels of $2\times2$ max-pooling in its encoder. For a $256\times256$ input, what is the side length at the bottleneck?
+A: 16
+H: Each pooling halves the side.
+S: $256/2^4 = 16$.
+
+=== q22-027 22.3 fill 2
+Q: In the book's UNet with base width $c = 32$, the second decoder block `dec2` receives the concatenation of `up2(b)` and `e2`. How many input channels does `dec2` have?
+A: 128
+H: `up2` outputs $2c$ channels and `e2` has $2c$ channels.
+S: $2c + 2c = 4c = 128$. Concatenation adds channel counts, which is why the decoder's first convolution takes twice the channels it outputs.
+
+=== q22-028 22.3 fill 1
+Q: A UNet's final layer is `nn.Conv2d(16, 5, kernel_size=1)` (5 classes). How many parameters does it have?
+A: 85
+H: A $1\times1$ convolution is a linear map per pixel.
+S: $16\cdot5$ weights $+ 5$ biases $= 85$. The same small classifier is applied at every pixel.
+
+=== q22-029 22.3 mcq 3
+Q: The book's UNet has two $2\times2$ max-pooling levels. What happens with a $63\times63$ input?
+- [x] It fails at a concatenation: pooling gives $31$ then $15$, upsampling $15$ gives $30$, which does not match $31$
+- [ ] It works and outputs $63\times63$
+- [ ] It works and outputs $60\times60$
+- [ ] It fails at the first convolution
+- [ ] Max-pooling raises an error for odd sizes
+H: Pooling rounds down; a stride-2 transposed convolution with kernel 2 exactly doubles.
+S: $\lfloor63/2\rfloor = 31$, $\lfloor31/2\rfloor = 15$, and $2\cdot15 = 30 \ne 31$, so `torch.cat` cannot join the maps. Input sides should be divisible by $2^{\text{levels}}$ (or be padded or cropped).
+
+=== q22-030 22.3 mcq 2
+Q: A UNet outputs logits of shape $(B, C, H, W)$ for $C$ classes. What shape should the labels passed to `F.cross_entropy` have?
+- [x] $(B, H, W)$, holding a class index for every pixel
+- [ ] $(B, C)$
+- [ ] $(B, C, H, W)$ of one-hot floats only
+- [ ] $(B,)$
+- [ ] $(H, W)$
+H: One label per pixel; the class dimension is the second axis of the logits.
+S: `F.cross_entropy` treats dimension 1 as the classes and averages the loss over every pixel of every image.
+
+=== q22-031 22.3 fill 2
+Q: A predicted mask $P$ has $30$ pixels, the true mask $T$ has $20$ pixels, and they share $10$ pixels. What is the Dice score $\frac{2|P\cap T|}{|P| + |T|}$, as a percentage?
+A: 40
+H: Numerator $2\cdot10$.
+S: $20/50 = 0.4$. (The IoU here is $10/40 = 0.25$.)
+
+=== q22-032 22.3 mcq 3
+Q: In a medical image, the tumour covers $2\%$ of the pixels. A model predicts "background" for every pixel. Which statement is true?
+- [x] Pixel accuracy is $98\%$, but the Dice score for the tumour is $0$
+- [ ] Pixel accuracy is $2\%$ and Dice is $0.98$
+- [ ] Both are $98\%$
+- [ ] Both are $0$
+- [ ] Dice is undefined, so the model cannot be evaluated
+H: Dice only looks at the foreground.
+S: $98\%$ of pixels are correctly labelled background, yet $|P\cap T| = 0$, so Dice $= 0$. This is why Dice-based losses are used when the foreground is tiny.
+
+=== q22-033 22.3 mcq 2
+Q: Which skip connection requires the two feature maps to have the **same number of channels**?
+- [x] A ResNet skip, which adds them
+- [ ] A UNet skip, which concatenates them
+- [ ] Both
+- [ ] Neither
+- [ ] Only skips across pooling layers
+H: Addition is element-wise; concatenation stacks.
+S: Addition needs identical shapes. Concatenation needs matching spatial size only, and the channel counts add up.
+
+=== q22-034 22.3 multi 2
+Q: In the book's UNet, which layers change the **spatial** resolution? Select all that apply.
+- [x] `F.max_pool2d(·, 2)`
+- [x] `nn.ConvTranspose2d(·, ·, 2, stride=2)`
+- [ ] `nn.Conv2d(·, ·, 3, padding=1)`
+- [ ] The $1\times1$ head convolution
+- [ ] `ReLU`
+H: A $3\times3$ convolution with padding $1$ preserves the size.
+S: Pooling halves and the stride-2 transposed convolution doubles. The padded $3\times3$ convolutions, the $1\times1$ head and activations keep $H\times W$, which is what lets the skip connections line up.
+
+=== q22-035 22.3 mcq 2
+Q: What does the encoder of a UNet mainly capture, and what do the skip connections supply?
+- [x] The encoder captures what is in the image at coarse resolution; the skips supply fine spatial detail about where
+- [ ] The encoder captures where; the skips supply what
+- [ ] The skips supply the class labels
+- [ ] The encoder captures colour only
+- [ ] The skips supply the noise level
+H: Pooling throws away exact positions.
+S: Deep, low-resolution features know which object is present; concatenating the high-resolution encoder maps gives the decoder back precise edges and thin structures.

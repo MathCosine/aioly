@@ -1,0 +1,172 @@
+@ref 22.1
+- Box: corners $(x_1, y_1, x_2, y_2)$ or centre, width, height.
+- $\operatorname{IoU}(A, B) = \dfrac{|A\cap B|}{|A| + |B| - |A\cap B|} \in [0, 1]$; TP if IoU $\ge 0.5$ with an unmatched ground truth of the same class.
+- **Two-stage** (R-CNN family): propose regions (Faster R-CNN: small network on the shared feature map), then classify + refine. Accurate, slower.
+- **One-stage** (YOLO, SSD, RetinaNet): boxes + classes for every grid cell in one pass. Fast.
+- **Anchors:** fixed reference boxes; predict objectness, classes, offsets. Loss = classification + box regression (smooth $\ell_1$ / IoU). DETR: set prediction, one-to-one matching, no anchors, no NMS.
+- **NMS:** keep the top-scoring box, delete boxes with IoU $\ge$ threshold with it, repeat.
+- **AP:** sort by score, trace precision–recall, replace each precision by the max at higher recall, area under the curve. mAP: average over classes (COCO: also IoU $0.5{:}0.95$).
+
+```python
+def iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+```
+
+@ref 22.2
+- Semantic segmentation: a class per pixel. Instance: also separate objects (Mask R-CNN).
+- **Transposed convolution:** each input value scales the whole kernel and adds it into the output, $s$ steps apart. Output size $(n - 1)s - 2p + k$.
+- Convolution $= C\mathbf{x}$; transposed $= C^\top\mathbf{g}$ (adjoint, not inverse) = the backward pass of a convolution.
+- $k = s = 2$: each pixel paints its own block (ones kernel = nearest-neighbour upsampling). $k > s$: uneven overlap → checkerboard; alternative: upsample + conv.
+
+@ref 22.3
+- **UNet:** encoder (conv blocks + $2\times2$ max-pool: half resolution, double channels) → bottleneck → decoder (transposed conv up + conv blocks) → $1\times1$ conv to class scores per pixel.
+- Skips **concatenate** encoder and decoder maps at the same resolution: channels add (ResNet skips add values: channels must match).
+- Loss: `F.cross_entropy(logits (B, C, H, W), labels (B, H, W))`. Tiny foreground: Dice $= \frac{2|P\cap T|}{|P| + |T|}$, loss $1 - $ soft Dice.
+- Book UNet ($c = 16$): 117,410 parameters; input sides divisible by 4.
+
+```python
+e1 = self.enc1(x)                                    # (c, H, W)
+e2 = self.enc2(F.max_pool2d(e1, 2))                  # (2c, H/2, W/2)
+b = self.bottom(F.max_pool2d(e2, 2))                 # (4c, H/4, W/4)
+d2 = self.dec2(torch.cat([self.up2(b), e2], dim=1))
+d1 = self.dec1(torch.cat([self.up1(d2), e1], dim=1))
+return self.head(d1)
+```
+
+@ex 22-a 22.1 IoU and non-maximum suppression
+Three detections of one class: $A = (0, 0, 4, 4)$ score $0.9$, $B = (1, 0, 5, 4)$ score $0.8$, $C = (6, 1, 9, 4)$ score $0.7$.
+
+```diagram
+p = Plot(xlim=(-0.5, 10), ylim=(-0.5, 5), w=420, h=230, xticks=[0, 2, 4, 6, 8], yticks=[0, 2, 4])
+p.region([(1, 0), (4, 0), (4, 4), (1, 4)], "hl")
+p.path([(0, 0), (4, 0), (4, 4), (0, 4)], "ln", close=True)
+p.path([(1, 0), (5, 0), (5, 4), (1, 4)], "ln2", close=True)
+p.path([(6, 1), (9, 1), (9, 4), (6, 4)], "ln3", close=True)
+p.text(0.2, 4.3, "A 0.9"); p.text(3.4, 4.3, "B 0.8"); p.text(6.2, 4.3, "C 0.7")
+emit(p, "Shaded: A ∩ B.")
+```
+@step
+Area of $A\cap B$?
+?num 12
+@show
+$A\cap B = (1, 0, 4, 4)$: $3\times4 = 12$.
+@step
+$\operatorname{IoU}(A, B)$? (One decimal.)
+?num 0.6
+@show
+Union $16 + 16 - 12 = 20$; $12/20 = 0.6$.
+@step
+NMS with threshold $0.5$ starts from the highest score. Which boxes are kept?
+?pick
+- [x] $A$ and $C$
+- [ ] $A$, $B$ and $C$
+- [ ] $A$ only
+- [ ] $B$ and $C$
+@show
+Keep $A$; $B$ overlaps it with $0.6 \ge 0.5$: deleted. $C$ does not overlap $A$: kept.
+@step
+With threshold $0.7$ instead, how many boxes are kept?
+?num 3
+@show
+$0.6 < 0.7$, so $B$ survives too. A higher threshold suppresses less.
+@wrap
+- IoU = intersection / (sum of areas − intersection).
+- NMS: sort by score, keep the best, drop overlaps $\ge$ threshold, repeat.
+
+@ex 22-b 22.1 Average precision by hand
+$3$ ground-truth objects. Detections sorted by score: TP, TP, FP, FP, TP.
+@step
+Precision after all five detections?
+?num 0.6
+@show
+$3$ TPs out of $5$ detections.
+@step
+Recall after the second detection? (Three decimals.)
+?num 0.667
+@show
+$2/3$ of the objects found.
+@step
+The precisions are $1, 1, \tfrac23, \tfrac12, \tfrac35$. The interpolated precision at detection 4 is the maximum precision from detection 4 on. Value?
+?num 0.6
+@show
+$\max(\tfrac12, \tfrac35) = 0.6$. Interpolation makes the curve non-increasing.
+
+```diagram
+p = Plot(xlim=(0, 1.05), ylim=(0, 1.1), w=360, h=230, xlabel="recall", ylabel="precision", xticks=[(0, "0"), (1/3, "1/3"), (2/3, "2/3"), (1, "1")], yticks=[0, 0.6, 1])
+p.region([(0, 0), (0, 1), (2/3, 1), (2/3, 0.6), (1, 0.6), (1, 0)], "hl")
+p.path([(0, 1), (2/3, 1), (2/3, 0.6), (1, 0.6)], "ln")
+p.points([(1/3, 1), (2/3, 1), (2/3, 2/3), (2/3, 0.5), (1, 0.6)], "pt2")
+emit(p, "Dots: raw (recall, precision) after each detection. Shaded: interpolated area = AP.")
+```
+@step
+AP $=\sum$ (recall increase) × (interpolated precision). Value? (Three decimals.)
+?num 0.867
+@show
+Recall increases by $\tfrac13$ at detections 1, 2 and 5, with interpolated precisions $1, 1, 0.6$: $\tfrac13(2.6) \approx 0.867$.
+@wrap
+- Only detections that raise recall add area; ranking TPs above FPs is what AP rewards.
+
+@ex 22-c 22.2 A transposed convolution by hand
+Input $X = \begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}$, kernel $K = \begin{pmatrix}1 & 0\\ 0 & 1\end{pmatrix}$, no padding.
+@step
+With stride $2$, what is the output size $(n - 1)s - 2p + k$?
+?num 4
+@show
+$(2 - 1)\cdot2 + 2 = 4$.
+@step
+Each $x_{ij}$ adds $x_{ij}K$ into the $2\times2$ block starting at $(2i, 2j)$. Output entry $(2, 2)$ (rows/columns from 0)?
+?num 4
+@show
+Only $x_{11} = 4$ paints that block: $4K$ puts $4$ at $(2, 2)$ and $(3, 3)$.
+
+```diagram
+emit(row(Matrix([[1, 0, 2, 0], [0, 1, 0, 2], [3, 0, 4, 0], [0, 3, 0, 4]], cell=36, label="stride 2: 4×4", hl={(2, 2): "cellhl", (3, 3): "cellhl"}), "    ", Matrix([[1, 2, 0], [3, 5, 2], [0, 3, 4]], cell=36, label="stride 1: 3×3", hl={(1, 1): "cellhl2"})), "Stride 2: blocks do not overlap. Stride 1: they overlap, and the centre collects two values.")
+```
+@step
+With stride $1$ instead, output size?
+?num 3
+@show
+$(2 - 1)\cdot1 + 2 = 3$.
+@step
+Stride $1$: the centre entry $(1, 1)$ receives $x_{00}K_{11}$ and $x_{11}K_{00}$. Its value?
+?num 5
+@show
+$1 + 4 = 5$. Overlapping contributions are summed; with uneven overlap this causes checkerboard patterns.
+@wrap
+- Spread each input value by the kernel; sum overlaps; size $(n - 1)s - 2p + k$.
+
+@ex 22-d 22.3 Tracking shapes through a UNet
+The book's UNet with $c = 16$, one input channel, $2$ classes, input $64\times64$.
+
+```diagram
+nodes = {"e1": (60, 30, "e1: 16×64×64"), "e2": (100, 100, "e2: 32×32×32"), "b": (230, 165, "b: 64×16×16"),
+         "d2": (360, 100, "d2: 32×32×32"), "d1": (400, 30, "d1: 16×64×64"), "o": (530, 30, "out: 2×64×64", "nodehl")}
+edges = [("e1", "e2", "pool"), ("e2", "b", "pool"), ("b", "d2", "up"), ("d2", "d1", "up"), ("d1", "o", "1×1"), ("e1", "d1", "concat", "edgehl"), ("e2", "d2", "concat", "edgehl")]
+emit(Graph(nodes, edges, w=610, h=190), "Encoder on the left, decoder on the right; highlighted edges are concatenating skips.")
+```
+@step
+Channels after `enc2`?
+?num 32
+@show
+$2c = 32$, at half resolution: $32\times32$.
+@step
+Side length at the bottleneck `b`?
+?num 16
+@show
+Two poolings: $64/4 = 16$, with $4c = 64$ channels.
+@step
+`up2` is `ConvTranspose2d(64, 32, 2, stride=2)`. Concatenated with `e2`, how many channels enter `dec2`?
+?num 64
+@show
+$32 + 32 = 64$ channels at $32\times32$; `dec2` maps them to $32$.
+@step
+Parameters of the head `Conv2d(16, 2, 1)`?
+?num 34
+@show
+$16\cdot2 + 2 = 34$: a linear classifier at every pixel, giving $(2, 64, 64)$ logits.
+@wrap
+- Pool halves, transposed conv doubles; concatenation adds channels; head is $1\times1$.
