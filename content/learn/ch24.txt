@@ -1,0 +1,133 @@
+@ref 24.1
+- Generator $G: \mathbf{z} \mapsto G(\mathbf{z})$, $\mathbf{z} \sim p(\mathbf{z})$; samples have distribution $p_g$. Discriminator $D(\mathbf{x}) \in (0, 1)$ = probability real.
+- $\min_G\max_D V = E_{p_{\text{data}}}[\log D(\mathbf{x})] + E_{\mathbf{z}}[\log(1 - D(G(\mathbf{z})))]$. Max over $D$ = binary cross-entropy classifier (real 1, fake 0).
+- **Optimal discriminator:** $D^* = \dfrac{p_{\text{data}}}{p_{\text{data}} + p_g}$ (maximize $a\log y + b\log(1 - y)$ pointwise).
+- $V(D^*, G) = -\log4 + 2\operatorname{JSD}(p_{\text{data}}\|p_g)$; $\operatorname{JSD} = \tfrac12\operatorname{KL}(p\|m) + \tfrac12\operatorname{KL}(q\|m)$, $m = \tfrac12(p + q)$, $0 \le \operatorname{JSD} \le \log2$.
+- Global optimum $p_g = p_{\text{data}}$, $D^* \equiv \tfrac12$, $V = -\log4$.
+
+@ref 24.2
+- Alternate: D step on real + `fake.detach()`; G step through $D$.
+- **Non-saturating** G loss: maximize $\log D(G(\mathbf{z}))$ = `bce(D(fake), ones)`. With $D = \sigma(a)$: original derivative $-\sigma(a) \approx 0$ when $D \approx 0$; non-saturating $1 - \sigma(a) \approx 1$.
+- Equilibrium losses $L_D \approx 2\log2 \approx 1.39$, $L_G \approx \log2 \approx 0.69$; losses don't track quality.
+- Problems: min–max oscillation (bilinear games spiral), **mode collapse**, vanishing gradients when $D$ is too good (JSD saturates).
+- Remedies: DCGAN rules, WGAN (earth-mover, Lipschitz critic), gradient penalty, spectral norm, two time-scale lrs.
+- Variants: conditional GAN, pix2pix/CycleGAN, StyleGAN. One forward pass per sample; diffusion is more stable and covers modes.
+
+```python
+loss_D = bce(D(real), ones) + bce(D(fake.detach()), zeros)
+opt_D.zero_grad(); loss_D.backward(); opt_D.step()
+loss_G = bce(D(fake), ones)               # non-saturating
+opt_G.zero_grad(); loss_G.backward(); opt_G.step()
+```
+
+@ex 24-a 24.1 The optimal discriminator on four points
+Real data and generator samples take the values $1, 2, 3, 4$ with probabilities
+
+| $x$ | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| $p_{\text{data}}$ | 0.4 | 0.4 | 0.2 | 0 |
+| $p_g$ | 0.1 | 0.3 | 0.3 | 0.3 |
+@step
+$D^*(1)$? (One decimal.)
+?num 0.8
+@show
+$0.4/(0.4 + 0.1) = 0.8$.
+@step
+$D^*(4)$?
+?num 0
+@show
+No real data there: $0/(0 + 0.3) = 0$. The discriminator is certain those samples are fake.
+
+```diagram
+p = Plot(xlim=(0.4, 4.6), ylim=(0, 1), w=420, h=230, xlabel="x", xticks=[1, 2, 3, 4], yticks=[0, 0.5, 1])
+for x, a, b in [(1, 0.4, 0.1), (2, 0.4, 0.3), (3, 0.2, 0.3), (4, 0, 0.3)]:
+    p.region([(x - 0.3, 0), (x, 0), (x, a), (x - 0.3, a)], "hl2")
+    p.region([(x, 0), (x + 0.3, 0), (x + 0.3, b), (x, b)], "hl")
+p.path([(1, 0.8), (2, 0.5714), (3, 0.4), (4, 0)], "ln")
+p.points([(1, 0.8), (2, 0.5714), (3, 0.4), (4, 0)], "pt2")
+p.text(1.15, 0.85, "D*")
+emit(p, "Bars: p_data (dark) and p_g (light). Line: D* = p_data / (p_data + p_g).")
+```
+@step
+$V(D^*, G) = \sum p_{\text{data}}\log D^* + \sum p_g\log(1 - D^*)$. The first sum is $-0.496$ and the second $-0.568$. $V$? (Three decimals.)
+?num -1.065
+@show
+$-0.496 - 0.568 \approx -1.065$ (terms with zero probability contribute $0$).
+@step
+So $\operatorname{JSD}(p_{\text{data}}\|p_g) = (V + \log4)/2$? (Three decimals.)
+?num 0.161
+@show
+$(-1.065 + 1.386)/2 \approx 0.161$; computing $\tfrac12\operatorname{KL}(p\|m) + \tfrac12\operatorname{KL}(q\|m)$ directly gives the same.
+@step
+Which change to $p_g$ would push $V(D^*, G)$ down to $-\log4$?
+?pick
+- [x] Setting $p_g = p_{\text{data}}$, so $D^* = \tfrac12$ everywhere
+- [ ] Moving all of $p_g$ to $x = 4$
+- [ ] Making $p_g$ uniform
+@show
+JSD $= 0$ only when the distributions match.
+@wrap
+- $D^*$ pointwise; $V(D^*, G) = -\log4 + 2\operatorname{JSD}$.
+
+@ex 24-b 24.2 Why the non-saturating loss
+Early in training, the discriminator's logit on a fake is $a = -4$, so $D(G(\mathbf{z})) = \sigma(-4)$.
+@step
+$\sigma(-4)$? (Three decimals.)
+?num 0.018
+@show
+$1/(1 + e^4) \approx 0.018$: $D$ easily spots the fake.
+@step
+Original generator objective: minimize $\log(1 - \sigma(a))$. Size of its derivative in $a$, $\sigma(a)$? (Three decimals.)
+?num 0.018
+@show
+$\frac{d}{da}\log(1 - \sigma(a)) = -\sigma(a)$: almost flat, so $G$ barely moves.
+@step
+Non-saturating: minimize $-\log\sigma(a)$. Size of its derivative, $1 - \sigma(a)$? (Three decimals.)
+?num 0.982
+@show
+About $55\times$ larger, exactly when $G$ needs to improve most.
+
+```diagram
+p = Plot(xlim=(-6, 6), ylim=(0, 1.05), w=420, h=230, xlabel="logit a of D on a fake", ylabel="|d loss / da|", xticks=[-6, -4, -2, 0, 2, 4, 6], yticks=[0, 0.5, 1])
+p.curve(lambda a: 1 / (1 + math.exp(-a)), "ln2")
+p.curve(lambda a: 1 / (1 + math.exp(a)), "ln")
+p.vline(-4)
+p.text(-5.8, 0.9, "non-saturating")
+p.text(2.2, 0.9, "original")
+emit(p, "Gradient size for the generator. Bad fakes sit on the left, where only the non-saturating loss is steep.")
+```
+@step
+In code, the non-saturating generator loss is:
+?pick
+- [x] `bce(D(fake), ones)`: label the fakes "real"
+- [ ] `bce(D(fake), zeros)`
+- [ ] `-bce(D(real), ones)`
+@show
+`bce(a, 1)` $= -\log\sigma(a)$. Both objectives share the same fixed point.
+@wrap
+- Same game, better gradients early: maximize $\log D(G(\mathbf{z}))$.
+
+@ex 24-c 24.2 Reading one training step
+A batch of two real samples gets $D = (0.8, 0.6)$; two fakes get $D = (0.3, 0.1)$. Losses are batch means, as in `BCEWithLogitsLoss`.
+@step
+Real part of $L_D$: mean of $-\log D(\mathbf{x})$? (Three decimals.)
+?num 0.367
+@show
+$(0.223 + 0.511)/2 \approx 0.367$.
+@step
+Fake part: mean of $-\log(1 - D(G(\mathbf{z})))$? (Three decimals.)
+?num 0.231
+@show
+$(-\log0.7 - \log0.9)/2 = (0.357 + 0.105)/2 \approx 0.231$. So $L_D \approx 0.598$.
+@step
+Generator's non-saturating loss: mean of $-\log D(G(\mathbf{z}))$? (Three decimals.)
+?num 1.753
+@show
+$(1.204 + 2.303)/2 \approx 1.753$: the generator is losing.
+@step
+If training reached the ideal equilibrium, $D = \tfrac12$ everywhere. What would $L_D$ be? (Three decimals.)
+?num 1.386
+@show
+$2\log2$; and $L_G = \log2 \approx 0.693$. Losses near these values mean balance, not necessarily good samples.
+@wrap
+- $L_D$ = real BCE + fake BCE; $L_G$ = BCE of fakes labelled real.

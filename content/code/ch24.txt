@@ -1,0 +1,232 @@
+@code 24-dstar 24.1 The optimal discriminator and the JSD
+@packages numpy
+@task
+For distributions on a finite set (1-D arrays that sum to 1), write `optimal_D(p_data, p_g)` $= p_{\text{data}}/(p_{\text{data}} + p_g)$ (use $\tfrac12$ where both are $0$), `value(p_data, p_g, D)` $= \sum p_{\text{data}}\log D + \sum p_g\log(1 - D)$ with $0\log0 = 0$ (skip zero-probability terms), and `jsd(p, q)` with natural logarithms.
+@starter
+```python
+import numpy as np
+
+def optimal_D(p_data, p_g):
+    pass
+
+def value(p_data, p_g, D):
+    pass
+
+def jsd(p, q):
+    pass
+```
+@tests
+```python
+# the four-point example
+pd = np.array([0.4, 0.4, 0.2, 0.0]); pg = np.array([0.1, 0.3, 0.3, 0.3])
+D = optimal_D(pd, pg)
+check(np.round(D, 4), np.array([0.8, 0.5714, 0.4, 0.0]), "D*")
+check(round(value(pd, pg, D), 4), -1.0647, "V(D*, G)")
+check(round(jsd(pd, pg), 4), 0.1608, "JSD")
+```
+```python
+# Theorem 24.3 on random distributions
+rng = np.random.default_rng(0)
+p = rng.random(6); p /= p.sum(); q = rng.random(6); q /= q.sum()
+check(value(p, q, optimal_D(p, q)), -np.log(4) + 2 * jsd(p, q), "V(D*, G) = -log 4 + 2 JSD")
+check(value(p, q, optimal_D(p, q)) >= value(p, q, np.full(6, 0.7)), True, "D* beats a constant D")
+```
+```python
+# extremes
+check(value(p, p, optimal_D(p, p)), -np.log(4), "p_g = p_data")
+a = np.array([0.5, 0.5, 0, 0]); b = np.array([0, 0, 0.5, 0.5])
+check(value(a, b, optimal_D(a, b)), 0.0, "disjoint supports")
+check(jsd(a, b), np.log(2), "JSD of disjoint distributions")
+```
+@hint
+`s = p_data + p_g`; `np.where(s > 0, p_data / np.where(s > 0, s, 1), 0.5)`. In `value`, use masks `p_data > 0` and `p_g > 0`. For the JSD, `m = (p + q) / 2` and a helper `kl(p, m)` summing over `p > 0`.
+@solution
+```python
+import numpy as np
+
+def optimal_D(p_data, p_g):
+    s = p_data + p_g
+    return np.where(s > 0, p_data / np.where(s > 0, s, 1), 0.5)
+
+def value(p_data, p_g, D):
+    a, b = p_data > 0, p_g > 0
+    return float(np.sum(p_data[a] * np.log(D[a])) + np.sum(p_g[b] * np.log(1 - D[b])))
+
+def jsd(p, q):
+    m = (p + q) / 2
+    kl = lambda u: float(np.sum(u[u > 0] * np.log(u[u > 0] / m[u > 0])))
+    return 0.5 * kl(p) + 0.5 * kl(q)
+```
+
+@code 24-losses 24.2 GAN losses from logits
+@packages numpy
+@task
+Write `softplus(t)` $= \log(1 + e^t)$ computed stably (`np.logaddexp(0, t)`), and `gan_losses(real_logits, fake_logits)` returning `(L_D, L_G_ns, L_G_orig)` as batch means: $L_D$ = mean of $-\log\sigma(a_{\text{real}})$ + mean of $-\log(1 - \sigma(a_{\text{fake}}))$; the non-saturating $L_{G}$ = mean of $-\log\sigma(a_{\text{fake}})$; the original $L_G$ = mean of $\log(1 - \sigma(a_{\text{fake}}))$. Use $-\log\sigma(a) = \text{softplus}(-a)$ and $-\log(1 - \sigma(a)) = \text{softplus}(a)$. Finally write `gen_logit_grads(a)` returning the derivatives of the two generator losses with respect to one logit $a$: $(\sigma(a) - 1,\ -\sigma(a))$ for (non-saturating, original).
+@starter
+```python
+import numpy as np
+
+def softplus(t):
+    return np.log(1 + np.exp(t))
+
+def gan_losses(real_logits, fake_logits):
+    pass
+
+def gen_logit_grads(a):
+    pass
+```
+@tests
+```python
+# the hand example
+lg = lambda p: np.log(p / (1 - p))
+LD, LGns, LGo = gan_losses(lg(np.array([0.8, 0.6])), lg(np.array([0.3, 0.1])))
+check(round(LD, 3), 0.598, "L_D")
+check(round(LGns, 3), 1.753, "non-saturating L_G")
+check(round(LGo, 3), -0.231, "original L_G")
+```
+```python
+# equilibrium and stability
+LD, LGns, LGo = gan_losses(np.zeros(5), np.zeros(5))
+check((round(LD, 4), round(LGns, 4)), (round(2 * np.log(2), 4), round(np.log(2), 4)), "D = 1/2 everywhere")
+check(gan_losses(np.array([800.0]), np.array([-800.0]))[0], 0.0, "huge logits, perfect D", tol=1e-9)
+```
+```python
+# gradients: strong early for the non-saturating loss
+ns, orig = gen_logit_grads(-4.0)
+check((round(ns, 3), round(orig, 3)), (-0.982, -0.018), "a = -4")
+ns, orig = gen_logit_grads(4.0)
+check((round(ns, 3), round(orig, 3)), (-0.018, -0.982), "a = +4")
+```
+@hint
+`L_D = softplus(-real_logits).mean() + softplus(fake_logits).mean()`; `L_G_ns = softplus(-fake_logits).mean()`; `L_G_orig = -softplus(fake_logits).mean()`. For $\sigma$ use `1 / (1 + np.exp(-a))`.
+@solution
+```python
+import numpy as np
+
+def softplus(t):
+    return np.logaddexp(0, t)
+
+def gan_losses(real_logits, fake_logits):
+    L_D = float(softplus(-real_logits).mean() + softplus(fake_logits).mean())
+    L_G_ns = float(softplus(-fake_logits).mean())
+    L_G_orig = float(-softplus(fake_logits).mean())
+    return L_D, L_G_ns, L_G_orig
+
+def gen_logit_grads(a):
+    s = 1 / (1 + np.exp(-a))
+    return float(s - 1), float(-s)
+```
+
+@code 24-grads 24.2 Hand-derived gradients for a tiny GAN
+@packages numpy
+@task
+A 1-D GAN: generator $x = a z + b$; discriminator logit $s(x) = w_1x + w_2x^2 + w_3$ (features $(x, x^2, 1)$), $D = \sigma(s)$. Write `d_grad(w, xr, xf)`: the gradient with respect to `w` of $L_D = \text{mean softplus}(-s(x_r)) + \text{mean softplus}(s(x_f))$. Write `g_grad(a, b, w, z)`: the gradient with respect to $(a, b)$ of the non-saturating $L_G = \text{mean softplus}(-s(az + b))$. Return NumPy arrays of length 3 and 2.
+@starter
+```python
+import numpy as np
+
+def sig(t):
+    return 1 / (1 + np.exp(-t))
+
+def feats(x):
+    return np.stack([x, x ** 2, np.ones_like(x)], axis=1)
+
+def d_grad(w, xr, xf):
+    pass
+
+def g_grad(a, b, w, z):
+    pass
+```
+@tests
+```python
+# matches finite differences
+rng = np.random.default_rng(0)
+xr = 3 + 0.5 * rng.normal(size=64); z = rng.normal(size=64)
+w = np.array([0.3, -0.1, 0.2]); a, b = 1.2, 0.5
+sp = lambda t: np.logaddexp(0, t)
+LD = lambda w: sp(-(feats(xr) @ w)).mean() + sp(feats(a * z + b) @ w).mean()
+LG = lambda a, b: sp(-(feats(a * z + b) @ w)).mean()
+h = 1e-6
+num_d = np.array([(LD(w + h * e) - LD(w - h * e)) / (2 * h) for e in np.eye(3)])
+check(d_grad(w, xr, a * z + b), num_d, "dL_D/dw", tol=1e-5)
+num_g = np.array([(LG(a + h, b) - LG(a - h, b)) / (2 * h), (LG(a, b + h) - LG(a, b - h)) / (2 * h)])
+check(g_grad(a, b, w, z), num_g, "dL_G/d(a, b)", tol=1e-5)
+```
+```python
+# one generator step moves the fakes toward the region D calls real
+w = np.array([1.0, 0.0, -2.0])          # D prefers large x
+gb = g_grad(1.0, 0.0, w, z)[1]
+check(gb < 0, True, "dL_G/db < 0, so gradient descent increases b")
+```
+@hint
+With $g_r = \sigma(s_r) - 1$ and $g_f = \sigma(s_f)$: `d_grad = feats(xr).T @ g_r / n_r + feats(xf).T @ g_f / n_f`. For $G$: $\partial L_G/\partial x = (\sigma(s) - 1)(w_1 + 2w_2x)$, then $\partial x/\partial a = z$, $\partial x/\partial b = 1$; average over the batch.
+@solution
+```python
+import numpy as np
+
+def sig(t):
+    return 1 / (1 + np.exp(-t))
+
+def feats(x):
+    return np.stack([x, x ** 2, np.ones_like(x)], axis=1)
+
+def d_grad(w, xr, xf):
+    Fr, Ff = feats(xr), feats(xf)
+    gr = sig(Fr @ w) - 1
+    gf = sig(Ff @ w)
+    return Fr.T @ gr / len(xr) + Ff.T @ gf / len(xf)
+
+def g_grad(a, b, w, z):
+    x = a * z + b
+    dx = (sig(feats(x) @ w) - 1) * (w[0] + 2 * w[1] * x)
+    return np.array([np.mean(dx * z), np.mean(dx)])
+```
+
+@code 24-modes 24.2 Detecting mode collapse
+@packages numpy
+@task
+Write `mode_report(samples, modes, radius)` for 1-D samples: return a dict with `"share"`: for each mode, the fraction of samples whose **nearest** mode it is (ties go to the first); `"near"`: the fraction of samples within `radius` of their nearest mode; and `"collapsed"`: `True` if some mode has a share below half of $1/(\text{number of modes})$.
+@starter
+```python
+import numpy as np
+
+def mode_report(samples, modes, radius):
+    pass
+```
+@tests
+```python
+# a healthy generator on the book's mixture
+rng = np.random.default_rng(0)
+x = np.where(rng.random(10000) < 0.5, -2.0, 2.0) + 0.5 * rng.normal(size=10000)
+r = mode_report(x, np.array([-2.0, 2.0]), 1.0)
+check(np.round(r["share"], 2), np.array([0.5, 0.5]), "shares")
+check(r["near"], 0.954, "fraction within 1 of a mode (about 95%)", tol=0.01)
+check(r["collapsed"], False, "not collapsed")
+```
+```python
+# a collapsed generator
+y = 2.0 + 0.3 * rng.normal(size=5000)
+r = mode_report(y, np.array([-2.0, 2.0]), 1.0)
+check(r["collapsed"], True, "collapsed onto +2")
+check(np.round(r["share"], 2), np.array([0.0, 1.0]), "shares when collapsed")
+```
+```python
+# three modes, nearest-mode assignment
+r = mode_report(np.array([-5.0, -0.4, 0.4, 0.6, 9.0]), np.array([-4.0, 0.0, 4.0]), 1.0)
+check(r["share"], np.array([0.2, 0.6, 0.2]), "three modes")
+check(r["near"], 0.8, "9.0 is far from every mode")
+```
+@hint
+`d = np.abs(samples[:, None] - modes[None, :])`; `nearest = d.argmin(axis=1)`; shares by counting each index; `near = (d.min(axis=1) <= radius).mean()`.
+@solution
+```python
+import numpy as np
+
+def mode_report(samples, modes, radius):
+    d = np.abs(samples[:, None] - modes[None, :])
+    nearest = d.argmin(axis=1)
+    share = np.array([(nearest == j).mean() for j in range(len(modes))])
+    near = float((d.min(axis=1) <= radius).mean())
+    collapsed = bool(share.min() < 0.5 / len(modes))
+    return {"share": share, "near": near, "collapsed": collapsed}
+```

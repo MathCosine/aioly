@@ -1,0 +1,250 @@
+# Chapter 24 — Generative Adversarial Networks
+
+=== q24-001 24.1 fill 1
+Q: At some point $x$, $p_{\text{data}}(x) = 0.2$ and $p_g(x) = 0.6$. What value does the optimal discriminator $D^*(x)$ output, as a percentage?
+A: 25
+H: $D^* = p_{\text{data}}/(p_{\text{data}} + p_g)$.
+S: $0.2/0.8 = 0.25$. Where fakes are three times as dense as real data, the best guess is "real" with probability $\tfrac14$.
+
+=== q24-002 24.1 fill 3
+Q: Real data are uniform on $[0, 1]$; the generator's samples are uniform on $[0, 2]$. What is $D^*(x)$ for $x \in [0, 1]$, as a percentage rounded to the nearest integer?
+A: 67
+H: The densities are $1$ and $\tfrac12$ on $[0, 1]$.
+S: $D^* = \frac{1}{1 + 1/2} = \tfrac23 \approx 67\%$. On $(1, 2]$, $p_{\text{data}} = 0$, so $D^* = 0$: those samples are certainly fake, and the generator is pushed to stop producing them.
+
+=== q24-003 24.1 mcq 2
+Q: Where $p_g(x) = 0$ but $p_{\text{data}}(x) > 0$ (real data the generator never produces), the optimal discriminator outputs:
+- [x] $1$
+- [ ] $0$
+- [ ] $\tfrac12$
+- [ ] $p_{\text{data}}(x)$
+- [ ] It is undefined
+H: Plug into $p_{\text{data}}/(p_{\text{data}} + p_g)$.
+S: $\frac{p_{\text{data}}}{p_{\text{data}} + 0} = 1$: anything there must be real. (Where both densities are zero, $D^*$ is not determined, but no samples land there.)
+
+=== q24-004 24.1 mcq 1
+Q: For a **fixed** generator, maximizing $V(D, G)$ over $D$ is the same as:
+- [x] Training a binary classifier with cross-entropy, labelling real samples $1$ and generated samples $0$
+- [ ] Minimizing the squared error between real and fake samples
+- [ ] Training the generator with the labels flipped
+- [ ] Computing the KL divergence between the data and the noise
+- [ ] Fitting a Gaussian to the real data
+H: $\log D(\mathbf{x})$ for real, $\log(1 - D)$ for fake.
+S: $V$ is minus the binary cross-entropy of $D$ on a half-real, half-fake dataset. The generator then tries to make this classifier fail.
+
+=== q24-005 24.1 mcq 2
+Q: A discriminator outputs $D(\mathbf{x}) = \tfrac12$ for every input, whatever the generator does. What is $V(D, G)$?
+- [x] $-\log 4$
+- [ ] $0$
+- [ ] $\log 2$
+- [ ] $-\tfrac12$
+- [ ] It depends on $G$
+H: Both expectations become constants.
+S: $V = \log\tfrac12 + \log\tfrac12 = -2\log2 = -\log4 \approx -1.386$.
+
+=== q24-006 24.1 fill 3
+Q: The generator's samples and the real data have **disjoint** supports, and the discriminator is optimal. What is $V(D^*, G)$? (Use $V(D^*, G) = -\log4 + 2\operatorname{JSD}$.)
+A: 0
+H: With disjoint supports, $D^*$ is exactly $1$ on real data and $0$ on fakes.
+S: Then $\log D^* = 0$ on real data and $\log(1 - D^*) = 0$ on fakes, so $V = 0$; equivalently $\operatorname{JSD} = \log2$. $V$ is stuck at its maximum no matter how the generator moves within that regime, which is the vanishing-gradient problem.
+
+=== q24-007 24.1 mcq 2
+Q: With the optimal discriminator, the book computes $V(D^*, G) = -1.1877$ for one generator. A better generator gives $V(D^*, G) = -1.30$. Its Jensen–Shannon divergence to the data is about:
+- [x] $0.043$
+- [ ] $0.099$
+- [ ] $0.65$
+- [ ] $-0.043$
+- [ ] $1.30$
+H: Solve $V = -\log4 + 2\operatorname{JSD}$ for the JSD, with $\log4 \approx 1.386$.
+S: $\operatorname{JSD} = (V + \log4)/2 = (-1.30 + 1.386)/2 \approx 0.043$, smaller than the first generator's $0.0993$.
+
+=== q24-008 24.1 mcq 3
+Q: Why is the JSD between $p_{\text{data}}$ and $p_g$ always finite, while $\operatorname{KL}(p_{\text{data}}\|p_g)$ can be infinite?
+- [x] JSD compares each distribution with the mixture $m = \tfrac12(p_{\text{data}} + p_g)$, which is positive wherever either one is
+- [ ] JSD ignores the regions where the distributions differ
+- [ ] KL is only defined for Gaussians
+- [ ] JSD is a squared distance
+- [ ] Because JSD uses base-2 logarithms
+H: KL blows up where the second argument is $0$ and the first is not.
+S: $\operatorname{KL}(p\|m)$ only needs $m > 0$ wherever $p > 0$, and $m \ge \tfrac12 p$ guarantees it. Each KL is at most $\log2$, so JSD $\le \log2$.
+
+=== q24-009 24.1 mcq 2
+Q: Which part of $V(D, G) = E_{\mathbf{x}}[\log D(\mathbf{x})] + E_{\mathbf{z}}[\log(1 - D(G(\mathbf{z})))]$ depends on the generator's parameters?
+- [x] Only the second expectation, through $D(G(\mathbf{z}))$
+- [ ] Only the first expectation
+- [ ] Both expectations
+- [ ] Neither; the generator is trained separately
+- [ ] Only the noise distribution $p(\mathbf{z})$
+H: Real data do not pass through $G$.
+S: The generator learns only through the discriminator's judgement of its samples; all its gradient flows backward through $D$ into $G$.
+
+=== q24-010 24.2 mcq 3
+Q: Late in training the generator is winning: $D(G(\mathbf{z})) = \sigma(a)$ with logit $a = 5$, so $D \approx 0.993$. Which generator loss now gives the **weaker** gradient with respect to $a$?
+- [x] The non-saturating loss $-\log D(G(\mathbf{z}))$, whose derivative has size $1 - \sigma(a) \approx 0.007$
+- [ ] The original loss $\log(1 - D(G(\mathbf{z})))$, whose derivative has size $\sigma(a) \approx 0.007$
+- [ ] Both give exactly the same gradient
+- [ ] Neither gives any gradient
+- [ ] The non-saturating loss, whose gradient is about $5$
+H: Swap the roles of $\sigma(a)$ and $1 - \sigma(a)$ from the early-training argument.
+S: The non-saturating loss is strong when the fakes are bad and weak when they already fool $D$, which is exactly the regime where little change is needed. The original loss has the reverse behaviour.
+
+=== q24-011 24.2 mcq 3
+Q: With `bce = nn.BCEWithLogitsLoss()` and discriminator logits `D(fake)`, the book's generator loss is `bce(D(fake), ones)`. Which line gives the **original** (saturating) generator objective, minimizing $\log(1 - D(G(\mathbf{z})))$?
+- [x] `-bce(D(fake), zeros)`
+- [ ] `bce(D(fake), zeros)`
+- [ ] `-bce(D(fake), ones)`
+- [ ] `bce(D(real), ones)`
+- [ ] `bce(D(fake), ones) + bce(D(real), zeros)`
+H: `bce(logit, 0)` $= -\log(1 - \sigma(\text{logit}))$.
+S: $\log(1 - D) = -\text{bce}(D, 0)$, so minimizing $\log(1 - D)$ means minimizing $-\text{bce}(\cdot, 0)$. The non-saturating version instead minimizes $\text{bce}(\cdot, 1) = -\log D$.
+
+=== q24-012 24.2 mcq 3
+Q: In the book's loop, the generator step computes `loss_G = bce(D(fake), ones)` **without** detaching `fake`. Why is that right?
+- [x] The generator's gradient must flow backward through $D$ into $G$; the step only updates $G$ (`opt_G.step()`), and $D$'s stray gradients are cleared by `opt_D.zero_grad()` next time
+- [ ] Detaching would make the discriminator stop learning
+- [ ] It is a bug: `fake` should be detached here too
+- [ ] Because `fake` has no gradient anyway
+- [ ] So that the discriminator also gets a non-saturating update
+H: What does $G$ need to learn from?
+S: $G$ improves by asking how $D$'s output changes as its samples change, which requires backpropagating through $D$. In the discriminator step the reverse holds: `fake.detach()` stops the update from reaching $G$.
+
+=== q24-013 24.2 mcq 2
+Q: A discriminator outputs $0.9$ on a real sample and $0.1$ on a fake one. What are its loss $L_D = -\log D(\mathbf{x}) - \log(1 - D(G(\mathbf{z})))$ and the generator's non-saturating loss $L_G = -\log D(G(\mathbf{z}))$?
+- [x] $L_D \approx 0.21$, $L_G \approx 2.30$
+- [ ] $L_D \approx 2.30$, $L_G \approx 0.21$
+- [ ] $L_D \approx 0.11$, $L_G \approx 0.11$
+- [ ] $L_D \approx 1.39$, $L_G \approx 0.69$
+- [ ] $L_D = 0$, $L_G = \infty$
+H: $-\log0.9 \approx 0.105$, $-\log0.1 \approx 2.303$.
+S: $L_D = 0.105 + 0.105 \approx 0.21$: $D$ is doing well. $L_G = 2.30$: the generator is failing, and its gradient is strong.
+
+=== q24-014 24.2 mcq 2
+Q: Why can't you early-stop a GAN by watching its losses, as you would a classifier's validation loss?
+- [x] The losses measure only the current balance between $G$ and $D$; they hover near the same values while sample quality changes a lot
+- [ ] Because GAN losses always increase
+- [ ] Because GANs have no loss function
+- [ ] Because the losses are negative
+- [ ] Because the discriminator's loss is always zero
+H: Each network's loss depends on how good the other is.
+S: As $G$ improves, $D$ improves too, and the losses can stay flat. Quality is judged by looking at samples or with sample-based metrics instead.
+
+=== q24-015 24.2 mcq 2
+Q: What goes wrong when the discriminator becomes too good early in training?
+- [x] The real and fake distributions are perfectly separated, the JSD saturates at $\log2$, and the generator receives almost no useful gradient
+- [ ] The generator immediately matches the data
+- [ ] The discriminator's loss becomes negative
+- [ ] Mode collapse is impossible
+- [ ] Training becomes a supervised problem
+H: Look at $V(D^*, G)$ for disjoint supports.
+S: A constant JSD has zero gradient, so small changes to $G$ do not change the signal. This is one motivation for the Wasserstein GAN.
+
+=== q24-016 24.2 mcq 2
+Q: What does the Wasserstein GAN change?
+- [x] It replaces the JSD by the earth-mover distance and constrains the critic $D$ to be Lipschitz
+- [ ] It removes the discriminator
+- [ ] It uses a VAE as the generator
+- [ ] It trains with labelled data only
+- [ ] It replaces the noise with real images
+H: A distance that still changes smoothly when supports are disjoint.
+S: The earth-mover distance shrinks gradually as $p_g$ moves toward $p_{\text{data}}$, even without overlap, so the generator keeps a useful gradient. The Lipschitz constraint is enforced by weight clipping, a gradient penalty or spectral normalization.
+
+=== q24-017 24.2 multi 2
+Q: Which of these are standard ways to stabilize GAN training? Select all that apply.
+- [x] Spectral normalization of the discriminator
+- [x] A gradient penalty
+- [x] Two time-scale learning rates for $G$ and $D$
+- [x] DCGAN-style architecture choices such as strided convolutions, batch norm and LeakyReLU in $D$
+- [ ] Removing the discriminator after the first epoch
+- [ ] Using a much larger learning rate for both networks
+H: Most remedies keep $D$ from becoming too sharp or too fast.
+S: The first four appear in the chapter's list of remedies (along with the Wasserstein loss). Removing $D$ leaves nothing to train $G$, and large learning rates make the oscillations worse.
+
+=== q24-018 24.2 mcq 1
+Q: How does a **conditional** GAN control what it generates?
+- [x] A label (or text, or an image) is given as an extra input to both the generator and the discriminator
+- [ ] By choosing a different noise distribution for each class
+- [ ] By training one GAN per class
+- [ ] By filtering samples after generation
+- [ ] By changing the discriminator's threshold
+H: Both networks need to know the condition.
+S: $G(\mathbf{z}, y)$ must produce a convincing sample of class $y$, and $D(\mathbf{x}, y)$ judges whether $\mathbf{x}$ is a real example of class $y$.
+
+=== q24-019 24.2 mcq 1
+Q: pix2pix and CycleGAN are GAN variants for:
+- [x] Translating images from one domain to another (for example sketches to photos)
+- [ ] Generating text
+- [ ] Detecting objects
+- [ ] Compressing images
+- [ ] Classifying images
+H: Image in, image out.
+S: Both condition the generator on an input image; CycleGAN does it without paired examples by requiring that translating there and back returns the original.
+
+=== q24-020 24.2 mcq 2
+Q: Compared with diffusion models, GANs:
+- [x] Generate a sample in one forward pass (fast) but train less stably and tend to miss modes
+- [ ] Need hundreds of network evaluations per sample
+- [ ] Train with a simple regression loss
+- [ ] Always produce more diverse samples
+- [ ] Cannot generate images
+H: Count network evaluations per sample.
+S: A GAN maps noise to a sample in one pass. Diffusion models need many denoising steps but train stably and cover all modes, which is why they replaced GANs for most high-quality image generation.
+
+=== q24-021 24.2 mcq 3
+Q: Which of these does a standard GAN **not** provide, while a VAE does?
+- [x] An encoder from data to latent codes and a bound on the likelihood of a data point
+- [ ] A way to generate new samples
+- [ ] A neural network generator
+- [ ] Training with gradient descent
+- [ ] A latent noise vector
+H: What does a GAN's generator never compute?
+S: A GAN only maps $\mathbf{z} \mapsto \mathbf{x}$ and never evaluates $p_g(\mathbf{x})$, so it gives neither codes for real data nor a likelihood. The VAE's ELBO bounds $\log p_\theta(\mathbf{x})$ and its encoder maps data to codes.
+
+=== q24-022 24.2 fill 1
+Q: The book's generator starts with `nn.Linear(4, 32)` on 4-dimensional noise. How many parameters does this layer have?
+A: 160
+H: Weights plus biases.
+S: $4\cdot32 + 32 = 160$.
+
+=== q24-023 24.2 fill 3
+Q: Data are an equal mixture of two Gaussians with means $-3$ and $+3$ and standard deviation $1$. What is the variance of the data?
+A: 10
+H: Law of total variance: average within-component variance plus the variance of the means.
+S: $E[\operatorname{Var}] = 1$ and $\operatorname{Var}(\text{mean}) = 9$, so $10$. A GAN that collapsed onto one mode would show variance $1$, and a single Gaussian fit with the right variance would put most mass near $0$, between the modes.
+
+=== q24-024 24.2 mcq 1
+Q: The book's discriminator ends with `nn.Linear(32, 1)` and no sigmoid. How is $D(\mathbf{x}) \in (0, 1)$ obtained in the loss?
+- [x] `nn.BCEWithLogitsLoss` applies the sigmoid internally, in a numerically stable way
+- [ ] It is not needed: logits are probabilities
+- [ ] A ReLU after the last layer
+- [ ] By clipping the output to $[0, 1]$
+- [ ] The generator applies the sigmoid
+H: The loss's name says what it expects.
+S: Working with logits avoids computing $\log\sigma(a)$ from a rounded $\sigma(a)$, which would fail for large $|a|$.
+
+=== q24-025 24.2 mcq 3
+Q: In the discriminator step, `loss_D = bce(D(real), ones) + bce(D(fake.detach()), zeros)`. How does this relate to $V(D, G)$?
+- [x] It is a mini-batch estimate of $-V(D, G)$, so minimizing it maximizes $V$ over $D$
+- [ ] It equals $V(D, G)$, so minimizing it minimizes $V$
+- [ ] It is unrelated to $V$
+- [ ] It is the generator's objective
+- [ ] It is the JSD
+H: `bce(logit, 1)` $= -\log D$ and `bce(logit, 0)` $= -\log(1 - D)$.
+S: The two terms are $-\log D(\mathbf{x})$ and $-\log(1 - D(G(\mathbf{z})))$, averaged over the batch: exactly $-V$ estimated by sampling.
+
+=== q24-026 24.2 mcq 2
+Q: The book's data are an equal mixture of $\mathcal{N}(-2, 0.5^2)$ and $\mathcal{N}(2, 0.5^2)$. What does this print?
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+n = 100_000
+sign = np.where(rng.random(n) < 0.5, -1.0, 1.0)
+x = 2 * sign + 0.5 * rng.normal(size=n)
+round(float(x.std()), 2)
+```
+- [x] `2.06`
+- [ ] `0.5`
+- [ ] `2.0`
+- [ ] `2.5`
+- [ ] `4.25`
+H: Variance $=$ within-mode variance $+$ variance of the means.
+S: $0.25 + 4 = 4.25$, so the standard deviation is $\sqrt{4.25} \approx 2.06$ (the book's run gave $2.07$ for both data and samples). Matching the spread alone does not prove both modes are covered; the book also checks the fraction below $0$.
