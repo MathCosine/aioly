@@ -1,0 +1,205 @@
+@ref 21.1
+- **Causal LM (GPT):** $L = -\frac1T\sum_t\log p_\theta(w_t\mid w_{<t})$; targets = inputs shifted by one; causal mask → all predictions in one pass. $e^L$ = perplexity.
+- **Masked LM (BERT):** choose 15% of positions; of those 80% → `[MASK]`, 10% → random token, 10% unchanged. Loss only at chosen positions (label `-100` elsewhere = `ignore_index`).
+- **T5:** corrupt spans, decoder regenerates them.
+- Self-supervised: labels come from raw text → trillions of tokens. Scaling laws: loss falls smoothly with size, data, compute.
+
+```python
+labels = ids.clone()
+chosen = torch.rand(ids.shape) < 0.15
+labels[~chosen] = -100
+r = torch.rand(ids.shape)
+ids[chosen & (r < 0.8)] = mask_id
+rand_pos = chosen & (r >= 0.8) & (r < 0.9)
+ids[rand_pos] = torch.randint(vocab, ids.shape)[rand_pos]
+```
+
+@ref 21.2
+- Fine-tune: head on final `[CLS]`, train everything, lr $\approx 10^{-5}$ to $5\times10^{-5}$. Feature extraction: freeze backbone, train head (cheap, weaker). Partial: top layers only.
+- Instruction tuning, RLHF; prompting / in-context learning (no weight updates).
+- **LoRA:** $W' = W + \frac{\alpha}{r}BA$, $B \in \mathbb{R}^{k\times r}$, $A \in \mathbb{R}^{r\times d}$; $W$ frozen; $r(d + k)$ trainable vs $dk$; rank $\le r$.
+- Init: $A$ small random, $B = 0$ → starts exactly at the pre-trained model. Merge $BA$ into $W$ after training → no inference cost.
+
+```python
+out = base(x) + (alpha / r) * (x @ A.T) @ B.T
+```
+
+@ref 21.3
+- Greedy: argmax each step (deterministic, repetitive). Sampling from $\operatorname{softmax}(\mathbf{z}/T)$.
+- $T \to 0$: greedy; $T = 1$: model's distribution; $T \to \infty$: uniform. Ranking never changes.
+- Top-$k$: keep $k$ most likely, renormalize. Top-$p$: smallest set with total $\ge p$, renormalize (adapts to confidence).
+
+```python
+sorted_p, order = probs.sort(descending=True)
+keep = sorted_p.cumsum(0) - sorted_p < p
+```
+
+@ref 21.4
+- ViT: $224\times224$, patches $16\times16$ → $14^2 = 196$ patches of $3\cdot16\cdot16 = 768$ numbers → linear projection (`Conv2d(3, d, 16, stride=16)`) → prepend `[CLS]` (197 tokens) → learned position embeddings → encoder → head on `[CLS]`.
+- Weak inductive bias (no locality, global attention from layer 1): needs more data / pre-training; scales well. Cost $\propto n^2$ in the number of patches.
+
+@ref 21.5
+- Graph: features $H \in \mathbb{R}^{n\times d}$, adjacency $A$. Message passing $\mathbf{h}'_v = \phi\big(\mathbf{h}_v, \bigoplus_{u\in N(v)}\psi(\mathbf{h}_u)\big)$, $\bigoplus$ = sum / mean / max (order-free).
+- **GCN:** $H' = \operatorname{ReLU}(\hat D^{-1/2}\hat A\hat D^{-1/2}HW)$, $\hat A = A + I$, $\hat D$ = degrees of $\hat A$. Weight between $u, v$: $1/\sqrt{\hat d_u\hat d_v}$. Parameters: $W$ only.
+- $L$ layers → $L$ hops. Graph-level: pool nodes (mean). Permutation-equivariant: $f(PAP^\top, PH) = Pf(A, H)$.
+- Graph attention = self-attention masked by the graph; transformer = GNN on the complete graph.
+
+```python
+A_hat = A + np.eye(len(A))
+d = A_hat.sum(axis=1)
+A_norm = A_hat / np.sqrt(d[:, None] * d[None, :])
+H_new = np.maximum(A_norm @ H @ W, 0)
+```
+
+@ex 21-a 21.2 Sizing a LoRA adapter
+A frozen layer $W \in \mathbb{R}^{512\times512}$ gets LoRA with rank $r = 4$ and $\alpha = 8$.
+@step
+Shapes: $B$ is $512\times4$ and $A$ is $4\times512$. How many trainable parameters?
+?num 4096
+@show
+$r(d + k) = 4\cdot(512 + 512) = 4096$.
+@step
+As a percentage of the $512^2 = 262{,}144$ weights of $W$? (Two decimals.)
+?num 1.56
+@show
+$4096/262{,}144 = 1.5625\%$. Gradients and Adam state are stored only for these.
+@step
+By what factor is $BA$ scaled?
+?num 2
+@show
+$\alpha/r = 8/4 = 2$.
+@step
+At initialization, $B = 0$. For any input $\mathbf{x}$, how does the LoRA layer's output compare with the frozen layer's?
+?pick
+- [x] Identical: the update $BA\mathbf{x}$ is zero
+- [ ] Slightly noisier, because $A$ is random
+- [ ] Twice as large, because of the scale
+- [ ] Zero
+@show
+$B(A\mathbf{x}) = 0$ whatever $A$ is, so fine-tuning starts exactly from the pre-trained model. $A$ is random so that $B$ gets a nonzero gradient $\mathbf{g}(A\mathbf{x})^\top$.
+
+```diagram
+emit(row(Matrix([[" "] * 4] * 4, cell=26, label="W 512×512 (frozen)", fmt=lambda v: ""), "+ 2 ·", Matrix([[" "]] * 4, cell=26, label="B 512×4", hl={(i, 0): "cellhl" for i in range(4)}, fmt=lambda v: ""), Matrix([[" "] * 4], cell=26, label="A 4×512", hl={(0, j): "cellhl2" for j in range(4)}, fmt=lambda v: "")), "Only the thin factors B and A are trained; BA has rank at most 4.")
+```
+@step
+After training, the product $BA$ is merged into $W$. What shape is $BA$?
+?pick
+- [x] $512\times512$, the same as $W$
+- [ ] $4\times4$
+- [ ] $512\times4$
+- [ ] $4\times512$
+@show
+So $W + 2BA$ is an ordinary $512\times512$ layer: no extra inference cost.
+@wrap
+- Trainable $r(d + k)$; scale $\alpha/r$; $B = 0$ at init; merge after training.
+
+@ex 21-b 21.3 Temperature and nucleus sampling
+Next-token logits for three candidate tokens: $\mathbf{z} = (2, 1, 0)$.
+@step
+At $T = 1$: probability of token 1? (Three decimals.)
+?num 0.665
+@show
+$e^2/(e^2 + e + 1) = 7.389/11.107 \approx 0.665$; then $0.245$ and $0.090$.
+@step
+At $T = 0.5$ the logits become $(4, 2, 0)$. Probability of token 1? (Three decimals.)
+?num 0.867
+@show
+$54.60/(54.60 + 7.39 + 1) \approx 0.867$: sharper, closer to greedy.
+@step
+At $T = 2$ (logits $(1, 0.5, 0)$). Probability of token 1? (Three decimals.)
+?num 0.506
+@show
+$2.718/(2.718 + 1.649 + 1) \approx 0.506$: flatter. The order of the tokens is the same at every $T$.
+
+```diagram
+p = Plot(xlim=(-0.6, 2.6), ylim=(0, 1), w=420, h=230, xlabel="token", ylabel="probability", xticks=[(0, "1"), (1, "2"), (2, "3")], yticks=[0, 0.5, 1])
+for i, (a, b, c) in enumerate([(0.867, 0.665, 0.506), (0.117, 0.245, 0.307), (0.016, 0.090, 0.186)]):
+    p.region([(i - 0.36, 0), (i - 0.12, 0), (i - 0.12, a), (i - 0.36, a)], "hl2")
+    p.region([(i - 0.12, 0), (i + 0.12, 0), (i + 0.12, b), (i - 0.12, b)], "hl")
+    p.region([(i + 0.12, 0), (i + 0.36, 0), (i + 0.36, c), (i + 0.12, c)], "gr")
+p.text(1.4, 0.85, "left T = 0.5, middle T = 1, right T = 2", anchor="middle")
+emit(p, "Lower temperature sharpens the distribution; higher flattens it.")
+```
+@step
+Top-$p$ with $p = 0.8$ at $T = 1$: how many tokens are kept?
+?num 2
+@show
+Cumulative: $0.665 < 0.8$, then $0.910 \ge 0.8$. Keep the first two.
+@step
+Renormalized probability of token 1? (Three decimals.)
+?num 0.731
+@show
+$0.665/0.910 \approx 0.731$. Token 3 can no longer be sampled.
+@wrap
+- Divide logits by $T$, softmax. Top-$p$: sort, cumulative sum, keep until it reaches $p$, renormalize.
+
+@ex 21-c 21.4 Turning an image into tokens
+A ViT-Base reads $224\times224$ RGB images with $16\times16$ patches and width $768$.
+@step
+How many patches?
+?num 196
+@show
+$224/16 = 14$ per side; $14^2 = 196$.
+@step
+Numbers in one flattened patch?
+?num 768
+@show
+$3\cdot16\cdot16 = 768$ (equal to the width here only by coincidence).
+@step
+Parameters of the patch embedding `Conv2d(3, 768, kernel_size=16, stride=16)`, with bias?
+?num 590592
+@show
+$768\cdot768 + 768 = 590{,}592$: one $768\to768$ linear map applied to every patch.
+@step
+After prepending `[CLS]`, how many entries does one head's attention-score matrix have?
+?num 38809
+@show
+$197^2 = 38{,}809$. With $8\times8$ patches it would be $785^2 \approx 616{,}000$: the quadratic cost is why patches are large.
+@step
+Without position embeddings, what would the model know about where each patch was?
+?pick
+- [x] Nothing: attention treats the patches as an unordered set
+- [ ] Everything, from the convolution
+- [ ] Only the row of each patch
+@show
+Self-attention is permutation-equivariant, so learned position embeddings are added to the 197 tokens.
+@wrap
+- Tokens $= (H/P)(W/P) + 1$; patch = conv with kernel = stride = $P$; attention $\propto$ tokens$^2$.
+
+@ex 21-d 21.5 One GCN layer by hand
+Path graph $1 - 2 - 3$, one feature per node $H = (3, 6, 3)^\top$, and $W = 1$.
+
+```diagram
+nodes = {1: (50, 45, "3"), 2: (170, 45, "6", "nodehl"), 3: (290, 45, "3")}
+emit(side(Graph(nodes, [(1, 2), (2, 3)], r=18, arrows=False, w=340, h=90), row(Matrix([[0.5, 0.408, 0], [0.408, 0.333, 0.408], [0, 0.408, 0.5]], cell=50, label="D^-1/2 (A+I) D^-1/2", fmt=lambda v: f"{v:g}"))), "Node features in the circles; right, the normalized adjacency with self-loops.")
+```
+@step
+Degrees in $\hat A = A + I$ (self-loop counted). Degree of node 2?
+?num 3
+@show
+Two neighbours plus itself. Nodes 1 and 3 have degree 2.
+@step
+Normalized weight between nodes 1 and 2, $1/\sqrt{\hat d_1\hat d_2}$? (Three decimals.)
+?num 0.408
+@show
+$1/\sqrt{2\cdot3} = 1/\sqrt6 \approx 0.408$. Self-weights: $\tfrac12$, $\tfrac13$, $\tfrac12$.
+@step
+New feature of node 2 (ReLU of a positive number changes nothing)? (Two decimals.)
+?num 4.45
+@show
+$0.408\cdot3 + 0.333\cdot6 + 0.408\cdot3 = 1.225 + 2 + 1.225 \approx 4.45$.
+@step
+New feature of node 1? (Two decimals.)
+?num 3.95
+@show
+$0.5\cdot3 + 0.408\cdot6 = 1.5 + 2.449 \approx 3.95$. Node 3 is the same by symmetry.
+@step
+Renumber the nodes as $3 - 2 - 1$ (relabel and permute $A$ and $H$ together). What happens to the outputs?
+?pick
+- [x] The same values, attached to the same physical nodes
+- [ ] All outputs change
+- [ ] The layer needs retraining
+@show
+Permutation equivariance: $f(PAP^\top, PH) = P\,f(A, H)$.
+@wrap
+- Add self-loops, normalize by $\sqrt{\hat d_u\hat d_v}$, average, multiply by $W$, ReLU.

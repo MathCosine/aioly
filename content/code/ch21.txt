@@ -1,0 +1,274 @@
+@code 21-mask 21.1 BERT-style masking
+@packages numpy
+@task
+Write `mask_tokens(ids, r_choose, r_kind, rand_ids, mask_id, p=0.15)` without any randomness of your own: the random draws are passed in (arrays of the same shape as `ids`). A position is **chosen** when `r_choose < p`. Labels: the original id at chosen positions, `-100` elsewhere. Inputs: at chosen positions with `r_kind < 0.8` put `mask_id`; with `0.8 <= r_kind < 0.9` put `rand_ids` at that position; otherwise leave the token. Return `(new_ids, labels)` and do not modify `ids`.
+@starter
+```python
+import numpy as np
+
+def mask_tokens(ids, r_choose, r_kind, rand_ids, mask_id, p=0.15):
+    labels = ids.copy()
+    new_ids = ids.copy()
+    # your code here
+    return new_ids, labels
+```
+@tests
+```python
+# small hand example
+ids = np.array([10, 11, 12, 13, 14])
+rc = np.array([0.05, 0.5, 0.10, 0.9, 0.01])
+rk = np.array([0.30, 0.1, 0.85, 0.2, 0.95])
+rid = np.array([7, 7, 99, 7, 7])
+new, lab = mask_tokens(ids, rc, rk, rid, mask_id=1)
+check(lab, np.array([10, -100, 12, -100, 14]), "labels")
+check(new, np.array([1, 11, 99, 13, 14]), "new ids: [MASK], keep, random, keep, unchanged")
+check(ids, np.array([10, 11, 12, 13, 14]), "input not modified")
+```
+```python
+# proportions on a long sequence
+rng = np.random.default_rng(0)
+n = 200000
+ids = rng.integers(5, 100, n)
+new, lab = mask_tokens(ids, rng.random(n), rng.random(n), rng.integers(0, 100, n), mask_id=1)
+chosen = lab != -100
+check(round(chosen.mean(), 2), 0.15, "fraction chosen")
+check(round((new[chosen] == 1).mean(), 2), 0.8, "fraction of chosen that are [MASK]")
+check(int((new[~chosen] != ids[~chosen]).sum()), 0, "unchosen positions untouched")
+```
+@hint
+`chosen = r_choose < p`; `labels[~chosen] = -100`; `new_ids[chosen & (r_kind < 0.8)] = mask_id`; build `rand_pos = chosen & (r_kind >= 0.8) & (r_kind < 0.9)` and copy `rand_ids[rand_pos]` there.
+@solution
+```python
+import numpy as np
+
+def mask_tokens(ids, r_choose, r_kind, rand_ids, mask_id, p=0.15):
+    labels = ids.copy()
+    new_ids = ids.copy()
+    chosen = r_choose < p
+    labels[~chosen] = -100
+    new_ids[chosen & (r_kind < 0.8)] = mask_id
+    rand_pos = chosen & (r_kind >= 0.8) & (r_kind < 0.9)
+    new_ids[rand_pos] = rand_ids[rand_pos]
+    return new_ids, labels
+```
+
+@code 21-lora 21.2 A LoRA layer and merging
+@packages numpy
+@task
+A frozen linear layer computes `x @ W.T + b` with `W` of shape $(k, d)$. Write `lora_forward(x, W, b, A, B, alpha)` returning `x @ W.T + b + (alpha / r) * (x @ A.T) @ B.T` with $r$ = `A.shape[0]`, `merge(W, A, B, alpha)` returning the merged weight $W + \frac{\alpha}{r}BA$, and `lora_params(d, k, r)` returning the number of trainable parameters.
+@starter
+```python
+import numpy as np
+
+def lora_forward(x, W, b, A, B, alpha):
+    pass
+
+def merge(W, A, B, alpha):
+    pass
+
+def lora_params(d, k, r):
+    pass
+```
+@tests
+```python
+# B = 0 reproduces the frozen layer
+rng = np.random.default_rng(0)
+d, k, r = 64, 32, 4
+W = rng.normal(size=(k, d)); b = rng.normal(size=k); x = rng.normal(size=(5, d))
+A = rng.normal(size=(r, d)) * 0.01; B = np.zeros((k, r))
+check(lora_forward(x, W, b, A, B, 8), x @ W.T + b, "output at initialization")
+```
+```python
+# merged weight gives the same outputs
+B = rng.normal(size=(k, r))
+check(x @ merge(W, A, B, 8).T + b, lora_forward(x, W, b, A, B, 8), "merged layer = LoRA layer")
+check(np.linalg.matrix_rank(merge(W, A, B, 8) - W), 4, "rank of the update")
+```
+```python
+# parameter counts
+check(lora_params(1024, 1024, 8), 16384, "lora_params(1024, 1024, 8)")
+check(lora_params(64, 32, 4), 384, "lora_params(64, 32, 4)")
+```
+@hint
+`r = A.shape[0]`; scale `alpha / r`. Merged: `W + (alpha / r) * B @ A`. Count: `r * (d + k)`.
+@solution
+```python
+import numpy as np
+
+def lora_forward(x, W, b, A, B, alpha):
+    r = A.shape[0]
+    return x @ W.T + b + (alpha / r) * (x @ A.T) @ B.T
+
+def merge(W, A, B, alpha):
+    r = A.shape[0]
+    return W + (alpha / r) * B @ A
+
+def lora_params(d, k, r):
+    return r * (d + k)
+```
+
+@code 21-sampling 21.3 Temperature, top-k and top-p
+@packages numpy
+@task
+Write three functions on 1-D arrays: `temperature_probs(z, T)` = a stable $\operatorname{softmax}(\mathbf{z}/T)$; `top_k_filter(p, k)` keeps the `k` largest probabilities, zeros the rest and renormalizes; `top_p_filter(p, top)` sorts descending, keeps each token whose cumulative probability **before** it is below `top`, zeros the rest (in the original order) and renormalizes.
+@starter
+```python
+import numpy as np
+
+def temperature_probs(z, T):
+    pass
+
+def top_k_filter(p, k):
+    pass
+
+def top_p_filter(p, top):
+    pass
+```
+@tests
+```python
+# the book's temperatures
+z = np.array([2.0, 1.0, 0.0, -1.0])
+check(np.round(temperature_probs(z, 0.5), 4), np.array([0.8650, 0.1171, 0.0158, 0.0021]), "T = 0.5")
+check(np.round(temperature_probs(z, 2.0), 4), np.array([0.4551, 0.2760, 0.1674, 0.1015]), "T = 2")
+check(temperature_probs(np.array([1000.0, 0.0]), 1.0), np.array([1.0, 0.0]), "huge logit, no overflow")
+```
+```python
+# the book's nucleus
+p = temperature_probs(z, 1.0)
+check(np.round(top_p_filter(p, 0.9), 4), np.array([0.6652, 0.2447, 0.0900, 0.0]), "top_p 0.9")
+check(top_p_filter(np.array([0.1, 0.6, 0.3]), 0.5), np.array([0.0, 1.0, 0.0]), "top_p in original order")
+```
+```python
+# top-k
+check(top_k_filter(np.array([0.125, 0.5, 0.125, 0.25]), 2), np.array([0, 2 / 3, 0, 1 / 3]), "top_k 2")
+```
+@hint
+Softmax: `e = np.exp(z / T - (z / T).max())`. Top-p: `order = np.argsort(-p, kind="stable")`, `sp = p[order]`, `keep = np.cumsum(sp) - sp < top`, then `out[order[keep]] = sp[keep]`.
+@solution
+```python
+import numpy as np
+
+def temperature_probs(z, T):
+    s = z / T
+    e = np.exp(s - s.max())
+    return e / e.sum()
+
+def top_k_filter(p, k):
+    order = np.argsort(-p, kind="stable")
+    out = np.zeros_like(p)
+    out[order[:k]] = p[order[:k]]
+    return out / out.sum()
+
+def top_p_filter(p, top):
+    order = np.argsort(-p, kind="stable")
+    sp = p[order]
+    keep = np.cumsum(sp) - sp < top
+    out = np.zeros_like(p)
+    out[order[keep]] = sp[keep]
+    return out / out.sum()
+```
+
+@code 21-patchify 21.4 Cut an image into ViT patches
+@packages numpy
+@task
+Write `patchify(img, P)` for an image of shape $(C, H, W)$ with $H$ and $W$ divisible by $P$. Return an array of shape $(N, C\cdot P\cdot P)$ with $N = (H/P)(W/P)$: patches in row-major order (left to right, then top to bottom), each flattened in $(C, P, P)$ order, exactly like `img[:, i*P:(i+1)*P, j*P:(j+1)*P].reshape(-1)`. Then write `vit_tokens(img, P, Wp, bp, cls)`: project the patches with `patches @ Wp + bp` and put the vector `cls` on top, giving $(N + 1, d)$.
+@starter
+```python
+import numpy as np
+
+def patchify(img, P):
+    pass
+
+def vit_tokens(img, P, Wp, bp, cls):
+    pass
+```
+@tests
+```python
+# shapes for ViT-Base
+img = np.random.default_rng(0).normal(size=(3, 224, 224))
+X = patchify(img, 16)
+check(X.shape, (196, 768), "patchify shape")
+check(X[0], img[:, :16, :16].reshape(-1), "first patch")
+```
+```python
+# patch order is row-major
+check(X[1], img[:, :16, 16:32].reshape(-1), "second patch is to the right")
+check(X[14], img[:, 16:32, :16].reshape(-1), "patch 14 starts the second row")
+small = np.arange(2 * 4 * 6).reshape(2, 4, 6).astype(float)
+check(patchify(small, 2)[4], small[:, 2:4, 2:4].reshape(-1), "small image, patch 4")
+```
+```python
+# tokens with [CLS]
+rng = np.random.default_rng(1)
+Wp = rng.normal(size=(768, 32)); bp = rng.normal(size=32); cls = rng.normal(size=32)
+T = vit_tokens(img, 16, Wp, bp, cls)
+check(T.shape, (197, 32), "token shape")
+check(T[0], cls, "first token is [CLS]")
+check(T[5], X[4] @ Wp + bp, "token 5 = projected patch 4")
+```
+@hint
+`C, H, W = img.shape`; `img.reshape(C, H // P, P, W // P, P)` has axes (c, i, a, j, b). Move them to (i, j, c, a, b) with `transpose(1, 3, 0, 2, 4)`, then `reshape(-1, C * P * P)`. Stack `cls` on top with `np.vstack([cls, ...])`.
+@solution
+```python
+import numpy as np
+
+def patchify(img, P):
+    C, H, W = img.shape
+    x = img.reshape(C, H // P, P, W // P, P).transpose(1, 3, 0, 2, 4)
+    return x.reshape(-1, C * P * P)
+
+def vit_tokens(img, P, Wp, bp, cls):
+    return np.vstack([cls, patchify(img, P) @ Wp + bp])
+```
+
+@code 21-gcn 21.5 A graph-convolution layer
+@packages numpy
+@task
+Write `gcn_layer(A, H, W)` = $\operatorname{ReLU}(\hat D^{-1/2}\hat A\hat D^{-1/2}HW)$ with $\hat A = A + I$ and $\hat D$ the degrees of $\hat A$. Then write `graph_readout(A, H, W1, W2)`: two GCN layers followed by the **mean** over nodes, returning one vector for the whole graph.
+@starter
+```python
+import numpy as np
+
+def gcn_layer(A, H, W):
+    pass
+
+def graph_readout(A, H, W1, W2):
+    pass
+```
+@tests
+```python
+# the book's example
+A = np.array([[0, 1, 1, 0], [1, 0, 1, 0], [1, 1, 0, 1], [0, 0, 1, 0]], float)
+H = np.array([[1., 0.], [0., 1.], [1., 1.], [2., 0.]])
+W = np.array([[1., -1.], [0.5, 1.]])
+check(np.round(gcn_layer(A, H, W), 4), np.array([[0.933, 0], [0.933, 0], [1.5151, 0], [1.5303, 0]]), "gcn_layer")
+```
+```python
+# path graph 1-2-3 with features 3, 6, 3
+P3 = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], float)
+check(np.round(gcn_layer(P3, np.array([[3.], [6.], [3.]]), np.eye(1)), 3), np.array([[3.949], [4.449], [3.949]]), "path graph")
+```
+```python
+# relabelling nodes: layer is equivariant, readout is invariant
+rng = np.random.default_rng(0)
+W1 = rng.normal(size=(2, 3)); W2 = rng.normal(size=(3, 2))
+Pm = np.eye(4)[[2, 0, 3, 1]]
+check(gcn_layer(Pm @ A @ Pm.T, Pm @ H, W), Pm @ gcn_layer(A, H, W), "equivariance")
+check(graph_readout(Pm @ A @ Pm.T, Pm @ H, W1, W2), graph_readout(A, H, W1, W2), "readout invariance")
+check(graph_readout(A, H, W1, W2).shape, (2,), "readout shape")
+```
+@hint
+`A_hat = A + np.eye(len(A))`; `d = A_hat.sum(axis=1)`; `A_norm = A_hat / np.sqrt(np.outer(d, d))`; `np.maximum(A_norm @ H @ W, 0)`. Readout: `gcn_layer(A, gcn_layer(A, H, W1), W2).mean(axis=0)`.
+@solution
+```python
+import numpy as np
+
+def gcn_layer(A, H, W):
+    A_hat = A + np.eye(len(A))
+    d = A_hat.sum(axis=1)
+    A_norm = A_hat / np.sqrt(np.outer(d, d))
+    return np.maximum(A_norm @ H @ W, 0)
+
+def graph_readout(A, H, W1, W2):
+    return gcn_layer(A, gcn_layer(A, H, W1), W2).mean(axis=0)
+```

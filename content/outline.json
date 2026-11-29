@@ -785,5 +785,115 @@
         "subs": []
       }
     ]
+  },
+  {
+    "n": 21,
+    "title": "Pre-training, Fine-tuning, and Applications",
+    "sections": [
+      {
+        "id": "21.1",
+        "title": "Pre-training objectives",
+        "subs": []
+      },
+      {
+        "id": "21.2",
+        "title": "Fine-tuning and adaptation",
+        "subs": []
+      },
+      {
+        "id": "21.3",
+        "title": "Generating text",
+        "subs": []
+      },
+      {
+        "id": "21.4",
+        "title": "Vision transformers",
+        "subs": []
+      },
+      {
+        "id": "21.5",
+        "title": "Graph neural networks",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 22,
+    "title": "Object Detection and Segmentation",
+    "sections": [
+      {
+        "id": "22.1",
+        "title": "Object detection",
+        "subs": []
+      },
+      {
+        "id": "22.2",
+        "title": "Segmentation and the transposed convolution",
+        "subs": []
+      },
+      {
+        "id": "22.3",
+        "title": "UNet",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 23,
+    "title": "Autoencoders and Variational Autoencoders",
+    "sections": [
+      {
+        "id": "23.1",
+        "title": "Autoencoders",
+        "subs": []
+      },
+      {
+        "id": "23.2",
+        "title": "The variational autoencoder",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 24,
+    "title": "Generative Adversarial Networks",
+    "sections": [
+      {
+        "id": "24.1",
+        "title": "The adversarial game",
+        "subs": []
+      },
+      {
+        "id": "24.2",
+        "title": "Training GANs",
+        "subs": []
+      }
+    ]
+  },
+  {
+    "n": 25,
+    "title": "Diffusion Models and Stable Diffusion",
+    "sections": [
+      {
+        "id": "25.1",
+        "title": "The forward process",
+        "subs": []
+      },
+      {
+        "id": "25.2",
+        "title": "Learning to reverse the process",
+        "subs": []
+      },
+      {
+        "id": "25.3",
+        "title": "A diffusion model from scratch",
+        "subs": []
+      },
+      {
+        "id": "25.4",
+        "title": "Stable Diffusion",
+        "subs": []
+      }
+    ]
   }
 ]
