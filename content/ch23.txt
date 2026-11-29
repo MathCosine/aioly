@@ -1,0 +1,280 @@
+# Chapter 23 — Autoencoders and Variational Autoencoders
+
+=== q23-001 23.1 fill 2
+Q: An autoencoder has encoder `nn.Linear(64, 4)` and decoder `nn.Linear(4, 64)`, both with biases. How many parameters does it have?
+A: 580
+H: Weights plus biases for each layer.
+S: Encoder $64\cdot4 + 4 = 260$; decoder $4\cdot64 + 64 = 320$; total $580$.
+
+=== q23-002 23.1 mcq 2
+Q: Why is an autoencoder usually made **undercomplete** (code size $k$ smaller than input size $d$)?
+- [x] With $k \ge d$ and no other constraint it can learn the identity map, reaching zero loss without learning any structure
+- [ ] Because larger codes cannot be trained with gradient descent
+- [ ] Because the decoder must have fewer parameters than the encoder
+- [ ] So that the reconstruction loss is convex
+- [ ] Because $k < d$ makes the model generative
+H: What is the easiest way to reproduce the input exactly?
+S: The bottleneck forces compression: to reconstruct well through $k < d$ numbers, the network must keep the most important structure of the data.
+
+=== q23-003 23.1 multi 3
+Q: In which setups can an autoencoder reach (near) zero reconstruction loss just by copying, without learning anything useful? Select all that apply.
+- [x] A nonlinear autoencoder with code size $k = 2d$ and no regularization
+- [x] A linear autoencoder with $k = d$
+- [ ] A denoising autoencoder with $k = 2d$: the input is corrupted, the target is clean
+- [ ] A linear autoencoder with $k < d$ on data that fills all $d$ dimensions
+H: Copying only helps when the target equals the input and the code is wide enough.
+S: With $k \ge d$, copying through the code is possible. A denoising autoencoder cannot succeed by copying, because the target differs from the input: it must learn what clean data looks like. With $k < d$ on full-rank data, some error is unavoidable.
+
+=== q23-004 23.1 fill 2
+Q: Centred data have covariance eigenvalues $6, 4, 2, 1$. A **linear** autoencoder with a $1$-dimensional code is trained to the optimum. What is its average squared reconstruction error per example?
+A: 7
+H: A linear autoencoder matches PCA: the error is the sum of the discarded eigenvalues.
+S: Keeping the top direction (variance $6$) loses $4 + 2 + 1 = 7$ of the total variance $13$.
+
+=== q23-005 23.1 mcq 3
+Q: The book's linear autoencoder reached exactly the PCA error and found the PCA **subspace**, but not necessarily the principal directions themselves. Why?
+- [x] For any invertible $k\times k$ matrix $M$, replacing $E$ by $ME$ and $D$ by $DM^{-1}$ leaves $DE$, and hence the loss, unchanged
+- [ ] Because gradient descent did not converge
+- [ ] Because the data were not centred
+- [ ] Because the principal directions are not unique for digit data
+- [ ] Because the loss is not differentiable
+H: The loss only depends on the product $DE$.
+S: The code can use any basis of the $k$-dimensional subspace; the loss cannot tell them apart. PCA picks the orthonormal basis of eigenvectors, sorted by variance.
+
+=== q23-006 23.1 mcq 1
+Q: What does this print?
+```python
+import numpy as np
+V = np.array([[1.0], [0.0]])     # one principal direction
+P = V @ V.T
+x = np.array([3.0, 4.0])
+P @ x, np.sum((x - P @ x) ** 2)
+```
+- [x] `(array([3., 0.]), 16.0)`
+- [ ] `(array([3., 4.]), 0.0)`
+- [ ] `(array([0., 4.]), 9.0)`
+- [ ] `(array([3., 0.]), 4.0)`
+- [ ] `(array([1., 0.]), 25.0)`
+H: $P$ projects onto the first coordinate axis.
+S: $P = \begin{pmatrix}1 & 0\\ 0 & 0\end{pmatrix}$ keeps $3$ and drops $4$. The squared error is $4^2 = 16$: the variance in the discarded direction.
+
+=== q23-007 23.1 mcq 2
+Q: How is a **denoising** autoencoder trained?
+- [x] The input is a corrupted version of $\mathbf{x}$ and the target is the clean $\mathbf{x}$
+- [ ] The input is clean and the target is noisy
+- [ ] Noise is added to the weights after each step
+- [ ] The code is replaced by pure noise
+- [ ] The loss is computed only on noisy examples, against zero
+H: It must remove noise, so the noise cannot be in the target.
+S: Undoing the corruption requires knowing what typical data look like. The same idea, at many noise levels, is the core of diffusion models (Chapter 25).
+
+=== q23-008 23.1 mcq 2
+Q: Why does decoding random codes $\mathbf{z}$ from a plain autoencoder usually give garbage?
+- [x] Nothing forces the codes of real data to fill a known region, so random codes mostly land where the decoder was never trained
+- [ ] The decoder only accepts codes from the training set
+- [ ] Random codes always decode to the mean image
+- [ ] Autoencoders cannot be run on new inputs
+- [ ] Because the decoder is linear
+H: Where do the training codes live?
+S: The codes may occupy a thin, irregular set. The VAE adds a KL term that pushes the code distribution toward $\mathcal{N}(\mathbf{0}, I)$, so sampling from that prior hits regions the decoder knows.
+
+=== q23-009 23.2 fill 2
+Q: A VAE encoder outputs $\boldsymbol\mu = (1, 1, 2)$ and $\boldsymbol\sigma = (1, 1, 1)$. What is $\operatorname{KL}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,\mathcal{N}(\mathbf{0}, I)\big)$?
+A: 3
+H: Sum $\tfrac12(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$ over coordinates.
+S: With $\sigma = 1$ each term is $\tfrac12\mu^2$: $\tfrac12(1 + 1 + 4) = 3$.
+
+=== q23-010 23.2 fill 3
+Q: One latent coordinate has $\mu = 0$ and $\log\sigma^2 = 4$. What is its KL divergence to $\mathcal{N}(0, 1)$, rounded to the nearest integer?
+A: 25
+H: $\sigma^2 = e^4 \approx 54.6$.
+S: $\tfrac12(0 + e^4 - 1 - 4) = \tfrac12(54.6 - 5) \approx 24.8 \approx 25$. Too much variance is penalized almost linearly in $\sigma^2$, too little logarithmically.
+
+=== q23-011 23.2 mcq 1
+Q: For one coordinate, which $(\mu, \sigma)$ makes $\operatorname{KL}\big(\mathcal{N}(\mu, \sigma^2)\,\|\,\mathcal{N}(0, 1)\big)$ zero?
+- [x] $\mu = 0$, $\sigma = 1$
+- [ ] $\mu = 0$, $\sigma = 0$
+- [ ] $\mu = 1$, $\sigma = 1$
+- [ ] $\mu = 0$, $\sigma = e$
+- [ ] Any $\mu$ with $\sigma = 1$
+H: KL is zero only when the distributions are equal.
+S: $\tfrac12(0 + 1 - 1 - 0) = 0$. The KL term alone would make every code look exactly like the prior, carrying no information about $\mathbf{x}$.
+
+=== q23-012 23.2 mcq 1
+Q: Why does the book's VAE encoder output $\log\sigma^2$ instead of $\sigma$?
+- [x] A linear layer's output can be any real number, and $\exp$ of it is always a positive variance
+- [ ] Because $\log\sigma^2$ is always positive
+- [ ] To make the KL term linear
+- [ ] Because $\sigma$ cannot be learned
+- [ ] To save memory
+H: What range must a variance lie in?
+S: $\sigma^2 = e^{\text{logvar}} > 0$ for every output, with no constraint on the network. Then $\sigma = e^{0.5\,\text{logvar}}$.
+
+=== q23-013 23.2 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+mu, logvar, eps = 1.0, np.log(4.0), 0.5
+mu + np.exp(0.5 * logvar) * eps
+```
+- [x] `2.0`
+- [ ] `3.0`
+- [ ] `1.5`
+- [ ] `1.25`
+- [ ] `5.0`
+H: $\exp(\tfrac12\log4) = \sqrt4$.
+S: $\sigma = 2$, so $z = 1 + 2\cdot0.5 = 2$. A common bug is to multiply by `np.exp(logvar)` (the variance, $4$), which gives $3$.
+
+=== q23-014 23.2 mcq 2
+Q: Why can't gradients flow through "draw $\mathbf{z} \sim \mathcal{N}(\boldsymbol\mu, \operatorname{diag}\boldsymbol\sigma^2)$" directly, and how does the reparameterization trick fix it?
+- [x] A sample is not a differentiable function of $\boldsymbol\mu, \boldsymbol\sigma$; writing $\mathbf{z} = \boldsymbol\mu + \boldsymbol\sigma\odot\boldsymbol\varepsilon$ with independent $\boldsymbol\varepsilon \sim \mathcal{N}(\mathbf{0}, I)$ makes it one
+- [ ] The normal distribution has no density; the trick replaces it with a uniform one
+- [ ] Gradients are too large; the trick clips them
+- [ ] The trick removes the randomness entirely
+- [ ] The trick samples $\boldsymbol\mu$ instead of $\mathbf{z}$
+H: Where does the randomness live after the rewrite?
+S: Once the noise $\boldsymbol\varepsilon$ does not depend on the parameters, $\nabla E_{\boldsymbol\varepsilon}[h(\boldsymbol\mu + \boldsymbol\sigma\odot\boldsymbol\varepsilon)] = E_{\boldsymbol\varepsilon}[\nabla h(\cdots)]$, and backpropagation through one sample gives an unbiased estimate.
+
+=== q23-015 23.2 fill 2
+Q: For $z \sim \mathcal{N}(\mu, \sigma^2)$, $E[z^2] = \mu^2 + \sigma^2$. At $\mu = 3$, $\sigma = 4$, what is $\partial E[z^2]/\partial\sigma$?
+A: 8
+H: Differentiate the closed form.
+S: $2\sigma = 8$. Reparameterized samples estimate it by averaging $\partial(\mu + \sigma\varepsilon)^2/\partial\sigma = 2(\mu + \sigma\varepsilon)\varepsilon$, whose mean is $2\sigma$.
+
+=== q23-016 23.2 mcq 3
+Q: With $z = \mu + \sigma\varepsilon$ and $h(z) = z$, the one-sample reparameterized estimate of $\partial E[h]/\partial\sigma$ is $\varepsilon$. Is it a good estimate?
+- [x] It is unbiased (its mean is $0$, the true derivative of $E[z] = \mu$), though any single sample is noisy
+- [ ] It is biased, because the true derivative is $1$
+- [ ] It is always exactly $0$
+- [ ] It is undefined, because $\varepsilon$ is random
+- [ ] It equals $\sigma$
+H: $E[z] = \mu$ does not depend on $\sigma$.
+S: $E[\varepsilon] = 0$ matches $\partial\mu/\partial\sigma = 0$. Averaging over a mini-batch reduces the noise; one sample per example is the usual choice.
+
+=== q23-017 23.2 mcq 2
+Q: A VAE is trained with the KL term's weight set to $0$. What tends to happen?
+- [x] It behaves like a plain autoencoder: reconstructions are sharp, but codes need not resemble $\mathcal{N}(\mathbf{0}, I)$, so decoding prior samples works poorly
+- [ ] It generates better samples than a normal VAE
+- [ ] All codes collapse to the prior
+- [ ] Training diverges immediately
+- [ ] The reconstruction term becomes zero
+H: Which term makes sampling from the prior work?
+S: Without the regularizer, the encoder can shrink $\sigma$ toward $0$ and place codes anywhere. The KL term is what makes the codes of the whole dataset fill the prior's region.
+
+=== q23-018 23.2 mcq 2
+Q: A **$\beta$-VAE** multiplies the KL term by $\beta > 1$. The usual effect is:
+- [x] More disentangled latent factors, at the cost of reconstruction quality
+- [ ] Sharper reconstructions and less regular codes
+- [ ] No change, because the KL is constant
+- [ ] A larger latent dimension
+- [ ] Faster sampling
+H: A heavier pull toward the factorized prior.
+S: Pressing each code harder toward independent unit Gaussians encourages each coordinate to capture a separate factor of variation, while the reconstruction term gets relatively less weight.
+
+=== q23-019 23.2 mcq 2
+Q: For data in $[0, 1]$, the book uses a Bernoulli decoder. Which line computes its reconstruction term, $-E_q[\log p_\theta(\mathbf{x}\mid\mathbf{z})]$, summed over pixels and averaged over the batch?
+- [x] `F.binary_cross_entropy_with_logits(logits, x, reduction="sum") / len(x)`
+- [ ] `F.cross_entropy(logits, x)`
+- [ ] `((logits - x) ** 2).mean()`
+- [ ] `F.binary_cross_entropy(logits, x)` on raw logits
+- [ ] `torch.sigmoid(logits).sum()`
+H: The log-likelihood of a Bernoulli is minus the binary cross-entropy.
+S: The decoder outputs logits; the `_with_logits` version applies the sigmoid stably. Summing over the 64 pixels and dividing by the batch size matches the per-example ELBO.
+
+=== q23-020 23.2 mcq 2
+Q: If the decoder is Gaussian with a **fixed** variance, $p_\theta(\mathbf{x}\mid\mathbf{z}) = \mathcal{N}(g_\theta(\mathbf{z}), s^2I)$, the reconstruction term $-\log p_\theta(\mathbf{x}\mid\mathbf{z})$ is, up to constants:
+- [x] $\frac{1}{2s^2}\lVert\mathbf{x} - g_\theta(\mathbf{z})\rVert^2$
+- [ ] The binary cross-entropy
+- [ ] $\lVert\mathbf{x} - g_\theta(\mathbf{z})\rVert_1$
+- [ ] The KL divergence
+- [ ] $\log\lVert\mathbf{x}\rVert$
+H: Take the log of a Gaussian density.
+S: $\log\mathcal{N}(\mathbf{x}; \mathbf{m}, s^2I) = -\frac{1}{2s^2}\lVert\mathbf{x} - \mathbf{m}\rVert^2 + \text{const}$. So squared error is the Gaussian-decoder VAE's reconstruction loss, and $s$ sets its weight against the KL.
+
+=== q23-021 23.2 mcq 2
+Q: During the book's VAE training, the reconstruction term fell from $32.28$ to $20.71$ while the KL term rose from $1.06$ to $3.46$. What does the rising KL mean?
+- [x] The codes carry more information about each input, moving away from the prior in order to reconstruct better
+- [ ] The model is diverging
+- [ ] The prior is changing
+- [ ] The encoder is being ignored
+- [ ] The learning rate is too high
+H: KL measures how far $q(\mathbf{z}\mid\mathbf{x})$ is from $p(\mathbf{z})$.
+S: A code identical to the prior says nothing about $\mathbf{x}$. The ELBO trades a little KL for a lot of reconstruction, so the total (negative ELBO) still decreases.
+
+=== q23-022 23.2 fill 1
+Q: A VAE has a $16$-dimensional latent space. How many numbers does its encoder output per example (the parameters of a diagonal Gaussian)?
+A: 32
+H: A mean and a (log) variance per coordinate.
+S: $16$ means and $16$ log-variances.
+
+=== q23-023 23.2 mcq 2
+Q: What does this print?
+```python
+import numpy as np
+mu = np.array([0.0, 1.0])
+logvar = np.array([0.0, 0.0])
+0.5 * (mu ** 2 + np.exp(logvar) - 1 - logvar).sum()
+```
+- [x] `0.5`
+- [ ] `0.0`
+- [ ] `1.0`
+- [ ] `1.5`
+- [ ] `-0.5`
+H: Both coordinates have $\sigma^2 = 1$.
+S: The first coordinate matches the prior (contributes $0$); the second contributes $\tfrac12\mu^2 = 0.5$.
+
+=== q23-024 23.2 mcq 2
+Q: Why is the prior chosen as $p(\mathbf{z}) = \mathcal{N}(\mathbf{0}, I)$?
+- [x] It is easy to sample from and gives a closed-form KL with a diagonal Gaussian encoder
+- [ ] Because real data are Gaussian
+- [ ] It is the only distribution with a density
+- [ ] It makes the decoder linear
+- [ ] It guarantees sharp samples
+H: What do we need to do with the prior during training and generation?
+S: Generation samples from the prior, and the loss needs $\operatorname{KL}(q\|p)$; both are trivial for a standard normal. The decoder turns this simple distribution into a complicated one.
+
+=== q23-025 23.2 mcq 2
+Q: Codes $\mathbf{z}_1$ and $\mathbf{z}_2$ come from two digit images. Decoding $(1 - t)\mathbf{z}_1 + t\mathbf{z}_2$ for $t = 0, 0.1, \dots, 1$ with a trained VAE typically gives:
+- [x] A gradual morph from the first image to the second
+- [ ] Garbage for every $0 < t < 1$
+- [ ] The same image for all $t$
+- [ ] Alternating images
+- [ ] An error, because only prior samples can be decoded
+H: The KL term makes the latent space smooth and filled.
+S: Nearby codes decode to similar images and the space between training codes is covered, so straight lines in latent space give smooth transitions.
+
+=== q23-026 23.2 mcq 1
+Q: What role does a VAE play inside Stable Diffusion?
+- [x] It compresses images into a small latent space where the diffusion model works, and decodes the result back to pixels
+- [ ] It generates the final image on its own
+- [ ] It encodes the text prompt
+- [ ] It computes the noise schedule
+- [ ] It replaces the UNet
+H: Latent diffusion.
+S: The diffusion model runs on $64\times64\times4$ latents instead of $512\times512\times3$ pixels; the VAE's encoder and decoder translate between them.
+
+=== q23-027 23.2 mcq 2
+Q: In the VAE's ELBO, which pull does each term exert on the codes?
+- [x] Reconstruction wants each $\mathbf{x}$ to have its own precise code; the KL term pulls every $q(\mathbf{z}\mid\mathbf{x})$ toward the prior
+- [ ] Both terms push the codes toward the prior
+- [ ] Reconstruction pulls the codes toward zero; KL spreads them apart
+- [ ] Neither term affects the codes
+- [ ] The KL term makes the codes one-hot
+H: One term rewards information, the other penalizes it.
+S: The balance is what makes the VAE both a decent compressor and a generator.
+
+=== q23-028 23.2 fill 2
+Q: A VAE has $8$ latent coordinates. For one input, the encoder outputs $\mu_i = 0$ and $\sigma_i = 1$ for $6$ coordinates, and $\mu_i = 2$, $\sigma_i = 1$ for the other $2$. What is the KL term for this input?
+A: 4
+H: Only coordinates that differ from the prior contribute.
+S: Each of the two active coordinates gives $\tfrac12\cdot2^2 = 2$; total $4$. The six inactive coordinates carry no information and cost nothing, a pattern often seen in trained VAEs.
+
+=== q23-029 23.2 mcq 3
+Q: Suppose the encoder's distribution $q$ had no closed-form KL to the prior. How could $\operatorname{KL}(q\,\|\,p)$ still be estimated?
+- [x] Draw samples $\mathbf{z}_j \sim q$ and average $\log q(\mathbf{z}_j) - \log p(\mathbf{z}_j)$
+- [ ] Draw samples from $p$ and average $\log q - \log p$
+- [ ] Average $q(\mathbf{z}_j) - p(\mathbf{z}_j)$ over samples from $q$
+- [ ] Compute $\log q(\boldsymbol\mu) - \log p(\boldsymbol\mu)$ at the mean only
+- [ ] It cannot be estimated without a closed form
+H: $\operatorname{KL}(q\|p) = E_q[\log q - \log p]$.
+S: KL is an expectation under $q$, so a Monte Carlo average over samples from $q$ estimates it without bias. For $\mu = 1$, $\sigma = 0.5$ the book's million-sample average and the closed form both give $0.8181$.

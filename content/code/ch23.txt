@@ -1,0 +1,256 @@
+@code 23-pca-ae 23.1 The optimal linear autoencoder
+@packages numpy
+@task
+Write `pca_autoencoder(X, k)` returning `(E, D, mean)`: centre `X`, take the top `k` right singular vectors $V_k$ ($d\times k$), and set $E = V_k^\top$ ($k\times d$), $D = V_k$. Then write `reconstruct(X, E, D, mean)` $= \text{mean} + (X - \text{mean})E^\top D^\top$ and `recon_error(X, E, D, mean)`, the average over rows of the squared reconstruction error.
+@starter
+```python
+import numpy as np
+
+def pca_autoencoder(X, k):
+    pass
+
+def reconstruct(X, E, D, mean):
+    pass
+
+def recon_error(X, E, D, mean):
+    pass
+```
+@tests
+```python
+# error = discarded squared singular values / n
+rng = np.random.default_rng(0)
+X = rng.normal(size=(300, 6)) * np.array([4, 3, 2, 1, 0.5, 0.1]) + 5
+E, D, mean = pca_autoencoder(X, 2)
+S = np.linalg.svd(X - X.mean(0), compute_uv=False)
+check(recon_error(X, E, D, mean), (S[2:] ** 2).sum() / 300, "Eckart-Young error")
+check(E.shape, (2, 6), "E shape")
+```
+```python
+# DE is an orthogonal projection
+P = D @ E
+check(P @ P, P, "idempotent")
+check(P, P.T, "symmetric")
+```
+```python
+# k = d reconstructs exactly
+E, D, mean = pca_autoencoder(X, 6)
+check(recon_error(X, E, D, mean), 0.0, "k = d", tol=1e-8)
+```
+@hint
+`mean = X.mean(axis=0)`; `U, S, Vt = np.linalg.svd(X - mean, full_matrices=False)`; `E = Vt[:k]`, `D = E.T`. Error: `np.mean(np.sum((X - reconstruct(...)) ** 2, axis=1))`.
+@solution
+```python
+import numpy as np
+
+def pca_autoencoder(X, k):
+    mean = X.mean(axis=0)
+    U, S, Vt = np.linalg.svd(X - mean, full_matrices=False)
+    E = Vt[:k]
+    return E, E.T, mean
+
+def reconstruct(X, E, D, mean):
+    return mean + (X - mean) @ E.T @ D.T
+
+def recon_error(X, E, D, mean):
+    return float(np.mean(np.sum((X - reconstruct(X, E, D, mean)) ** 2, axis=1)))
+```
+
+@code 23-train-ae 23.1 Train a linear autoencoder by gradient descent
+@packages numpy
+@task
+Train $E$ ($k\times d$) and $D$ ($d\times k$) on centred data `X` $(n, d)$ to minimize $L = \frac1n\sum_i\lVert DE\mathbf{x}_i - \mathbf{x}_i\rVert^2$. With $C = XE^\top$ and $R = CD^\top - X$: $\nabla_D L = \frac2n R^\top C$ and $\nabla_E L = \frac2n D^\top R^\top X$. Complete `train_linear_ae(X, k, lr, steps, seed)`, returning `(E, D, losses)` with the loss **before** each step.
+@starter
+```python
+import numpy as np
+
+def train_linear_ae(X, k, lr=0.02, steps=3000, seed=0):
+    rng = np.random.default_rng(seed)
+    n, d = X.shape
+    E = rng.normal(size=(k, d)) * 0.1
+    D = rng.normal(size=(d, k)) * 0.1
+    losses = []
+    for _ in range(steps):
+        pass  # forward, loss, gradients, update
+    return E, D, losses
+```
+@tests
+```python
+# reaches the PCA error
+rng = np.random.default_rng(0)
+Z = rng.normal(size=(500, 5)) * np.array([3, 2, 1, 0.5, 0.2])
+Q, _ = np.linalg.qr(rng.normal(size=(5, 5)))
+X = Z @ Q.T; X = X - X.mean(0)
+E, D, losses = train_linear_ae(X, 2)
+S = np.linalg.svd(X, compute_uv=False)
+pca = (S[2:] ** 2).sum() / len(X)
+check(round(losses[-1] / pca, 3), 1.0, "final loss / PCA error")
+check(losses[0] > losses[-1], True, "loss decreased")
+```
+```python
+# learns the PCA subspace
+Vt = np.linalg.svd(X, full_matrices=False)[2]
+P_ae = D @ np.linalg.pinv(D)
+check(np.round(P_ae, 2), np.round(Vt[:2].T @ Vt[:2], 2), "projection onto the top-2 subspace")
+```
+@hint
+Inside the loop: `C = X @ E.T`, `R = C @ D.T - X`, append `np.mean(np.sum(R ** 2, axis=1))`; compute both gradients from the current `E`, `D`, then update both.
+@solution
+```python
+import numpy as np
+
+def train_linear_ae(X, k, lr=0.02, steps=3000, seed=0):
+    rng = np.random.default_rng(seed)
+    n, d = X.shape
+    E = rng.normal(size=(k, d)) * 0.1
+    D = rng.normal(size=(d, k)) * 0.1
+    losses = []
+    for _ in range(steps):
+        C = X @ E.T
+        R = C @ D.T - X
+        losses.append(float(np.mean(np.sum(R ** 2, axis=1))))
+        gD = 2 / n * R.T @ C
+        gE = 2 / n * D.T @ R.T @ X
+        D -= lr * gD
+        E -= lr * gE
+    return E, D, losses
+```
+
+@code 23-kl 23.2 KL divergence of a diagonal Gaussian
+@packages numpy
+@task
+Write `kl_diag(mu, logvar)` for arrays of shape $(B, k)$: return the length-$B$ array $\sum_j \tfrac12(\mu_j^2 + e^{\ell_j} - 1 - \ell_j)$ with $\ell = $ `logvar`. Then write `kl_monte_carlo(mu, sigma, eps)` for one coordinate: with samples $z = \mu + \sigma\varepsilon$, average $\log q(z) - \log p(z)$ where $q = \mathcal{N}(\mu, \sigma^2)$ and $p = \mathcal{N}(0, 1)$.
+@starter
+```python
+import numpy as np
+
+def kl_diag(mu, logvar):
+    pass
+
+def kl_monte_carlo(mu, sigma, eps):
+    pass
+```
+@tests
+```python
+# book value and the prior
+check(np.round(kl_diag(np.array([[1.0]]), np.log(np.array([[0.25]]))), 4), np.array([0.8181]), "mu = 1, sigma = 0.5")
+check(kl_diag(np.zeros((3, 4)), np.zeros((3, 4))), np.zeros(3), "prior has KL 0")
+check(kl_diag(np.array([[1.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), np.zeros((2, 3))), np.array([3.0, 0.0]), "one value per row")
+```
+```python
+# Monte Carlo agrees with the closed form
+eps = np.random.default_rng(0).normal(size=1_000_000)
+check(round(kl_monte_carlo(1.0, 0.5, eps), 2), 0.82, "Monte Carlo estimate")
+```
+@hint
+Closed form: `0.5 * (mu**2 + np.exp(logvar) - 1 - logvar).sum(axis=1)`. Log densities: $\log\mathcal{N}(z; m, s^2) = -\log s - \tfrac12\log 2\pi - \frac{(z - m)^2}{2s^2}$; the $\log 2\pi$ terms cancel.
+@solution
+```python
+import numpy as np
+
+def kl_diag(mu, logvar):
+    return 0.5 * (mu ** 2 + np.exp(logvar) - 1 - logvar).sum(axis=1)
+
+def kl_monte_carlo(mu, sigma, eps):
+    z = mu + sigma * eps
+    log_q = -np.log(sigma) - (z - mu) ** 2 / (2 * sigma ** 2)
+    log_p = -z ** 2 / 2
+    return float(np.mean(log_q - log_p))
+```
+
+@code 23-reparam 23.2 Gradients through sampling
+@packages numpy
+@task
+Write `sample(mu, logvar, eps)` $= \mu + e^{\ell/2}\varepsilon$. Then, for $h(z) = z^2$ and $z = \mu + \sigma\varepsilon$, write `reparam_grad(mu, sigma, eps)` returning the Monte Carlo estimates $\big(\text{mean of } \partial h/\partial\mu,\ \text{mean of } \partial h/\partial\sigma\big)$ over the array `eps`, using the chain rule by hand.
+@starter
+```python
+import numpy as np
+
+def sample(mu, logvar, eps):
+    return mu + np.exp(logvar) * eps
+
+def reparam_grad(mu, sigma, eps):
+    pass
+```
+@tests
+```python
+# standard deviation, not variance
+check(sample(1.0, np.log(4.0), 0.5), 2.0, "sample with variance 4")
+check(sample(np.array([0.0, 3.0]), np.zeros(2), np.array([1.0, -1.0])), np.array([1.0, 2.0]), "vector sample")
+```
+```python
+# close to the exact gradient (2 mu, 2 sigma)
+eps = np.random.default_rng(0).normal(size=400_000)
+gm, gs = reparam_grad(1.5, 0.8, eps)
+check(round(gm, 1), 3.0, "d/d mu")
+check(round(gs, 1), 1.6, "d/d sigma")
+```
+```python
+# one draw by hand
+check(reparam_grad(1.5, 0.8, np.array([0.5])), (3.8, 1.9), "single eps = 0.5")
+```
+@hint
+$\partial h/\partial\mu = 2z$ and $\partial h/\partial\sigma = 2z\varepsilon$. Return two Python floats.
+@solution
+```python
+import numpy as np
+
+def sample(mu, logvar, eps):
+    return mu + np.exp(0.5 * logvar) * eps
+
+def reparam_grad(mu, sigma, eps):
+    z = mu + sigma * eps
+    return float(np.mean(2 * z)), float(np.mean(2 * z * eps))
+```
+
+@code 23-vae-loss 23.2 The VAE loss with a stable BCE
+@packages numpy
+@task
+Write `bce_with_logits(logits, x)` $= \max(\ell, 0) - \ell x + \log(1 + e^{-|\ell|})$ elementwise (this equals $-x\log\sigma(\ell) - (1 - x)\log(1 - \sigma(\ell))$ but never overflows). Then write `vae_loss(x, logits, mu, logvar)` returning `(total, recon, kl)`: `recon` = BCE summed over all entries divided by the batch size, `kl` = the closed-form KL summed over all entries divided by the batch size, `total = recon + kl`.
+@starter
+```python
+import numpy as np
+
+def bce_with_logits(logits, x):
+    p = 1 / (1 + np.exp(-logits))
+    return -(x * np.log(p) + (1 - x) * np.log(1 - p))
+
+def vae_loss(x, logits, mu, logvar):
+    pass
+```
+@tests
+```python
+# agrees with the naive formula for moderate logits
+rng = np.random.default_rng(0)
+l = rng.normal(size=(4, 6)); x = rng.random((4, 6))
+p = 1 / (1 + np.exp(-l))
+check(bce_with_logits(l, x), -(x * np.log(p) + (1 - x) * np.log(1 - p)), "moderate logits")
+```
+```python
+# no overflow or log(0)
+check(bce_with_logits(np.array([800.0, -800.0]), np.array([1.0, 0.0])), np.array([0.0, 0.0]), "confident and right")
+check(bce_with_logits(np.array([800.0]), np.array([0.0])), np.array([800.0]), "confident and wrong")
+```
+```python
+# the hand example: recon 20 plus KL 0.443
+mu = np.array([[0.5, 0.0]]); logvar = np.array([[0.0, np.log(0.25)]])
+x = np.ones((1, 20)); logits = np.full((1, 20), -np.log(np.e - 1))   # BCE of 1 per pixel
+total, recon, kl = vae_loss(x, logits, mu, logvar)
+check(round(recon, 6), 20.0, "recon")
+check(round(kl, 3), 0.443, "kl")
+check(round(total, 3), 20.443, "total")
+```
+@hint
+Use `np.maximum(logits, 0) - logits * x + np.log1p(np.exp(-np.abs(logits)))`. Batch size is `len(x)`.
+@solution
+```python
+import numpy as np
+
+def bce_with_logits(logits, x):
+    return np.maximum(logits, 0) - logits * x + np.log1p(np.exp(-np.abs(logits)))
+
+def vae_loss(x, logits, mu, logvar):
+    n = len(x)
+    recon = float(bce_with_logits(logits, x).sum() / n)
+    kl = float(0.5 * (mu ** 2 + np.exp(logvar) - 1 - logvar).sum() / n)
+    return recon + kl, recon, kl
+```

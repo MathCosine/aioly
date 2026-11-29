@@ -1,0 +1,154 @@
+@ref 23.1
+- Encoder $f_\phi: \mathbb{R}^d \to \mathbb{R}^k$, decoder $g_\theta: \mathbb{R}^k \to \mathbb{R}^d$; minimize $\lVert\mathbf{x} - g_\theta(f_\phi(\mathbf{x}))\rVert^2$. Undercomplete $k < d$ → must compress.
+- **Linear AE = PCA:** optimal $DE$ = projection onto the top-$k$ principal subspace; error = sum of discarded eigenvalues (Eckart–Young). Any basis of the subspace works.
+- Denoising AE: corrupted input, clean target. Plain AE codes don't fill a known region → random codes decode to garbage.
+
+@ref 23.2
+- Model: $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)$, $\mathbf{x} \sim p_\theta(\mathbf{x}\mid\mathbf{z})$. Encoder $q_\phi(\mathbf{z}\mid\mathbf{x}) = \mathcal{N}(\boldsymbol\mu_\phi(\mathbf{x}), \operatorname{diag}\boldsymbol\sigma_\phi^2(\mathbf{x}))$.
+- **ELBO:** $\log p_\theta(\mathbf{x}) \ge E_q[\log p_\theta(\mathbf{x}\mid\mathbf{z})] - \operatorname{KL}(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z}))$; gap $= \operatorname{KL}(q\,\|\,p_\theta(\mathbf{z}\mid\mathbf{x})) \ge 0$.
+- **KL:** $\operatorname{KL}(\mathcal{N}(\mu, \sigma^2)\,\|\,\mathcal{N}(0, 1)) = \tfrac12(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$, summed over coordinates.
+- **Reparameterization:** $\mathbf{z} = \boldsymbol\mu + \boldsymbol\sigma\odot\boldsymbol\varepsilon$, $\boldsymbol\varepsilon \sim \mathcal{N}(\mathbf{0}, I)$ → backprop through one sample, unbiased.
+- Bernoulli decoder: recon = BCE with logits; Gaussian decoder: squared error. Encoder outputs $\log\sigma^2$.
+- Generate: decode $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)$. Smooth latent space (interpolation). Blurry samples. $\beta$-VAE ($\beta > 1$): disentangled, worse reconstruction. Stable Diffusion's compressor.
+
+```python
+z = mu + torch.exp(0.5 * logvar) * torch.randn_like(mu)
+recon = F.binary_cross_entropy_with_logits(logits, x, reduction="sum") / len(x)
+kl = 0.5 * (mu**2 + logvar.exp() - 1 - logvar).sum() / len(x)
+loss = recon + kl
+```
+
+@ex 23-a 23.1 A linear autoencoder is PCA
+Centred 3-D data with covariance eigenvalues $9$, $4$, $1$ (principal directions $\mathbf{v}_1, \mathbf{v}_2, \mathbf{v}_3$).
+
+```diagram
+p = Plot(xlim=(0.4, 3.6), ylim=(0, 10), w=320, h=210, xlabel="principal direction", ylabel="variance", xticks=[(1, "v1"), (2, "v2"), (3, "v3")], yticks=[0, 4, 9])
+for i, (v, c) in enumerate([(9, "hl2"), (4, "hl"), (1, "hl")]):
+    p.region([(i + 0.7, 0), (i + 1.3, 0), (i + 1.3, v), (i + 0.7, v)], c)
+emit(p, "With k = 1, the code keeps v1 (dark); the error is the variance of the others.")
+```
+@step
+A linear autoencoder with $k = 1$ is trained to the optimum. Average squared reconstruction error?
+?num 5
+@show
+It projects onto $\mathbf{v}_1$ and loses $4 + 1 = 5$.
+@step
+With $k = 2$?
+?num 1
+@show
+Only $\mathbf{v}_3$'s variance is lost.
+@step
+Fraction of the total variance kept with $k = 2$? (Three decimals.)
+?num 0.929
+@show
+$13/14 \approx 0.929$.
+@step
+The trained encoder $E$ ($2\times3$) has rows that are not $\mathbf{v}_1, \mathbf{v}_2$. Is something wrong?
+?pick
+- [x] No: any basis of $\operatorname{span}(\mathbf{v}_1, \mathbf{v}_2)$ gives the same $DE$ and the same loss
+- [ ] Yes: training failed
+- [ ] Yes: the data were not centred
+@show
+$D M^{-1}\cdot ME = DE$ for any invertible $M$. PCA picks the orthonormal, variance-sorted basis.
+@wrap
+- Linear AE error = discarded eigenvalues; subspace unique, basis not.
+
+@ex 23-b 23.2 The KL term in closed form
+One latent coordinate with $\mu = 1$, $\sigma = 0.5$.
+@step
+$\sigma^2$?
+?num 0.25
+@show
+$0.5^2 = 0.25$.
+@step
+$\log\sigma^2$? (Three decimals.)
+?num -1.386
+@show
+$\ln 0.25 = -2\ln2 \approx -1.386$.
+@step
+$\operatorname{KL} = \tfrac12(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$? (Three decimals.)
+?num 0.818
+@show
+$\tfrac12(1 + 0.25 - 1 + 1.386) \approx 0.818$; a Monte Carlo average of $\log q - \log p$ agrees.
+
+```diagram
+p = Plot(xlim=(0, 3), ylim=(0, 2), w=380, h=220, xlabel="σ", ylabel="KL (µ = 0)", xticks=[0, 0.5, 1, 2, 3], yticks=[0, 1, 2])
+p.curve(lambda s: 0.5 * (s * s - 1 - math.log(s * s)), xr=(0.2, 3))
+p.points([(1, 0)], "pt2")
+p.text(1.05, 0.15, "minimum at σ = 1")
+emit(p, "The variance part of the KL: shrinking σ toward 0 costs −log σ, growing it costs about σ²/2.")
+```
+@step
+Keep $\mu = 1$ but set $\sigma = 1$. New KL?
+?num 0.5
+@show
+$\tfrac12\mu^2$. The mean part and the variance part add.
+@step
+Which code costs **zero** KL, and why is that useless for reconstruction?
+?pick
+- [x] $\mu = 0$, $\sigma = 1$ for every $\mathbf{x}$: the code is then the same distribution for all inputs and carries no information
+- [ ] $\mu = 0$, $\sigma = 0$: it is too precise
+- [ ] Any code with $\sigma = 1$
+@show
+The ELBO balances information in the code (better reconstruction) against KL cost.
+@wrap
+- Per coordinate $\tfrac12(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$; zero only at the prior.
+
+@ex 23-c 23.2 The reparameterization trick
+$\mu = 1.5$, $\sigma = 0.8$, $h(z) = z^2$. One noise draw $\varepsilon = 0.5$.
+@step
+$z = \mu + \sigma\varepsilon$?
+?num 1.9
+@show
+$1.5 + 0.4 = 1.9$.
+@step
+One-sample gradient $\partial h/\partial\mu = 2z$?
+?num 3.8
+@show
+Chain rule: $\partial z/\partial\mu = 1$.
+@step
+One-sample gradient $\partial h/\partial\sigma = 2z\,\varepsilon$?
+?num 1.9
+@show
+$\partial z/\partial\sigma = \varepsilon$: $2\cdot1.9\cdot0.5 = 1.9$.
+@step
+Exact gradients of $E[z^2] = \mu^2 + \sigma^2$ are $(2\mu, 2\sigma)$. Exact $\partial/\partial\sigma$?
+?num 1.6
+@show
+Single samples scatter around $(3, 1.6)$; averaging many gives about $(2.994, 1.590)$, as in the book.
+
+```diagram
+nodes = {"mu": (50, 30, "µ"), "sig": (50, 110, "σ"), "eps": (50, 190, "ε ~ N(0,1)", "leaf"), "z": (250, 110, "z = µ + σε", "nodehl"), "h": (420, 110, "h(z)")}
+emit(Graph(nodes, [("mu", "z"), ("sig", "z"), ("eps", "z"), ("z", "h")], w=480, h=215), "The randomness enters as an input; µ and σ reach h through ordinary operations.")
+```
+@wrap
+- Sample $\varepsilon$, compute $z$ deterministically, backprop as usual.
+
+@ex 23-d 23.2 One VAE loss by hand
+A VAE with a 2-D latent space. For one image, the encoder gives $\boldsymbol\mu = (0.5, 0)$ and $\log\boldsymbol\sigma^2 = (0, \ln0.25)$; the reconstruction term (BCE summed over pixels) is $20.0$.
+@step
+KL of coordinate 1 ($\mu = 0.5$, $\sigma^2 = 1$)? (Three decimals.)
+?num 0.125
+@show
+$\tfrac12(0.25 + 1 - 1 - 0) = 0.125$.
+@step
+KL of coordinate 2 ($\mu = 0$, $\sigma^2 = 0.25$)? (Three decimals.)
+?num 0.318
+@show
+$\tfrac12(0 + 0.25 - 1 + 1.386) \approx 0.318$.
+@step
+Negative ELBO (the loss) for this image? (Two decimals.)
+?num 20.44
+@show
+$20.0 + 0.125 + 0.318 \approx 20.44$.
+@step
+To generate a **new** image after training, you:
+?pick
+- [x] Draw $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)$, decode, and apply a sigmoid to the logits
+- [ ] Encode a random image
+- [ ] Draw $\mathbf{z} \sim \mathcal{N}(\boldsymbol\mu, \boldsymbol\sigma^2)$ for this image's encoding
+- [ ] Run the encoder on noise
+@show
+The KL term made the codes fill the prior's region, so prior samples decode to plausible images.
+@wrap
+- Loss = reconstruction + KL; generation uses only the decoder and the prior.
