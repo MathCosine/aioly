@@ -1641,6 +1641,735 @@
     draw();
   };
 
+  // ---- least squares by Householder QR (ridge via extra rows)
+  function lstsq(A, b, lam = 0) {
+    const n = A[0].length;
+    const M = A.map((r, i) => [...r, b[i]]);
+    if (lam > 0) for (let j = 0; j < n; j++) { const r = Array(n + 1).fill(0); r[j] = Math.sqrt(lam); M.push(r); }
+    const m = M.length;
+    for (let k = 0; k < n; k++) {
+      let s = 0;
+      for (let i = k; i < m; i++) s += M[i][k] * M[i][k];
+      const nrm = Math.sqrt(s);
+      if (nrm < 1e-300) continue;
+      const alpha = M[k][k] > 0 ? -nrm : nrm;
+      const v = Array(m).fill(0);
+      v[k] = M[k][k] - alpha;
+      for (let i = k + 1; i < m; i++) v[i] = M[i][k];
+      const vv = v.reduce((a, x) => a + x * x, 0);
+      if (vv < 1e-300) continue;
+      for (let j = k; j <= n; j++) {
+        let d = 0;
+        for (let i = k; i < m; i++) d += v[i] * M[i][j];
+        const f = (2 * d) / vv;
+        for (let i = k; i < m; i++) M[i][j] -= f * v[i];
+      }
+    }
+    const w = Array(n).fill(0);
+    for (let k = n - 1; k >= 0; k--) {
+      let s = M[k][n];
+      for (let j = k + 1; j < n; j++) s -= M[k][j] * w[j];
+      w[k] = Math.abs(M[k][k]) > 1e-14 ? s / M[k][k] : 0;
+    }
+    return w;
+  }
+
+  // ---- underfitting, overfitting and variance with polynomial features
+  W.polyfit = (root, p) => {
+    let deg = p.deg != null ? p.deg : 3, llam = p.llam != null ? p.llam : -12, seed = 2, many = !!p.many;
+    const n = p.n || 20;
+    const truth = (x) => Math.sin(2 * Math.PI * x);
+    const sample = (s, m) => { const u = mulberry(s), g = gaussFrom(u); const xs = [], ys = []; for (let i = 0; i < m; i++) { const x = u(); xs.push(x); ys.push(truth(x) + 0.25 * g()); } return [xs, ys]; };
+    const test = sample(999, 400);
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    // Plane keeps equal scales, so draw x in [0, 1] stretched to [0, 6]
+    const S = 6, P0 = Plane(host, { xlim: [0, S], ylim: [-2, 2], w: 420, grid: false, label: "Polynomial fits to noisy samples" });
+    const gr = P0.svg.querySelector(".wgrid");
+    for (const x of [0.25, 0.5, 0.75]) svgEl("line", { x1: P0.X(S * x), x2: P0.X(S * x), y1: 0, y2: P0.H, class: "wgl" }, gr);
+    for (const y of [-1, 0, 1]) svgEl("line", { x1: 0, x2: P0.W, y1: P0.Y(y), y2: P0.Y(y), class: y ? "wgl" : "wax" }, gr);
+    const P = { clear: () => P0.clear(), path: (pts, c) => P0.path(pts.map(([x, y]) => [S * x, y]), c), dot: ([x, y], c, r) => P0.dot([S * x, y], c, r) };
+    const sd = slider("degree", 0, 15, 1, deg, (v) => { deg = v; draw(); }, (v) => String(v));
+    const sl = slider(tex("\\lambda"), -12, 1, 0.5, llam, (v) => { llam = v; draw(); }, (v) => (v <= -11.9 ? "0" : `10<sup>${num(v, 1)}</sup>`));
+    [sd, sl].forEach((x) => x.el.classList.add("wsl-wide"));
+    const row = div("wbtns");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New training set" });
+    again.onclick = () => { seed++; draw(); };
+    row.append(again);
+    const tg = div("wtog", `<label><input type="checkbox"${many ? " checked" : ""}> Show fits from 12 other training sets</label>`);
+    tg.querySelector("input").onchange = (e) => { many = e.target.checked; draw(); };
+    const read = div("wread");
+    side.append(sd.el, sl.el, row, tg, read);
+    const feats = (x) => { const r = []; for (let k = 0; k <= deg; k++) r.push((2 * x - 1) ** k); return r; };
+    const fit = (xs, ys) => lstsq(xs.map(feats), ys, llam <= -11.9 ? 0 : 10 ** llam);
+    const pred = (w, x) => feats(x).reduce((s, f, k) => s + f * w[k], 0);
+    const mse = (w, [xs, ys]) => xs.reduce((s, x, i) => s + (pred(w, x) - ys[i]) ** 2, 0) / xs.length;
+    const curve = (w) => { const pts = []; for (let k = 0; k <= 200; k++) { const x = k / 200; pts.push([x, clamp(pred(w, x), -3, 3)]); } return pts; };
+    function draw() {
+      P.clear();
+      const tr = sample(seed, n);
+      if (many) for (let s = 0; s < 12; s++) P.path(curve(fit(...sample(100 + s * 7 + seed, n))), "wfaint");
+      const ts = []; for (let k = 0; k <= 100; k++) ts.push([k / 100, truth(k / 100)]);
+      P.path(ts, "wtruth");
+      const w = fit(...tr);
+      P.path(curve(w), "wfit");
+      tr[0].forEach((x, i) => P.dot([x, tr[1][i]], "wdot d2", 3.5));
+      const a = mse(w, tr), b = mse(w, test);
+      read.innerHTML = `<table class="wtab"><tr><td>training MSE</td><td>${tex(num(a, 4))}</td></tr><tr><td>test MSE (400 new points)</td><td>${tex(b > 1e4 ? b.toExponential(1).replace(/e\+?(\d+)/, "\\times 10^{$1}") : num(b, 4))}</td></tr><tr><td>noise floor ${tex("\\sigma^2")}</td><td>${tex("0.0625")}</td></tr></table>
+        <div class="wmsg ${b > 1 ? "bad" : b < 0.1 ? "ok" : "warn"}">${deg <= 1 || (deg === 2 && b >= 0.1) ? "Underfitting: too rigid to follow the curve (high bias)." : b < 0.1 ? "A good fit: test error close to the noise floor." : deg >= 4 ? "Overfitting: the curve chases the training points and swings between them (high variance). Try a little ridge penalty." : "Close, but this training set pulls the curve away from the truth. Try a new training set."} ${many ? "The faint curves are fits to other training sets: their spread is the variance, and the distance of their average from the dashed truth is the bias." : ""}</div>`;
+    }
+    draw();
+  };
+
+  // ---- regularization paths for ridge and lasso
+  W.regpath = (root, p) => {
+    const d = 6, n = 60, wtrue = [3, -2, 1.5, 0, 0, 0];
+    const u = mulberry(11), g = gaussFrom(u);
+    const X = [], y = [];
+    for (let i = 0; i < n; i++) { const r = []; for (let j = 0; j < d; j++) r.push(g()); X.push(r); y.push(r.reduce((s, v, j) => s + v * wtrue[j], 0) + 0.8 * g()); }
+    // standardize columns, centre y
+    for (let j = 0; j < d; j++) { const m = X.reduce((s, r) => s + r[j], 0) / n, sdv = Math.sqrt(X.reduce((s, r) => s + (r[j] - m) ** 2, 0) / n); X.forEach((r) => (r[j] = (r[j] - m) / sdv)); }
+    const ym = y.reduce((a, b) => a + b, 0) / n; for (let i = 0; i < n; i++) y[i] -= ym;
+    const ridge = (lam) => lstsq(X, y, lam * n);
+    const lasso = (alpha) => { // coordinate descent on (1/2n)||Xw - y||^2 + alpha ||w||_1
+      const w = Array(d).fill(0), r = y.slice();
+      for (let it = 0; it < 200; it++) for (let j = 0; j < d; j++) {
+        let rho = 0; for (let i = 0; i < n; i++) rho += X[i][j] * (r[i] + X[i][j] * w[j]);
+        rho /= n;
+        const nw = Math.sign(rho) * Math.max(Math.abs(rho) - alpha, 0);
+        if (nw !== w[j]) { for (let i = 0; i < n; i++) r[i] -= X[i][j] * (nw - w[j]); w[j] = nw; }
+      }
+      return w;
+    };
+    let kind = p.kind || "lasso", la = -1;
+    root.classList.add("w-blocks");
+    const pre = buttons([["lasso", "lasso"], ["ridge", "ridge"]], (k) => { kind = k; setPressed(pre, k); draw(); }, "wpre");
+    setPressed(pre, kind);
+    const sl = slider(tex("\\log_{10}\\lambda"), -3, 1.5, 0.05, la, (v) => { la = v; draw(); }, (v) => num(v, 2));
+    sl.el.classList.add("wsl-wide");
+    const host = div("wclt"), read = div("wread");
+    root.append(pre, sl.el, host, read);
+    const grid = []; for (let t = -3; t <= 1.5001; t += 0.05) grid.push(t);
+    const paths = { lasso: grid.map((t) => lasso(10 ** t)), ridge: grid.map((t) => ridge(10 ** t)) };
+    const cols = ["var(--accent)", "var(--d3)", "var(--ok)", "var(--text-3)", "var(--text-3)", "var(--text-3)"];
+    function draw() {
+      host.textContent = "";
+      const C = chartBox(host, [-3, 1.5], [-2.6, 3.4], 520, 240);
+      svgEl("line", { x1: C.X(-3), x2: C.X(1.5), y1: C.Y(0), y2: C.Y(0), class: "wax" }, C.layer);
+      for (let j = 0; j < d; j++) svgEl("path", { d: grid.map((t, i) => `${i ? "L" : "M"}${C.X(t).toFixed(1)},${C.Y(paths[kind][i][j]).toFixed(1)}`).join(""), style: `fill:none;stroke:${cols[j]};stroke-width:2${j >= 3 ? ";stroke-dasharray:4 3" : ""}` }, C.layer);
+      svgEl("line", { x1: C.X(la), x2: C.X(la), y1: C.Y(-2.6), y2: C.Y(3.4), class: "wl-d" }, C.layer);
+      for (const t of [-3, -2, -1, 0, 1]) { const tx = svgEl("text", { x: C.X(t), y: C.h - 6, class: "wtx sm", "text-anchor": "middle" }, C.layer); tx.textContent = `1e${t}`; }
+      for (const v of [-2, 0, 2]) { const tx = svgEl("text", { x: 30, y: C.Y(v) + 4, class: "wtx sm", "text-anchor": "end" }, C.layer); tx.textContent = v ? String(v).replace("-", "−") : "0"; }
+      const w = kind === "lasso" ? lasso(10 ** la) : ridge(10 ** la);
+      const zeros = w.filter((x) => Math.abs(x) < 1e-9).length;
+      read.innerHTML = `<div class="wkey"><span class="k1"></span>${tex("w_1")} (true 3) <span class="k3"></span>${tex("w_2")} (true −2) <span class="k2"></span>${tex("w_3")} (true 1.5); grey dashed: three irrelevant features (true 0)</div>
+        <div>Coefficients at the dashed line: ${tex(vec(w, 2))}.</div>
+        <div class="wmsg">${kind === "lasso" ? `Lasso: ${zeros} of 6 weights are exactly zero. As ${tex("\\lambda")} grows the irrelevant features drop out first, then the weak ones.` : "Ridge: every weight shrinks smoothly toward zero, but none becomes exactly zero."}</div>`;
+    }
+    draw();
+  };
+
+  // ---- decision regions: logistic regression against k-nearest neighbours
+  W.classify = (root, p) => {
+    let method = p.method || "logistic", k = p.k || 15, seed = 3;
+    const ntr = 200, G = 48, lim = 4;
+    const blobs = (s, n) => { const u = mulberry(s), g = gaussFrom(u), X = [], y = []; for (let i = 0; i < n; i++) { const c = u() < 0.5 ? 0 : 1, m = c ? 1 : -1; X.push([g() + m, g() + m]); y.push(c); } return [X, y]; };
+    const test = blobs(4242, 1000);
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const P = Plane(host, { xlim: [-lim, lim], ylim: [-lim, lim], step: 1, label: "Decision regions of two classifiers" });
+    // the regions are a G x G bitmap, painted on a canvas and shown as an SVG image
+    const img = svgEl("image", { x: 0, y: 0, width: P.W, height: P.H, preserveAspectRatio: "none" }, P.svg); P.svg.insertBefore(img, P.layer);
+    const cv = document.createElement("canvas"); cv.width = cv.height = G;
+    const ctx2 = cv.getContext("2d");
+    const cw = (2 * lim) / G, centres = [];
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) centres.push([-lim + (i + 0.5) * cw, lim - (j + 0.5) * cw]);   // row j from the top
+    const pre = buttons([["logistic", "logistic regression"], ["knn", "k-nearest neighbours"]], (m) => { method = m; setPressed(pre, m); draw(); }, "wpre");
+    setPressed(pre, method);
+    const sk = slider(tex("k"), 1, 199, 1, k, (v) => { k = v; draw(); }, (v) => String(v));
+    sk.el.classList.add("wsl-wide");
+    const row = div("wbtns");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New training set" });
+    again.onclick = () => { seed++; refit(); draw(); };
+    row.append(again);
+    const read = div("wread");
+    side.append(pre, sk.el, row, read);
+    let tr, wlog, order = {};
+    const sig = (t) => 1 / (1 + Math.exp(-t));
+    function logistic([X, y]) { // Newton's method (IRLS) on w1, w2, b, with a tiny ridge
+      let w = [0, 0, 0];
+      for (let it = 0; it < 25; it++) {
+        const g = [0, 0, 0], H = [[1e-6, 0, 0], [0, 1e-6, 0], [0, 0, 1e-6]];
+        X.forEach((x, i) => { const f = [x[0], x[1], 1], pr = sig(f[0] * w[0] + f[1] * w[1] + w[2]), s = pr * (1 - pr); for (let a = 0; a < 3; a++) { g[a] += (pr - y[i]) * f[a]; for (let b = 0; b < 3; b++) H[a][b] += s * f[a] * f[b]; } });
+        const step = lstsq(H, g);
+        w = w.map((v, a) => v - step[a]);
+        if (Math.hypot(...step) < 1e-10) break;
+      }
+      return w;
+    }
+    const sortedNbrs = (Q, X) => Q.map((q) => X.map((x, i) => [(x[0] - q[0]) ** 2 + (x[1] - q[1]) ** 2, i]).sort((a, b) => a[0] - b[0]).map((t) => t[1]));
+    function refit() {
+      tr = blobs(seed, ntr);
+      wlog = logistic(tr);
+      order = { grid: sortedNbrs(centres, tr[0]), test: sortedNbrs(test[0], tr[0]), train: sortedNbrs(tr[0], tr[0]) };
+    }
+    const vote = (nb) => { let s = 0; for (let t = 0; t < k; t++) s += tr[1][nb[t]]; return s / k; };
+    const plog = (x) => sig(wlog[0] * x[0] + wlog[1] * x[1] + wlog[2]);
+    const acc = (probs, y) => probs.reduce((s, q, i) => s + ((q > 0.5 ? 1 : 0) === y[i] ? 1 : 0), 0) / y.length;
+    function draw() {
+      sk.el.style.display = method === "knn" ? "" : "none";
+      const score = method === "knn" ? (i, set) => vote(order[set][i]) : (i, set) => plog(set === "grid" ? centres[i] : set === "test" ? test[0][i] : tr[0][i]);
+      const cs = getComputedStyle(root), c1 = cs.getPropertyValue("--accent").trim() || "#2f5fd0", c0 = cs.getPropertyValue("--d3").trim() || "#d17a26";
+      ctx2.clearRect(0, 0, G, G);
+      centres.forEach((_, i) => { const q = score(i, "grid"); ctx2.globalAlpha = 0.1 + 0.32 * Math.abs(2 * q - 1); ctx2.fillStyle = q > 0.5 ? c1 : c0; ctx2.fillRect(i % G, Math.floor(i / G), 1, 1); });
+      img.setAttribute("href", cv.toDataURL());
+      img.style.imageRendering = method === "knn" ? "pixelated" : "auto";
+      P.clear();
+      if (method === "logistic") {
+        const [a, b, c] = wlog, pts = [];
+        if (Math.abs(b) > 1e-9) pts.push([-lim, (-c - a * -lim) / b], [lim, (-c - a * lim) / b]); else pts.push([-c / a, -lim], [-c / a, lim]);
+        P.path(pts, "wl-d");
+      }
+      tr[0].forEach((x, i) => P.dot(x, tr[1][i] ? "wdot wpt1" : "wdot d2 wpt0", 3.2));
+      const at = acc(tr[0].map((_, i) => score(i, "train")), tr[1]), ae = acc(test[0].map((_, i) => score(i, "test")), test[1]);
+      read.innerHTML = `<div class="wkey"><span class="k3"></span>class 0 <span class="k1"></span>class 1; the shading shows the predicted class, darker where the model is surer</div>
+        <table class="wtab"><tr><td>training accuracy</td><td>${tex(num(at, 3))}</td></tr><tr><td>test accuracy (1000 new points)</td><td>${tex(num(ae, 3))}</td></tr></table>
+        ${method === "logistic" ? `<div>${tex(`\\mathbf{w} = ${vec(wlog.slice(0, 2), 2)},\\ b = ${num(wlog[2], 2)}`)}; the dashed line is ${tex("\\mathbf{w}^\\top\\mathbf{x} + b = 0")}.</div>` : ""}
+        <div class="wmsg ${method === "knn" && k <= 3 ? "warn" : method === "knn" && k >= 150 ? "bad" : ""}">${method === "logistic" ? "A straight boundary: the best possible here, because the two classes are Gaussians with the same covariance (Problem 11.8)." : k === 1 ? "k = 1: every training point is its own nearest neighbour, so training accuracy is 1, and the boundary wraps around single points (high variance)." : k <= 3 ? "Very small k: a jagged boundary that follows individual points." : k >= 150 ? "Huge k: almost the whole training set votes, so the prediction is nearly always the majority class (high bias)." : "A moderate k smooths the boundary; compare the test accuracy with logistic regression."}</div>`;
+    }
+    refit(); draw();
+  };
+
+  // ---- thresholds, the confusion matrix and the ROC curve
+  const erf = (x) => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+  const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+  W.roc = (root, p) => {
+    let d = p.d != null ? p.d : 2, t = p.t != null ? p.t : 1, pi = p.pi || 0.5;
+    root.classList.add("w-blocks");
+    const sd = slider("separation", 0, 4, 0.05, d, (v) => { d = v; draw(); }, (v) => num(v, 2));
+    const st = slider("threshold", -3, 6, 0.05, t, (v) => { t = v; draw(); }, (v) => num(v, 2));
+    const sp = slider("positives", 0.01, 0.5, 0.01, pi, (v) => { pi = v; draw(); }, pct2);
+    [sd, st, sp].forEach((s) => s.el.classList.add("wsl-wide"));
+    const ctl = div("wroc-ctl"); ctl.append(sd.el, st.el, sp.el);
+    const pics = div("wroc-pics"), h1 = div("wclt"), h2 = div("wclt wroc-sq");
+    pics.append(h1, h2);
+    const read = div("wread");
+    root.append(ctl, pics, read);
+    const dens = (x, m) => Math.exp(-0.5 * (x - m) ** 2) / Math.sqrt(2 * Math.PI);
+    function draw() {
+      h1.textContent = ""; h2.textContent = "";
+      const A = chartBox(h1, [-3.5, 6.5], [0, 0.45], 420, 200);
+      const xs = []; for (let x = -3.5; x <= 6.5001; x += 0.05) xs.push(x);
+      const area = (m, cls) => { const r = xs.filter((x) => x >= t); if (r.length < 2) return; svgEl("path", { d: `M${A.X(r[0])},${A.Y(0)}` + r.map((x) => `L${A.X(x).toFixed(1)},${A.Y(dens(x, m)).toFixed(1)}`).join("") + `L${A.X(r[r.length - 1])},${A.Y(0)}Z`, class: cls }, A.layer); };
+      area(0, "wroc-fp"); area(d, "wroc-tp");
+      for (const [m, cls] of [[0, "wroc-c0"], [d, "wroc-c1"]]) svgEl("path", { d: xs.map((x, i) => `${i ? "L" : "M"}${A.X(x).toFixed(1)},${A.Y(dens(x, m)).toFixed(1)}`).join(""), class: cls }, A.layer);
+      svgEl("line", { x1: A.X(-3.5), x2: A.X(6.5), y1: A.Y(0), y2: A.Y(0), class: "wax" }, A.layer);
+      svgEl("line", { x1: A.X(t), x2: A.X(t), y1: A.Y(0), y2: A.Y(0.45), class: "wl-d" }, A.layer);
+      const lab = svgEl("text", { x: A.X(t) + 4, y: A.Y(0.42), class: "wtx sm" }, A.layer); lab.textContent = "predict positive →";
+      const tpr = 1 - Phi(t - d), fpr = 1 - Phi(t), auc = Phi(d / Math.SQRT2);
+      const B = chartBox(h2, [0, 1], [0, 1], 220, 220);
+      svgEl("path", { d: `M${B.X(0)},${B.Y(0)}L${B.X(1)},${B.Y(1)}`, class: "wl-d" }, B.layer);
+      const rp = []; for (let s = 7; s >= -4; s -= 0.05) rp.push([1 - Phi(s), 1 - Phi(s - d)]);
+      svgEl("path", { d: rp.map((q, i) => `${i ? "L" : "M"}${B.X(q[0]).toFixed(1)},${B.Y(q[1]).toFixed(1)}`).join(""), class: "wroc-curve" }, B.layer);
+      svgEl("rect", { x: B.X(0), y: B.Y(1), width: B.X(1) - B.X(0), height: B.Y(0) - B.Y(1), class: "wroc-box" }, B.layer);
+      svgEl("circle", { cx: B.X(fpr), cy: B.Y(tpr), r: 5, class: "wroc-pt" }, B.layer);
+      const e1 = svgEl("text", { x: B.X(0.5), y: B.h - 6, class: "wtx sm", "text-anchor": "middle" }, B.layer); e1.textContent = "false positive rate";
+      const yc = (B.Y(0) + B.Y(1)) / 2, e2 = svgEl("text", { x: 20, y: yc, class: "wtx sm", "text-anchor": "middle", transform: `rotate(-90 20 ${yc})` }, B.layer); e2.textContent = "true positive rate";
+      const N = 1000, P = Math.round(N * pi), Nn = N - P, TP = Math.round(P * tpr), FN = P - TP, FP = Math.round(Nn * fpr), TN = Nn - FP;
+      const prec = TP + FP ? TP / (TP + FP) : NaN, rec = P ? TP / P : NaN, f1 = prec + rec ? (2 * prec * rec) / (prec + rec) : NaN;
+      const f = (x) => (Number.isFinite(x) ? num(x, 3) : "\\text{undefined}");
+      read.innerHTML = `<div class="wkey"><span class="k3"></span>scores of negatives <span class="k1"></span>scores of positives; shaded: predicted positive</div>
+        <div class="wroc-out"><table class="wtab wcm"><tr><td></td><td>predicted 0</td><td>predicted 1</td></tr><tr><td>actual 0</td><td>TN ${TN}</td><td>FP ${FP}</td></tr><tr><td>actual 1</td><td>FN ${FN}</td><td>TP ${TP}</td></tr></table>
+        <table class="wtab"><tr><td>accuracy</td><td>${tex(f((TP + TN) / N))}</td></tr><tr><td>precision</td><td>${tex(f(prec))}</td></tr><tr><td>recall (TPR)</td><td>${tex(f(rec))}</td></tr><tr><td>${tex("F_1")}</td><td>${tex(f(f1))}</td></tr><tr><td>FPR</td><td>${tex(f(FP / Nn))}</td></tr><tr><td>AUC</td><td>${tex(num(auc, 3))}</td></tr></table></div>
+        <div class="wmsg">Expected counts for 1000 examples. Moving the threshold slides the dot along the ROC curve; the separation changes the curve itself (AUC ${tex(`= \\Phi(d/\\sqrt2)`)}). ${pi <= 0.05 ? "With rare positives, notice how many of the predicted positives are false, and how good the accuracy looks anyway." : "Make positives rare and watch precision and accuracy."}</div>`;
+    }
+    draw();
+  };
+
+  // ---- soft-margin SVM trained by SMO (maximal violating pair)
+  function smo(K, y, C, tol = 1e-4, maxit = 40000) {
+    const n = y.length, a = Array(n).fill(0), F = y.map((v) => -v);   // F_k = sum_l a_l y_l K_lk - y_k
+    for (let it = 0; it < maxit; it++) {
+      let i = -1, j = -1, m = -Infinity, M = Infinity;
+      for (let t = 0; t < n; t++) {
+        const up = (y[t] > 0 && a[t] < C) || (y[t] < 0 && a[t] > 0), low = (y[t] < 0 && a[t] < C) || (y[t] > 0 && a[t] > 0);
+        if (up && -F[t] > m) { m = -F[t]; i = t; }
+        if (low && -F[t] < M) { M = -F[t]; j = t; }
+      }
+      if (i < 0 || j < 0 || m - M < tol) break;
+      const eta = Math.max(K[i][i] + K[j][j] - 2 * K[i][j], 1e-12);
+      const L = y[i] !== y[j] ? Math.max(0, a[j] - a[i]) : Math.max(0, a[i] + a[j] - C);
+      const H = y[i] !== y[j] ? Math.min(C, C + a[j] - a[i]) : Math.min(C, a[i] + a[j]);
+      const aj = clamp(a[j] + (y[j] * (F[i] - F[j])) / eta, L, H), dj = aj - a[j], di = -y[i] * y[j] * dj;
+      a[j] = aj; a[i] += di;
+      for (let t = 0; t < n; t++) F[t] += y[i] * di * K[i][t] + y[j] * dj * K[j][t];
+    }
+    const eps = 1e-7 * C, free = [];
+    for (let t = 0; t < n; t++) if (a[t] > eps && a[t] < C - eps) free.push(-F[t]);
+    let b;
+    if (free.length) b = free.reduce((s, v) => s + v, 0) / free.length;
+    else { let lo = -Infinity, hi = Infinity; for (let t = 0; t < n; t++) { const up = (y[t] > 0 && a[t] < C) || (y[t] < 0 && a[t] > 0); if (up) lo = Math.max(lo, -F[t]); else hi = Math.min(hi, -F[t]); } b = Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : Number.isFinite(lo) ? lo : hi; }
+    return { a, b };
+  }
+  W.svm = (root, p) => {
+    let data = p.data || "clouds", kern = p.kernel || "linear", lc = p.logC != null ? p.logC : 0, lg = p.logGamma != null ? p.logGamma : 0, seed = 5;
+    const n = 80, G = 60;
+    const makeData = () => {
+      const u = mulberry(seed), g = gaussFrom(u), X = [], y = [];
+      if (data === "clouds") for (let i = 0; i < n; i++) { const c = u() < 0.5 ? 1 : -1; X.push([0.7 * g() + 1.5 * c, 0.7 * g() + 1.5 * c]); y.push(c); }
+      else {
+        for (let i = 0; i < n; i++) { const c = i % 2 ? 1 : -1, t = Math.PI * u(); X.push(c < 0 ? [Math.cos(t) + 0.2 * g(), Math.sin(t) + 0.2 * g()] : [1 - Math.cos(t) + 0.2 * g(), 0.5 - Math.sin(t) + 0.2 * g()]); y.push(c); }
+        for (let d = 0; d < 2; d++) { const m = X.reduce((s, r) => s + r[d], 0) / n, s = Math.sqrt(X.reduce((q, r) => q + (r[d] - m) ** 2, 0) / n); X.forEach((r) => (r[d] = (r[d] - m) / s)); }
+      }
+      return [X, y];
+    };
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const pd = buttons([["clouds", "two clouds"], ["moons", "moons"]], (k) => { data = k; setPressed(pd, k); setup(); }, "wpre");
+    const pk = buttons([["linear", "linear kernel"], ["rbf", "RBF kernel"]], (k) => { kern = k; setPressed(pk, k); fit(); }, "wpre");
+    setPressed(pd, data); setPressed(pk, kern);
+    const sc = slider(tex("C"), -2, 3, 0.1, lc, (v) => { lc = v; fit(); }, (v) => num(10 ** v, v < 0 ? 2 : 1));
+    const sg = slider(tex("\\gamma"), -1, 1.5, 0.05, lg, (v) => { lg = v; fit(); }, (v) => num(10 ** v, 2));
+    [sc, sg].forEach((s) => s.el.classList.add("wsl-wide"));
+    const row = div("wbtns");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New data" });
+    again.onclick = () => { seed++; setup(); };
+    row.append(again);
+    const read = div("wread");
+    side.append(pd, pk, sc.el, sg.el, row, read);
+    let P, img, cv, ctx2, X, y, K, centres;
+    const kf = (s, t) => (kern === "linear" ? s[0] * t[0] + s[1] * t[1] : Math.exp(-(10 ** lg) * ((s[0] - t[0]) ** 2 + (s[1] - t[1]) ** 2)));
+    function setup() {
+      host.textContent = "";
+      const lim = data === "clouds" ? 4 : 3;
+      P = Plane(host, { xlim: [-lim, lim], ylim: [-lim, lim], step: 1, label: "A soft-margin support vector machine" });
+      img = svgEl("image", { x: 0, y: 0, width: P.W, height: P.H, preserveAspectRatio: "none" }, P.svg); P.svg.insertBefore(img, P.layer);
+      cv = document.createElement("canvas"); cv.width = cv.height = G; ctx2 = cv.getContext("2d");
+      const cw = (2 * lim) / G; centres = [];
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) centres.push([-lim + (i + 0.5) * cw, lim - (j + 0.5) * cw]);
+      [X, y] = makeData();
+      fit();
+    }
+    function fit() {
+      sg.el.style.display = kern === "rbf" ? "" : "none";
+      const C = 10 ** lc;
+      K = X.map((s) => X.map((t) => kf(s, t)));
+      const { a, b } = smo(K, y, C);
+      const sv = a.map((v, i) => (v > 1e-7 * C ? i : -1)).filter((i) => i >= 0);
+      const f = (x) => sv.reduce((s, i) => s + a[i] * y[i] * kf(X[i], x), b);
+      const cs = getComputedStyle(root), c1 = cs.getPropertyValue("--accent").trim() || "#2f5fd0", c0 = cs.getPropertyValue("--d3").trim() || "#d17a26";
+      ctx2.clearRect(0, 0, G, G);
+      centres.forEach((c, i) => { const v = f(c); ctx2.globalAlpha = 0.1 + 0.25 * Math.min(1, Math.abs(v)); ctx2.fillStyle = v > 0 ? c1 : c0; ctx2.fillRect(i % G, Math.floor(i / G), 1, 1); });
+      img.setAttribute("href", cv.toDataURL());
+      P.clear();
+      contours(P, (u, v) => f([u, v]), [-1, 0, 1], (L) => (L ? "wsv-m" : "wsv-0"), 60);
+      X.forEach((x, i) => P.dot(x, y[i] > 0 ? "wdot wpt1" : "wdot d2 wpt0", 3.2));
+      sv.forEach((i) => svgEl("circle", { cx: P.X(X[i][0]), cy: P.Y(X[i][1]), r: 6.5, class: a[i] >= C * (1 - 1e-6) ? "wsv-ring bound" : "wsv-ring" }, P.layer));
+      const onM = sv.filter((i) => a[i] < C * (1 - 1e-6)).length, acc = X.filter((x, i) => f(x) * y[i] > 0).length / n;
+      let lin = "";
+      if (kern === "linear") { const w = [0, 1].map((d) => sv.reduce((s, i) => s + a[i] * y[i] * X[i][d], 0)); lin = `<div>${tex(`\\mathbf{w} = ${vec(w, 2)},\\ b = ${num(b, 2)}`)}, margin ${tex(`1/\\|\\mathbf{w}\\| = ${num(1 / Math.hypot(...w), 3)}`)}.</div>`; }
+      read.innerHTML = `<div class="wkey"><span class="k3"></span>${tex("y = -1")} <span class="k1"></span>${tex("y = +1")}; solid: ${tex("f(\\mathbf{x}) = 0")}, dashed: ${tex("f(\\mathbf{x}) = \\pm1")}</div>
+        <table class="wtab"><tr><td>support vectors</td><td>${sv.length} of ${n}</td></tr><tr><td>on the margin (${tex("0 < \\alpha_i < C")})</td><td>${onM}</td></tr><tr><td>inside or wrong side (${tex("\\alpha_i = C")}, dashed rings)</td><td>${sv.length - onM}</td></tr><tr><td>training accuracy</td><td>${tex(num(acc, 3))}</td></tr></table>${lin}
+        <div class="wmsg">${kern === "linear" && data === "moons" ? "A straight line cannot follow the moons. Switch to the RBF kernel." : kern === "rbf" && lg > 0.9 && lc > 1.5 ? "Large γ and large C: very local bumps, a boundary that wraps around single points, and near-perfect training accuracy. This is overfitting (Problem 12.8)." : lc < -0.5 ? "Small C: violations are cheap, so the margin is wide and many points become support vectors." : "Only the circled points determine the boundary; moving any other point slightly would not change it."}</div>`;
+    }
+    setup();
+  };
+
+  // ---- the hinge loss against the 0-1 and logistic losses
+  W.hinge = (root, p) => {
+    let m = p.m != null ? p.m : 0.5;
+    root.classList.add("w-blocks");
+    const sm = slider(`margin ${tex("m")}`, -2, 3, 0.05, m, (v) => { m = v; draw(); }, (v) => num(v, 2));
+    sm.el.classList.add("wsl-wide");
+    const host = div("wclt"), read = div("wread");
+    root.append(sm.el, host, read);
+    const L = { zo: (t) => (t <= 0 ? 1 : 0), hinge: (t) => Math.max(0, 1 - t), logi: (t) => Math.log2(1 + Math.exp(-t)) };
+    function draw() {
+      host.textContent = "";
+      const B = chartBox(host, [-2, 3], [0, 3.2], 520, 230);
+      const xs = []; for (let t = -2; t <= 3.0001; t += 0.02) xs.push(t);
+      svgEl("line", { x1: B.X(-2), x2: B.X(3), y1: B.Y(0), y2: B.Y(0), class: "wax" }, B.layer);
+      svgEl("line", { x1: B.X(0), x2: B.X(0), y1: B.Y(0), y2: B.Y(3.2), class: "wax" }, B.layer);
+      const line = (f, cls) => svgEl("path", { d: xs.map((t, i) => `${i ? "L" : "M"}${B.X(t).toFixed(1)},${B.Y(Math.min(f(t), 3.2)).toFixed(1)}`).join(""), class: cls }, B.layer);
+      svgEl("path", { d: `M${B.X(-2)},${B.Y(1)}L${B.X(0)},${B.Y(1)}M${B.X(0)},${B.Y(0)}L${B.X(3)},${B.Y(0)}`, class: "wloss zo" }, B.layer);
+      line(L.logi, "wloss lg"); line(L.hinge, "wloss hg");
+      svgEl("line", { x1: B.X(m), x2: B.X(m), y1: B.Y(0), y2: B.Y(3.2), class: "wl-d" }, B.layer);
+      for (const [f, c] of [[L.hinge, "wdot"], [L.logi, "wdot d3"]]) svgEl("circle", { cx: B.X(m), cy: B.Y(Math.min(f(m), 3.2)), r: 4.5, class: c }, B.layer);
+      for (const t of [-2, -1, 0, 1, 2, 3]) { const e = svgEl("text", { x: B.X(t), y: B.h - 6, class: "wtx sm", "text-anchor": "middle" }, B.layer); e.textContent = String(t).replace("-", "−"); }
+      for (const v of [1, 2, 3]) { const e = svgEl("text", { x: 30, y: B.Y(v) + 4, class: "wtx sm", "text-anchor": "end" }, B.layer); e.textContent = String(v); }
+      read.innerHTML = `<div class="wkey"><span class="k1"></span>hinge ${tex("\\max(0, 1 - m)")} <span class="k2"></span>logistic ${tex("\\log_2(1 + e^{-m})")} <span class="kp"></span>0–1 loss ${tex("\\mathbb{1}[m \\le 0]")}</div>
+        <table class="wtab"><tr><td>hinge</td><td>${tex(num(L.hinge(m), 3))}</td></tr><tr><td>logistic</td><td>${tex(num(L.logi(m), 3))}</td></tr><tr><td>0–1</td><td>${tex(String(L.zo(m)))}</td></tr></table>
+        <div class="wmsg">${m >= 1 ? "Margin at least 1: the hinge loss is exactly zero, so this point does not affect the SVM at all. The logistic loss is small but never zero." : m > 0 ? "Correct, but inside the margin: the hinge loss still charges for it." : "Misclassified: both surrogate losses grow linearly as the margin gets more negative."}</div>`;
+    }
+    draw();
+  };
+
+  // ---- is it a kernel? Gram matrices and their eigenvalues
+  function jacobiEig(A0) {
+    const n = A0.length, A = A0.map((r) => r.slice());
+    for (let sweep = 0; sweep < 60; sweep++) {
+      let off = 0;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2;
+      if (off < 1e-22) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-300) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+      }
+    }
+    return A.map((r, i) => r[i]).sort((a, b) => a - b);
+  }
+  const KERNELS = {
+    lin: { name: "x·z", tex: "\\mathbf{x}^\\top\\mathbf{z}", f: (a, b) => a[0] * b[0] + a[1] * b[1], ok: true },
+    poly: { name: "(x·z + 1)²", tex: "(\\mathbf{x}^\\top\\mathbf{z} + 1)^2", f: (a, b) => (a[0] * b[0] + a[1] * b[1] + 1) ** 2, ok: true },
+    rbf: { name: "RBF", tex: "e^{-\\|\\mathbf{x} - \\mathbf{z}\\|^2}", f: (a, b) => Math.exp(-((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)), ok: true },
+    cos: { name: "cosine", tex: "\\frac{\\mathbf{x}^\\top\\mathbf{z}}{\\|\\mathbf{x}\\|\\,\\|\\mathbf{z}\\|}", f: (a, b) => (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b)), ok: true },
+    dist: { name: "‖x − z‖", tex: "\\|\\mathbf{x} - \\mathbf{z}\\|", f: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), ok: false },
+    m1: { name: "x·z − 1", tex: "\\mathbf{x}^\\top\\mathbf{z} - 1", f: (a, b) => a[0] * b[0] + a[1] * b[1] - 1, ok: false },
+    tanh: { name: "tanh(x·z − 1)", tex: "\\tanh(\\mathbf{x}^\\top\\mathbf{z} - 1)", f: (a, b) => Math.tanh(a[0] * b[0] + a[1] * b[1] - 1), ok: false },
+  };
+  W.kernel = (root, p) => {
+    let key = p.kernel || "rbf", seed = 1;
+    const npts = 5;
+    root.classList.add("w-blocks");
+    const pre = buttons(Object.entries(KERNELS).map(([k, v]) => [k, v.name]), (k) => { key = k; setPressed(pre, k); draw(); }, "wpre");
+    setPressed(pre, key);
+    const row = div("wbtns");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New points" });
+    again.onclick = () => { seed++; draw(); };
+    row.append(again);
+    const out = div("wread");
+    root.append(pre, row, out);
+    function draw() {
+      const u = mulberry(seed * 977), g = gaussFrom(u), pts = [];
+      for (let i = 0; i < npts; i++) pts.push([g(), g()]);
+      const k = KERNELS[key], Kx = pts.map((a) => pts.map((b) => k.f(a, b)));
+      const ev = jacobiEig(Kx), psd = ev[0] > -1e-9;
+      const cell = (v) => { const a = Math.min(1, Math.abs(v) / 2.5); return `<td style="background:color-mix(in srgb, var(${v < 0 ? "--d3" : "--accent"}) ${Math.round(35 * a)}%, transparent)">${num(v, 2)}</td>`; };
+      out.innerHTML = `<div>${tex(`k(\\mathbf{x}, \\mathbf{z}) = ${k.tex}`)} on ${npts} random points ${tex("\\mathbf{x}_i \\in \\mathbb{R}^2")}. The Gram matrix ${tex("K_{ij} = k(\\mathbf{x}_i, \\mathbf{x}_j)")}:</div>
+        <div class="wgram-wrap"><table class="wgram">${Kx.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</table></div>
+        <div>Eigenvalues: ${tex(ev.map((v) => num(Math.abs(v) < 5e-10 ? 0 : v, 3)).join(",\\ "))}</div>
+        <div class="wmsg ${psd ? "ok" : "bad"}">${psd ? (k.ok ? "All eigenvalues are nonnegative: positive semidefinite, as every Gram matrix of a valid kernel must be." : "PSD for these points, but that proves nothing: try new points. One bad Gram matrix is enough to show a kernel is invalid.") : `A negative eigenvalue: this Gram matrix is not PSD, so ${tex(k.tex)} is <b>not</b> a valid kernel.${key === "dist" ? " Its diagonal is all zeros, so already a 2 × 2 minor has determinant −‖x − z‖² < 0." : key === "m1" ? " Even simpler: k(0, 0) = −1 is a negative diagonal entry." : ""}`}</div>`;
+    }
+    draw();
+  };
+
+  // ---- one split of a decision tree: impurity decrease for every threshold
+  const IMP = {
+    gini: { name: "Gini", f: (p) => 1 - p * p - (1 - p) * (1 - p) },
+    ent: { name: "entropy", f: (p) => (p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p)) },
+    mis: { name: "misclassification", f: (p) => 1 - Math.max(p, 1 - p) },
+  };
+  W.split = (root, p) => {
+    let feat = 0, imp = p.imp || "gini", t = p.t != null ? p.t : 0.5;
+    const u = mulberry(21), g = gaussFrom(u), X = [], y = [];
+    for (let i = 0; i < 40; i++) { const c = i % 2; const pt = c ? [1.1 + 0.9 * g(), 0.6 + 1.1 * g()] : [-0.6 + 0.9 * g(), -0.2 + 1.1 * g()]; X.push(pt.map((v) => clamp(v, -2.9, 2.9))); y.push(c); }
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const P = Plane(host, { xlim: [-3, 3], ylim: [-3, 3], step: 1, label: "One split of a decision tree" });
+    const pf = buttons([["0", "split on x₁"], ["1", "split on x₂"]], (k) => { feat = +k; setPressed(pf, k); draw(); }, "wpre");
+    const pi = buttons(Object.entries(IMP).map(([k, v]) => [k, v.name]), (k) => { imp = k; setPressed(pi, k); draw(); }, "wpre");
+    setPressed(pf, "0"); setPressed(pi, imp);
+    const st = slider("threshold", -3, 3, 0.02, t, (v) => { t = v; draw(); }, (v) => num(v, 2));
+    st.el.classList.add("wsl-wide");
+    const best = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "Jump to the best split" });
+    const row = div("wbtns"); row.append(best);
+    const ch = div("wclt"), read = div("wread");
+    side.append(pf, pi, st.el, row, ch, read);
+    const stats = (thr) => {
+      const L = [0, 0], R = [0, 0];
+      X.forEach((x, i) => (x[feat] <= thr ? L : R)[y[i]]++);
+      const nL = L[0] + L[1], nR = R[0] + R[1], n = nL + nR, f = IMP[imp].f;
+      const parent = f(20 / 40), iL = nL ? f(L[1] / nL) : 0, iR = nR ? f(R[1] / nR) : 0;
+      return { L, R, nL, nR, parent, iL, iR, gain: parent - (nL / n) * iL - (nR / n) * iR };
+    };
+    const cands = () => { const v = [...new Set(X.map((x) => x[feat]))].sort((a, b) => a - b); return v.slice(1).map((b, i) => (v[i] + b) / 2); };
+    best.onclick = () => { let bt = 0, bg = -1; for (const c of cands()) { const s = stats(c); if (s.gain > bg + 1e-12) { bg = s.gain; bt = c; } } t = bt; st.set(bt); draw(); };
+    function draw() {
+      P.clear();
+      const s = stats(t);
+      const rect = (x0, y0, x1, y1, cls) => svgEl("rect", { x: P.X(x0), y: P.Y(y1), width: P.X(x1) - P.X(x0), height: P.Y(y0) - P.Y(y1), class: cls }, P.layer);
+      if (feat === 0) { rect(-3, -3, t, 3, "wside-l"); rect(t, -3, 3, 3, "wside-r"); P.path([[t, -3], [t, 3]], "wsplit"); }
+      else { rect(-3, -3, 3, t, "wside-l"); rect(-3, t, 3, 3, "wside-r"); P.path([[-3, t], [3, t]], "wsplit"); }
+      X.forEach((x, i) => P.dot(x, y[i] ? "wdot wpt1" : "wdot d2 wpt0", 4));
+      ch.textContent = "";
+      const C = chartBox(ch, [-3, 3], [0, 0.6], 320, 130);
+      const xs = []; for (let v = -3; v <= 3.0001; v += 0.02) xs.push(v);
+      svgEl("path", { d: xs.map((v, i) => `${i ? "L" : "M"}${C.X(v).toFixed(1)},${C.Y(Math.max(0, stats(v).gain)).toFixed(1)}`).join(""), class: "wfit" }, C.layer);
+      svgEl("line", { x1: C.X(-3), x2: C.X(3), y1: C.Y(0), y2: C.Y(0), class: "wax" }, C.layer);
+      svgEl("circle", { cx: C.X(t), cy: C.Y(Math.max(0, s.gain)), r: 4.5, class: "wdot" }, C.layer);
+      const lab = svgEl("text", { x: C.X(-2.9), y: C.Y(0.55), class: "wtx sm" }, C.layer); lab.textContent = "impurity decrease Δ for every threshold";
+      const f3 = (v) => num(v, 3);
+      read.innerHTML = `<table class="wtab"><tr><td>parent (20, 20)</td><td>${tex(f3(s.parent))}</td></tr><tr><td>left (${s.L[1]} blue, ${s.L[0]} orange)</td><td>${tex(f3(s.iL))}</td></tr><tr><td>right (${s.R[1]} blue, ${s.R[0]} orange)</td><td>${tex(f3(s.iR))}</td></tr><tr><td>${tex("\\Delta = I_{\\text{parent}} - \\tfrac{n_L}{n}I_L - \\tfrac{n_R}{n}I_R")}</td><td>${tex(f3(s.gain))}</td></tr></table>`;
+    }
+    draw();
+  };
+
+  // ---- CART trees and random forests on two moons
+  function growTree(X, y, idx, depth, maxDepth, rnd) {
+    let n1 = 0; for (const i of idx) n1 += y[i];
+    const pr = n1 / idx.length;
+    if (pr === 0 || pr === 1 || (maxDepth != null && depth >= maxDepth) || idx.length < 2) return { leaf: pr };
+    let best = null;
+    const feats = rnd ? [rnd() < 0.5 ? 0 : 1] : [0, 1];
+    for (const f of feats) {
+      const s = idx.slice().sort((a, b) => X[a][f] - X[b][f]);
+      let l1 = 0;
+      for (let k = 0; k < s.length - 1; k++) {
+        l1 += y[s[k]];
+        if (X[s[k + 1]][f] === X[s[k]][f]) continue;
+        const nl = k + 1, nr = s.length - nl, r1 = n1 - l1, pl = l1 / nl, pr2 = r1 / nr;
+        const w = (nl * (1 - pl * pl - (1 - pl) ** 2) + nr * (1 - pr2 * pr2 - (1 - pr2) ** 2)) / s.length;
+        if (!best || w < best.w - 1e-12) best = { w, f, t: (X[s[k]][f] + X[s[k + 1]][f]) / 2 };
+      }
+    }
+    if (!best) return { leaf: pr };
+    const L = idx.filter((i) => X[i][best.f] <= best.t), R = idx.filter((i) => X[i][best.f] > best.t);
+    return { f: best.f, t: best.t, l: growTree(X, y, L, depth + 1, maxDepth, rnd), r: growTree(X, y, R, depth + 1, maxDepth, rnd) };
+  }
+  const treeProb = (nd, x) => { while (nd.leaf == null) nd = x[nd.f] <= nd.t ? nd.l : nd.r; return nd.leaf; };
+  const treeLeaves = (nd) => (nd.leaf != null ? 1 : treeLeaves(nd.l) + treeLeaves(nd.r));
+  function moons(seed, n, noise) {
+    const u = mulberry(seed), g = gaussFrom(u), X = [], y = [];
+    for (let i = 0; i < n; i++) { const c = i % 2, t = Math.PI * u(); X.push(c ? [1 - Math.cos(t) + noise * g(), 0.5 - Math.sin(t) + noise * g()] : [Math.cos(t) + noise * g(), Math.sin(t) + noise * g()]); y.push(c); }
+    return [X, y];
+  }
+  W.forest = (root, p) => {
+    let mode = p.mode || "tree", depth = p.depth != null ? p.depth : 3, B = p.trees || 50, seed = 2;
+    const G = 64, xl = [-1.6, 2.6], yl = [-1.3, 1.7], test = moons(777, 1000, 0.3);
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const P = Plane(host, { xlim: xl, ylim: yl, w: 420, grid: false, label: "Decision trees and a random forest" });
+    const img = svgEl("image", { x: 0, y: 0, width: P.W, height: P.H, preserveAspectRatio: "none" }, P.svg); P.svg.insertBefore(img, P.layer);
+    const cv = document.createElement("canvas"); cv.width = G; cv.height = G; const c2 = cv.getContext("2d");
+    const pm = buttons([["tree", "one tree"], ["forest", "random forest"]], (k) => { mode = k; setPressed(pm, k); draw(); }, "wpre");
+    setPressed(pm, mode);
+    const sd = slider("depth", 1, 12, 1, depth, (v) => { depth = v; draw(); }, (v) => (v >= 12 ? "none" : String(v)));
+    const sb = slider("trees", 1, 100, 1, B, (v) => { B = v; draw(); }, (v) => String(v));
+    [sd, sb].forEach((s) => s.el.classList.add("wsl-wide"));
+    const row = div("wbtns");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New training set" });
+    again.onclick = () => { seed++; draw(); };
+    row.append(again);
+    const read = div("wread");
+    side.append(pm, sd.el, sb.el, row, read);
+    function draw() {
+      sb.el.style.display = mode === "forest" ? "" : "none";
+      const [X, y] = moons(seed, 150, 0.3), md = depth >= 12 ? null : depth;
+      let trees;
+      if (mode === "tree") trees = [growTree(X, y, X.map((_, i) => i), 0, md, null)];
+      else { const r = mulberry(seed * 31 + 7); trees = []; for (let b = 0; b < B; b++) { const idx = X.map(() => Math.floor(r() * X.length)); trees.push(growTree(X, y, idx, 0, md, r)); } }
+      const prob = (x) => trees.reduce((s, t) => s + treeProb(t, x), 0) / trees.length;
+      const cs = getComputedStyle(root), c1 = cs.getPropertyValue("--accent").trim() || "#2f5fd0", c0 = cs.getPropertyValue("--d3").trim() || "#d17a26";
+      c2.clearRect(0, 0, G, G);
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+        const q = prob([xl[0] + ((i + 0.5) / G) * (xl[1] - xl[0]), yl[1] - ((j + 0.5) / G) * (yl[1] - yl[0])]);
+        c2.globalAlpha = 0.1 + 0.32 * Math.abs(2 * q - 1); c2.fillStyle = q > 0.5 ? c1 : c0; c2.fillRect(i, j, 1, 1);
+      }
+      img.setAttribute("href", cv.toDataURL());
+      img.style.imageRendering = mode === "tree" ? "pixelated" : "auto";
+      P.clear();
+      X.forEach((x, i) => P.dot(x, y[i] ? "wdot wpt1" : "wdot d2 wpt0", 3));
+      const acc = (S) => S[0].filter((x, i) => (prob(x) > 0.5 ? 1 : 0) === S[1][i]).length / S[0].length;
+      const at = acc([X, y]), ae = acc(test);
+      read.innerHTML = `<table class="wtab"><tr><td>training accuracy</td><td>${tex(num(at, 3))}</td></tr><tr><td>test accuracy (1000 new points)</td><td>${tex(num(ae, 3))}</td></tr><tr><td>${mode === "tree" ? "leaves" : "average leaves per tree"}</td><td>${num(trees.reduce((s, t) => s + treeLeaves(t), 0) / trees.length, 1)}</td></tr></table>
+        <div class="wmsg">${mode === "tree" ? (md == null || md >= 8 ? "No useful depth limit: the tree carves tiny boxes around single points, reaching (nearly) perfect training accuracy. Press New training set and watch the whole picture change: high variance." : md <= 2 ? "A shallow tree: a few axis-aligned boxes, too coarse for the moons (underfitting)." : "Each split tests one feature against a threshold, so every region is an axis-aligned box.") : `${B} trees, each grown on a bootstrap sample and choosing a random feature at each split. Their average is smoother than any single tree${B < 5 ? "; add more trees" : ", and more trees never hurt, they only stop helping"}.`}</div>`;
+    }
+    draw();
+  };
+
+  // ---- gradient boosting with small regression trees
+  function regTree(x, r, idx, depth) {
+    const m = idx.reduce((s, i) => s + r[i], 0) / idx.length;
+    if (depth === 0 || idx.length < 2) return { v: m };
+    const s = idx.slice().sort((a, b) => x[a] - x[b]);
+    let tot = 0, tot2 = 0; for (const i of s) { tot += r[i]; tot2 += r[i] * r[i]; }
+    let best = null, ls = 0, ls2 = 0;
+    for (let k = 0; k < s.length - 1; k++) {
+      ls += r[s[k]]; ls2 += r[s[k]] ** 2;
+      if (x[s[k + 1]] === x[s[k]]) continue;
+      const nl = k + 1, nr = s.length - nl, sse = ls2 - (ls * ls) / nl + (tot2 - ls2) - ((tot - ls) ** 2) / nr;
+      if (!best || sse < best.sse) best = { sse, t: (x[s[k]] + x[s[k + 1]]) / 2 };
+    }
+    if (!best) return { v: m };
+    return { t: best.t, l: regTree(x, r, s.filter((i) => x[i] <= best.t), depth - 1), r: regTree(x, r, s.filter((i) => x[i] > best.t), depth - 1) };
+  }
+  const regPred = (nd, v) => { while (nd.v == null) nd = v <= nd.t ? nd.l : nd.r; return nd.v; };
+  W.boost = (root, p) => {
+    let M = p.m != null ? p.m : 10, eta = p.eta || 0.1, dep = p.depth || 2;
+    const u = mulberry(5), g = gaussFrom(u), n = 100;
+    const x = Array.from({ length: n }, () => u()).sort((a, b) => a - b), yv = x.map((v) => Math.sin(2 * Math.PI * v) + 0.2 * g());
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const S = 6, P0 = Plane(host, { xlim: [0, S], ylim: [-2, 2], w: 420, grid: false, label: "Gradient boosting" });
+    const gr = P0.svg.querySelector(".wgrid");
+    for (const v of [-1, 0, 1]) svgEl("line", { x1: 0, x2: P0.W, y1: P0.Y(v), y2: P0.Y(v), class: v ? "wgl" : "wax" }, gr);
+    const sm = slider("trees", 0, 200, 1, M, (v) => { M = v; draw(); }, (v) => String(v));
+    const se = slider(tex("\\eta"), 0.02, 1, 0.01, eta, (v) => { eta = v; fitAll(); draw(); }, (v) => num(v, 2));
+    const sdp = slider("depth", 1, 4, 1, dep, (v) => { dep = v; fitAll(); draw(); }, (v) => String(v));
+    [sm, se, sdp].forEach((s) => s.el.classList.add("wsl-wide"));
+    const tg = div("wtog", `<label><input type="checkbox" checked> Show residuals (what the next tree fits)</label>`);
+    let showR = true; tg.querySelector("input").onchange = (e) => { showR = e.target.checked; draw(); };
+    const read = div("wread");
+    side.append(sm.el, se.el, sdp.el, tg, read);
+    const grid = Array.from({ length: 241 }, (_, k) => k / 240);
+    let trees = [], base = 0;
+    function fitAll() {
+      base = yv.reduce((s, v) => s + v, 0) / n; trees = [];
+      const F = Array(n).fill(base), idx = x.map((_, i) => i);
+      for (let m = 0; m < 200; m++) { const r = yv.map((v, i) => v - F[i]), t = regTree(x, r, idx, dep); trees.push(t); for (let i = 0; i < n; i++) F[i] += eta * regPred(t, x[i]); }
+    }
+    const Fat = (v, m) => { let s = base; for (let k = 0; k < m; k++) s += eta * regPred(trees[k], v); return s; };
+    function draw() {
+      P0.clear();
+      const pts = (f) => grid.map((v) => [S * v, clamp(f(v), -2.2, 2.2)]);
+      P0.path(pts((v) => Math.sin(2 * Math.PI * v)), "wtruth");
+      const F = x.map((v) => Fat(v, M));
+      if (showR) x.forEach((v, i) => P0.path([[S * v, F[i]], [S * v, yv[i]]], "wresid"));
+      x.forEach((v, i) => P0.dot([S * v, yv[i]], "wdot d2", 2.8));
+      P0.path(pts((v) => Fat(v, M)), "wfit");
+      if (M > 0 && M <= 200) { const last = trees[M - 1]; P0.path(pts((v) => eta * regPred(last, v)), "wlast"); }
+      const mse = F.reduce((s, f, i) => s + (yv[i] - f) ** 2, 0) / n;
+      read.innerHTML = `<div class="wkey"><span class="k1"></span>ensemble ${tex("F")} after ${M} trees <span class="k2"></span>the last tree's step ${tex("\\eta h")} <span class="kp"></span>truth ${tex("\\sin 2\\pi x")}</div>
+        <table class="wtab"><tr><td>training MSE</td><td>${tex(num(mse, 4))}</td></tr><tr><td>noise floor ${tex("\\sigma^2")}</td><td>${tex("0.04")}</td></tr></table>
+        <div class="wmsg">${M === 0 ? "Zero trees: the prediction is the mean of the targets. The grey lines are the residuals the first tree will fit." : eta >= 0.7 && M > 60 ? "A large learning rate and many trees: the fit starts chasing the noise. Smaller steps need more trees but generalize better." : M < 15 ? "Each tree is a crude staircase, and each one only adds a fraction η of it. Add more trees." : "Every tree fits the current residuals, so the ensemble keeps correcting what it has not yet explained."}</div>`;
+    }
+    fitAll(); draw();
+  };
+
+  // ---- Lloyd's algorithm, one half-step at a time
+  const KCOL = ["--accent", "--d3", "--ok", "--bad", "--t-fn", "--warn"];
+  W.kmeans = (root, p) => {
+    let data = p.data || "blobs", k = p.k || 3, seed = 1, init = 0;
+    const G = 64, lim = 5;
+    const makeData = () => {
+      const u = mulberry(seed), g = gaussFrom(u), X = [];
+      if (data === "blobs") { const cs = [[-2.2, -1.5], [2, -1.6], [0, 2.3]]; for (const c of cs) for (let i = 0; i < 60; i++) X.push([c[0] + 0.8 * g(), c[1] + 0.8 * g()]); }
+      else if (data === "stretched") { for (const c of [-1.3, 1.3]) for (let i = 0; i < 90; i++) X.push([3.2 * g(), c + 0.35 * g()]); }
+      else { for (let i = 0; i < 180; i++) { const r = i % 2 ? 3.6 : 1.2, t = 2 * Math.PI * u(); X.push([r * Math.cos(t) + 0.2 * g(), r * Math.sin(t) + 0.2 * g()]); } }
+      return X;
+    };
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const P = Plane(host, { xlim: [-lim, lim], ylim: [-lim, lim], step: 1, label: "k-means clustering" });
+    const img = svgEl("image", { x: 0, y: 0, width: P.W, height: P.H, preserveAspectRatio: "none" }, P.svg); P.svg.insertBefore(img, P.layer);
+    const cv = document.createElement("canvas"); cv.width = cv.height = G; const c2 = cv.getContext("2d");
+    const pd = buttons([["blobs", "three blobs"], ["stretched", "two long clusters"], ["rings", "two rings"]], (key) => { data = key; setPressed(pd, key); X = makeData(); restart(); }, "wpre");
+    setPressed(pd, data);
+    const sk = slider(tex("k"), 1, 6, 1, k, (v) => { k = v; restart(); }, (v) => String(v));
+    sk.el.classList.add("wsl-wide");
+    const row = div("wbtns");
+    const mk = (t, f) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: t }); b.onclick = f; row.append(b); return b; };
+    const stepB = mk("Step", () => { step(); draw(); });
+    mk("Run to the end", () => { for (let i = 0; i < 200 && !done; i++) step(); draw(); });
+    mk("New start", () => { init++; restart(); });
+    const ch = div("wclt"), read = div("wread");
+    side.append(pd, sk.el, row, ch, read);
+    let X = makeData(), C, lab, phase, hist, done;
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const J = () => X.reduce((s, x, i) => s + d2(x, C[lab[i]]), 0);
+    function restart() {   // k-means++ initialization
+      const r = mulberry(1000 + 97 * init + seed);
+      C = [X[Math.floor(r() * X.length)].slice()];
+      while (C.length < k) {
+        const w = X.map((x) => Math.min(...C.map((c) => d2(x, c)))), tot = w.reduce((a, b) => a + b, 0);
+        let t = r() * tot, i = 0; while (i < X.length - 1 && t > w[i]) { t -= w[i]; i++; }
+        C.push(X[i].slice());
+      }
+      lab = null; phase = "assign"; hist = []; done = false;
+      draw();
+    }
+    function step() {
+      if (done) return;
+      if (phase === "assign") {
+        const nl = X.map((x) => { let b = 0; C.forEach((c, j) => { if (d2(x, c) < d2(x, C[b])) b = j; }); return b; });
+        const same = lab && nl.every((v, i) => v === lab[i]);
+        lab = nl; hist.push(J()); phase = "update";
+        if (same) done = true;
+      } else {
+        C = C.map((c, j) => { const S = X.filter((_, i) => lab[i] === j); return S.length ? [S.reduce((s, x) => s + x[0], 0) / S.length, S.reduce((s, x) => s + x[1], 0) / S.length] : c; });
+        hist.push(J()); phase = "assign";
+      }
+    }
+    function draw() {
+      const cs = getComputedStyle(root), col = KCOL.map((v) => cs.getPropertyValue(v).trim() || "#888");
+      c2.clearRect(0, 0, G, G); c2.globalAlpha = 0.16;
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+        const q = [-lim + ((i + 0.5) / G) * 2 * lim, lim - ((j + 0.5) / G) * 2 * lim];
+        let b = 0; C.forEach((c, t) => { if (d2(q, c) < d2(q, C[b])) b = t; });
+        c2.fillStyle = col[b]; c2.fillRect(i, j, 1, 1);
+      }
+      img.setAttribute("href", cv.toDataURL());
+      P.clear();
+      X.forEach((x, i) => { const d = P.dot(x, "wdot wkm", 3); d.style.fill = lab ? col[lab[i]] : "var(--text-3)"; });
+      C.forEach((c, j) => { const s = 7, x = P.X(c[0]), y = P.Y(c[1]); svgEl("path", { d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, class: "wkm-c", style: `stroke:${col[j]}` }, P.layer); });
+      ch.textContent = "";
+      if (hist.length) {
+        const top = Math.max(...hist), C2 = chartBox(ch, [0, Math.max(hist.length - 1, 1)], [0, top * 1.05], 320, 120);
+        svgEl("path", { d: hist.map((v, i) => `${i ? "L" : "M"}${C2.X(i).toFixed(1)},${C2.Y(v).toFixed(1)}`).join(""), class: "wfit" }, C2.layer);
+        hist.forEach((v, i) => svgEl("circle", { cx: C2.X(i), cy: C2.Y(v), r: 2.5, class: "wdot" }, C2.layer));
+        const t = svgEl("text", { x: C2.X(0) + 4, y: 14, class: "wtx sm" }, C2.layer); t.textContent = "objective J after each step";
+      }
+      stepB.textContent = done ? "Converged" : phase === "assign" ? "Step: assign points" : "Step: move centres";
+      stepB.disabled = done;
+      read.innerHTML = `<div>${lab ? `${tex(`J = ${num(J(), 1)}`)} after ${hist.length} half-steps.` : "Crosses: the starting centres, chosen by k-means++. Shading: the region each centre would claim."}</div>
+        <div class="wmsg ${done ? "ok" : ""}">${done ? (data === "rings" ? "Converged, but to a split of the plane into halves, not the two rings: k-means only finds compact, roughly round clusters." : data === "stretched" && k === 2 ? "Converged. With long, thin clusters the answer depends heavily on the start; often k-means cuts across them. Try New start." : "Converged: an assignment step changed nothing. J never went up (Theorem 14.4), but different starts can end in different local minima.") : "Each assignment step and each update step can only lower J."}</div>`;
+    }
+    restart();
+  };
+
+  // ---- PCA: the direction of maximum variance is the direction of minimum error
+  W.pca = (root, p) => {
+    let th = p.theta != null ? p.theta : 100, seed = 3, showPC = false;
+    const n = 120;
+    const make = () => {
+      const u = mulberry(seed), g = gaussFrom(u), a = (32 * Math.PI) / 180, X = [];
+      for (let i = 0; i < n; i++) { const s = 1.6 * g(), t = 0.6 * g(); X.push([s * Math.cos(a) - t * Math.sin(a), s * Math.sin(a) + t * Math.cos(a)]); }
+      const m = [0, 1].map((d) => X.reduce((s, x) => s + x[d], 0) / n);
+      return X.map((x) => [x[0] - m[0], x[1] - m[1]]);
+    };
+    let X = make();
+    const host = div("wfig-plane"), side = div("wside");
+    root.append(host, side);
+    const P = Plane(host, { xlim: [-5, 5], ylim: [-4, 4], w: 400, step: 1, label: "Projections onto a direction" });
+    const sth = slider(tex("\\theta"), 0, 180, 1, th, (v) => { th = v; draw(); }, (v) => `${v}°`);
+    sth.el.classList.add("wsl-wide");
+    const row = div("wbtns");
+    const snap = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "Snap to the first principal direction" });
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "New data" });
+    row.append(snap, again);
+    const tg = div("wtog", `<label><input type="checkbox"> Show both principal directions (length ${"2√λ"})</label>`);
+    tg.querySelector("input").onchange = (e) => { showPC = e.target.checked; draw(); };
+    const ch = div("wclt"), read = div("wread");
+    side.append(sth.el, row, tg, ch, read);
+    const cov = () => { let a = 0, b = 0, c = 0; X.forEach(([x, y]) => { a += x * x; b += x * y; c += y * y; }); return [[a / (n - 1), b / (n - 1)], [b / (n - 1), c / (n - 1)]]; };
+    const eig = (C) => { const [[a, b], [, c]] = C, m = (a + c) / 2, r = Math.hypot((a - c) / 2, b), l1 = m + r, l2 = m - r; const ang = Math.atan2(l1 - a, b || 1e-12); return { l1, l2, ang }; };
+    snap.onclick = () => { const e = eig(cov()); th = Math.round((((e.ang * 180) / Math.PI) % 180 + 180) % 180); sth.set(th); draw(); };
+    again.onclick = () => { seed++; X = make(); draw(); };
+    function draw() {
+      const C = cov(), e = eig(C), t = (th * Math.PI) / 180, v = [Math.cos(t), Math.sin(t)];
+      const varv = v[0] * v[0] * C[0][0] + 2 * v[0] * v[1] * C[0][1] + v[1] * v[1] * C[1][1], tot = C[0][0] + C[1][1];
+      P.clear();
+      P.path([[-6 * v[0], -6 * v[1]], [6 * v[0], 6 * v[1]]], "wpca-line");
+      X.forEach((x) => { const s = x[0] * v[0] + x[1] * v[1], q = [s * v[0], s * v[1]]; P.path([x, q], "wresid"); });
+      X.forEach((x) => P.dot(x, "wdot d2", 2.8));
+      X.forEach((x) => { const s = x[0] * v[0] + x[1] * v[1]; P.dot([s * v[0], s * v[1]], "wdot", 2.2); });
+      if (showPC) for (const [l, a, cls] of [[e.l1, e.ang, "a1"], [e.l2, e.ang + Math.PI / 2, "a2"]]) P.arrow([0, 0], [2 * Math.sqrt(l) * Math.cos(a), 2 * Math.sqrt(l) * Math.sin(a)], cls);
+      ch.textContent = "";
+      const B = chartBox(ch, [0, 180], [0, e.l1 * 1.15], 320, 120), angs = []; for (let a = 0; a <= 180; a += 2) angs.push(a);
+      const vv = (a) => { const r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return c * c * C[0][0] + 2 * c * s * C[0][1] + s * s * C[1][1]; };
+      svgEl("path", { d: angs.map((a, i) => `${i ? "L" : "M"}${B.X(a).toFixed(1)},${B.Y(vv(a)).toFixed(1)}`).join(""), class: "wfit" }, B.layer);
+      svgEl("path", { d: angs.map((a, i) => `${i ? "L" : "M"}${B.X(a).toFixed(1)},${B.Y(tot - vv(a)).toFixed(1)}`).join(""), class: "wroc-c0" }, B.layer);
+      svgEl("circle", { cx: B.X(th), cy: B.Y(varv), r: 4, class: "wdot" }, B.layer);
+      svgEl("circle", { cx: B.X(th), cy: B.Y(tot - varv), r: 4, class: "wdot d2" }, B.layer);
+      read.innerHTML = `<div class="wkey"><span class="k1"></span>variance kept ${tex("\\mathbf{v}^\\top C\\mathbf{v}")} <span class="k3"></span>variance lost, against ${tex("\\theta")}</div>
+        <table class="wtab"><tr><td>variance along ${tex("\\mathbf{v}")}</td><td>${tex(num(varv, 3))}</td></tr><tr><td>variance lost (in the residuals)</td><td>${tex(num(tot - varv, 3))}</td></tr><tr><td>total ${tex("\\operatorname{tr}C = \\lambda_1 + \\lambda_2")}</td><td>${tex(num(tot, 3))}</td></tr><tr><td>${tex("\\lambda_1,\\ \\lambda_2")}</td><td>${tex(`${num(e.l1, 3)},\\ ${num(e.l2, 3)}`)}</td></tr></table>
+        <div class="wmsg ${Math.abs(varv - e.l1) < 0.005 * e.l1 ? "ok" : ""}">${Math.abs(varv - e.l1) < 0.005 * e.l1 ? "The first principal direction: the most variance kept and, because kept + lost is fixed, the least error lost (Theorem 14.6)." : "Rotate the line. Kept and lost always add up to the total variance, so the same angle maximizes one and minimizes the other."}</div>`;
+    }
+    draw();
+  };
+
   // ---- mount
   window.AIO_W = {
     mount(el, ctx) {

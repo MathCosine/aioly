@@ -1,0 +1,604 @@
+@intro
+:::start
+**Before you start.** Chapters 6, 9 and 11.
+
+**In this chapter you will**
+- derive the maximum-margin classifier and the hinge loss;
+- derive the SVM dual and identify support vectors;
+- use the kernel trick, and prove that kernels are valid or invalid.
+:::
+
+Logistic regression finds *a* separating hyperplane; the support vector machine finds the *best* one, the one with the widest margin. The SVM is a beautiful case study in everything Part I built: geometry gives the margin, convex optimization gives the training problem, duality reveals that only a few "support vectors" matter, and positive semidefinite matrices make the *kernel trick* possible, letting a linear method learn nonlinear boundaries. Proving that a function is a valid kernel is a classic contest task, and this chapter gives you the tools.
+
+Throughout, labels are $y_i \in \{-1, +1\}$ and the classifier is $\hat y = \operatorname{sign}(\mathbf{w}^\top\mathbf{x} + b)$.
+
+@sec 12.1 The maximum-margin classifier
+:::proposition 12.1 Distance to a hyperplane
+The distance from a point $\mathbf{x}_0$ to the hyperplane $\{\mathbf{x} : \mathbf{w}^\top\mathbf{x} + b = 0\}$ is $\dfrac{\vert\mathbf{w}^\top\mathbf{x}_0 + b\vert}{\|\mathbf{w}\|}$.
+:::
+
+:::proof
+The vector $\mathbf{w}$ is normal to the hyperplane, since for two points on it, $\mathbf{w}^\top(\mathbf{x}_1 - \mathbf{x}_2) = 0$. The closest point is $\mathbf{x}_0 - t\mathbf{w}$ for the $t$ that puts it on the hyperplane: $\mathbf{w}^\top(\mathbf{x}_0 - t\mathbf{w}) + b = 0$ gives $t = (\mathbf{w}^\top\mathbf{x}_0 + b)/\|\mathbf{w}\|^2$, and the distance is $\vert t\vert\,\|\mathbf{w}\| = \vert\mathbf{w}^\top\mathbf{x}_0 + b\vert/\|\mathbf{w}\|$.
+:::
+
+Check the formula against the closest point itself:
+
+```python
+import numpy as np
+w, b = np.array([3.0, 4.0]), -5.0
+x0 = np.array([4.0, 2.0])
+t = (w @ x0 + b) / (w @ w)
+closest = x0 - t * w
+print(closest, round(w @ closest + b, 12))                # on the hyperplane
+print(round(np.linalg.norm(x0 - closest), 12), abs(w @ x0 + b) / np.linalg.norm(w))
+```
+```output
+[ 2.2 -0.4] 0.0
+3.0 3.0
+```
+
+If the hyperplane separates the data, then $y_i(\mathbf{w}^\top\mathbf{x}_i + b) > 0$ for all $i$, and the distance from the hyperplane to the closest point, the **margin**, is $\min_iy_i(\mathbf{w}^\top\mathbf{x}_i + b)/\|\mathbf{w}\|$. Rescaling $(\mathbf{w}, b)$ by a positive constant changes neither the hyperplane nor the margin, so we may fix the scale by requiring $\min_iy_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$. The margin is then $1/\|\mathbf{w}\|$, and maximizing it is the same as minimizing $\frac12\|\mathbf{w}\|^2$:
+
+:::definition 12.2 Hard-margin SVM
+$$\min_{\mathbf{w},b}\ \tfrac12\|\mathbf{w}\|^2 \quad\text{subject to}\quad y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1 \quad (i = 1, \dots, n).$$
+:::
+
+This is a convex *quadratic program*: a convex quadratic objective with linear constraints. Why prefer a wide margin? A boundary far from all training points is robust to small perturbations of the data, and wide margins come with better generalization guarantees.
+
+:::check
+What is the distance from $(3, 4)$ to the line $x_1 + x_2 - 1 = 0$? (Three decimals.)
+?num 4.243 0.002
+---
+$\vert 3 + 4 - 1\vert/\|(1, 1)\| = 6/\sqrt2 = 3\sqrt2 \approx 4.243$.
+:::
+
+@sec 12.2 The soft margin and the hinge loss
+Real data are rarely separable. The **soft-margin SVM** lets point $i$ violate the margin by a *slack* $\xi_i \ge 0$, at a price:
+$$\min_{\mathbf{w},b,\boldsymbol\xi}\ \tfrac12\|\mathbf{w}\|^2 + C\sum_{i=1}^n\xi_i \quad\text{subject to}\quad y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1 - \xi_i,\quad \xi_i \ge 0. \tag{12.1}$$
+The hyperparameter $C > 0$ trades margin width against violations: large $C$ punishes violations heavily (low bias, high variance), small $C$ prefers a wide margin (high bias, low variance).
+
+:::proposition 12.3 Hinge-loss form
+Problem (12.1) is equivalent to the unconstrained problem
+$$\min_{\mathbf{w},b}\ \tfrac12\|\mathbf{w}\|^2 + C\sum_{i=1}^n\max\left(0,\ 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b)\right).$$
+:::
+
+:::proof
+For fixed $(\mathbf{w}, b)$, the constraints say $\xi_i \ge 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b)$ and $\xi_i \ge 0$, and the objective wants each $\xi_i$ as small as possible, so the optimal slack is $\xi_i = \max(0, 1 - y_i(\mathbf{w}^\top\mathbf{x}_i + b))$. Substituting gives the unconstrained form.
+:::
+
+So the SVM is regularized empirical risk minimization with the **hinge loss** $\max(0, 1 - m)$ of the margin $m = y(\mathbf{w}^\top\mathbf{x} + b)$. Compare it with the logistic loss $\log(1 + e^{-m})$ of Problem 7.3: both are convex upper bounds (up to scaling) on the 0–1 loss $\mathbb{1}[m \le 0]$, but the hinge loss is *exactly zero* once $m \ge 1$. Points classified correctly with room to spare contribute nothing, which is the origin of sparsity in the dual.
+
+```widget hinge
+{"m": 0.5,
+ "caption": "Three losses as functions of the margin m = y(wᵀx + b). The logistic loss is drawn in base 2, so that it equals 1 at m = 0 like the other two."}
+```
+
+The hinge loss is convex but not differentiable at $m = 1$; using any subgradient there (we use 0) gives a simple training method:
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+
+def svm_subgradient(X, y, C=1.0, lr=0.01, num_epochs=2000):
+    """Minimize 0.5||w||^2 + C * sum(hinge) by full-batch subgradient descent."""
+    n, d = X.shape
+    w, b = np.zeros(d), 0.0
+    for _ in range(num_epochs):
+        margins = y * (X @ w + b)
+        active = margins < 1                       # points with nonzero hinge loss
+        grad_w = w - C * (y[active, None] * X[active]).sum(axis=0)
+        grad_b = -C * y[active].sum()
+        w -= lr * grad_w
+        b -= lr * grad_b
+    return w, b
+
+from sklearn.svm import SVC
+rng = np.random.default_rng(0)
+n = 100
+y = np.where(rng.uniform(size=n) < 0.5, 1, -1)          # labels +-1
+X = rng.normal(size=(n, 2)) * 0.7 + 1.5 * y[:, None]    # two clouds
+w, b = svm_subgradient(X, y)
+sk = SVC(kernel="linear", C=1.0).fit(X, y)
+obj = lambda w, b: 0.5 * w @ w + np.maximum(0, 1 - y * (X @ w + b)).sum()
+print(w, sk.coef_.ravel())
+print(obj(w, b), obj(sk.coef_.ravel(), sk.intercept_[0]))
+```
+```output
+[0.6001 1.5556] [0.5996 1.5566]
+1.459655092163887 1.4549006353824834
+```
+
+Subgradient descent with a fixed step gets within 0.3% of the optimal objective found by scikit-learn's exact solver.
+
+Train an SVM yourself. The figure below solves the dual problem of §12.3 exactly each time you move a slider:
+
+```widget svm
+{"data": "clouds", "kernel": "linear", "logC": 0,
+ "caption": "A linear soft-margin SVM on two clouds of 80 points. Lower C and the margin widens and more points become support vectors (rings); raise it and the margin narrows."}
+```
+
+:::check
+A training point has margin $y(\mathbf{w}^\top\mathbf{x} + b) = 0.3$. What is its hinge loss?
+?num 0.7 0.001
+---
+$\max(0, 1 - 0.3) = 0.7$. It is classified correctly but sits inside the margin, so it still costs something.
+:::
+
+@sec 12.3 The dual problem and support vectors
+:::theorem 12.4 The SVM dual
+The dual of (12.1) is
+$$\max_{\boldsymbol\alpha}\ \sum_{i=1}^n\alpha_i - \frac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\,\mathbf{x}_i^\top\mathbf{x}_j \quad\text{subject to}\quad 0 \le \alpha_i \le C,\quad \sum_i\alpha_iy_i = 0,$$
+and strong duality holds. The optimal weights are $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$.
+:::
+
+:::proof
+With multipliers $\alpha_i \ge 0$ for the margin constraints and $\mu_i \ge 0$ for $\xi_i \ge 0$, the Lagrangian is
+$$\mathcal{L} = \tfrac12\|\mathbf{w}\|^2 + C\sum_i\xi_i - \sum_i\alpha_i\left[y_i(\mathbf{w}^\top\mathbf{x}_i + b) - 1 + \xi_i\right] - \sum_i\mu_i\xi_i.$$
+Minimizing over the primal variables: $\nabla_{\mathbf{w}}\mathcal{L} = \mathbf{w} - \sum_i\alpha_iy_i\mathbf{x}_i = \mathbf{0}$; $\partial\mathcal{L}/\partial b = -\sum_i\alpha_iy_i = 0$; $\partial\mathcal{L}/\partial\xi_i = C - \alpha_i - \mu_i = 0$. The last condition with $\mu_i \ge 0$ gives $\alpha_i \le C$. Substituting the first back into $\mathcal{L}$, the terms in $b$ and $\xi_i$ vanish and $\frac12\|\mathbf{w}\|^2 - \mathbf{w}^\top\mathbf{w} + \sum_i\alpha_i = \sum_i\alpha_i - \frac12\left\|\sum_i\alpha_iy_i\mathbf{x}_i\right\|^2$, which is the stated objective. The primal is convex and strictly feasible (take any $\mathbf{w}, b$ and large $\xi_i$), so Slater's condition gives strong duality (Theorem 9.15).
+:::
+
+Complementary slackness (Theorem 9.15) classifies the training points:
+
+- $\alpha_i = 0$: the point is beyond the margin, $y_i(\mathbf{w}^\top\mathbf{x}_i + b) \ge 1$, and does not affect $\mathbf{w}$ at all;
+- $0 < \alpha_i < C$: then $\mu_i > 0$, so $\xi_i = 0$, and the margin constraint is active: the point lies exactly *on* the margin;
+- $\alpha_i = C$: the point is inside the margin or misclassified ($\xi_i \ge 0$).
+
+The points with $\alpha_i > 0$ are the **support vectors**: the solution depends only on them. The intercept follows from any point on the margin: $b = y_i - \mathbf{w}^\top\mathbf{x}_i$ when $0 < \alpha_i < C$.
+
+The setup cell rebuilds the data and model of §12.2.
+
+```python
+import numpy as np
+from sklearn.svm import SVC
+rng = np.random.default_rng(0)
+n = 100
+y = np.where(rng.uniform(size=n) < 0.5, 1, -1)
+X = rng.normal(size=(n, 2)) * 0.7 + 1.5 * y[:, None]
+sk = SVC(kernel="linear", C=1.0).fit(X, y)
+```
+
+```python
+print(len(sk.support_), sk.n_support_)                       # support vectors (per class)
+alpha_y = sk.dual_coef_.ravel()                              # stores alpha_i * y_i
+print(np.abs(alpha_y).max() <= 1.0 + 1e-9,                   # 0 <= alpha_i <= C
+      np.allclose(alpha_y @ X[sk.support_], sk.coef_),       # w = sum alpha_i y_i x_i
+      round(abs(alpha_y.sum()), 8))                          # sum alpha_i y_i = 0
+```
+```output
+4 [2 2]
+True True 0.0
+```
+
+Only 4 of the 100 points determine the classifier. Look at the three cases of complementary slackness directly: the margins $y_i f(\mathbf{x}_i)$ of the support vectors, and the smallest margins of all the others.
+
+```python
+m = y * sk.decision_function(X)                       # margins y_i f(x_i)
+alpha = np.abs(alpha_y)
+for i, a in zip(sk.support_, alpha):
+    print(f"point {i:2d}: alpha = {a:.4f}   margin = {m[i]:.4f}")
+others = np.delete(m, sk.support_)
+print("smallest margin among the other 96 points:", round(others.min(), 4))
+```
+```output
+point 67: alpha = 0.4231   margin = 1.0000
+point 86: alpha = 1.0000   margin = 0.9475
+point 46: alpha = 1.0000   margin = 0.9888
+point 61: alpha = 0.4231   margin = 1.0000
+smallest margin among the other 96 points: 1.0314
+```
+
+Points with $\alpha_i < C = 1$ sit exactly on the margin; points with $\alpha_i = C$ are inside it; every other point is beyond the margin and has $\alpha_i = 0$. Delete one of those 96 points and retrain: the solution does not change (Problem 12.7).
+
+:::check
+In a trained soft-margin SVM with $C = 5$, a point has $\alpha_i = 2$. Where is it?
+- [ ] beyond the margin
+- [x] exactly on the margin
+- [ ] inside the margin or misclassified
+- [ ] it cannot be a support vector
+---
+$0 < \alpha_i < C$ forces $\mu_i = C - \alpha_i > 0$, so $\xi_i = 0$, and $\alpha_i > 0$ makes the margin constraint active: $y_i f(\mathbf{x}_i) = 1$.
+:::
+
+@sec 12.4 Kernels
+In the dual, the data appear only through dot products $\mathbf{x}_i^\top\mathbf{x}_j$, and so does prediction:
+$$f(\mathbf{x}) = \mathbf{w}^\top\mathbf{x} + b = \sum_i\alpha_iy_i\,\mathbf{x}_i^\top\mathbf{x} + b.$$
+Suppose we first map the inputs through a *feature map* $\varphi$ into a (possibly huge) space and run the SVM there. Everything still depends only on dot products $\varphi(\mathbf{x}_i)^\top\varphi(\mathbf{x}_j)$. If a function $k(\mathbf{x}, \mathbf{z}) = \varphi(\mathbf{x})^\top\varphi(\mathbf{z})$ computes them cheaply, we never need $\varphi$ itself. Replacing every dot product by $k$ is the **kernel trick**:
+$$\max_{\boldsymbol\alpha}\ \sum_i\alpha_i - \frac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\,k(\mathbf{x}_i, \mathbf{x}_j), \qquad f(\mathbf{x}) = \sum_i\alpha_iy_i\,k(\mathbf{x}_i, \mathbf{x}) + b.$$
+
+:::definition 12.5 Positive semidefinite kernel
+A symmetric function $k : \mathbb{R}^d\times\mathbb{R}^d \to \mathbb{R}$ is a (valid, positive semidefinite) **kernel** if for every $n$ and every choice of points $\mathbf{x}_1, \dots, \mathbf{x}_n$, the **Gram matrix** $K_{ij} = k(\mathbf{x}_i, \mathbf{x}_j)$ is positive semidefinite.
+:::
+
+:::theorem 12.6 Kernels are inner products
+If $k(\mathbf{x}, \mathbf{z}) = \varphi(\mathbf{x})^\top\varphi(\mathbf{z})$ for some feature map $\varphi$, then $k$ is a valid kernel. Conversely (Mercer's theorem, in a form due to Moore and Aronszajn), every valid kernel equals $\langle\varphi(\mathbf{x}), \varphi(\mathbf{z})\rangle$ for some feature map into a possibly infinite-dimensional inner-product space.
+:::
+
+The first half is Theorem 6.14; we accept the converse. Validity matters because the dual objective is a concave quadratic only when $K$ (and hence the matrix with entries $y_iy_jK_{ij}$) is PSD; with an invalid kernel the optimization can be unbounded and the geometry meaningless.
+
+For example, in $\mathbb{R}^2$ the kernel $(\mathbf{x}^\top\mathbf{z})^2$ has the explicit feature map $\varphi(\mathbf{x}) = (x_1^2, \sqrt2\,x_1x_2, x_2^2)$:
+
+```python
+import numpy as np
+
+def phi(x):
+    return np.array([x[0]**2, np.sqrt(2) * x[0] * x[1], x[1]**2])
+
+x, z = np.array([1.0, 2.0]), np.array([3.0, 1.0])
+print((x @ z) ** 2, round(phi(x) @ phi(z), 10))         # equal up to rounding error
+```
+```output
+25.0 25.0
+```
+
+Expand $(x_1z_1 + x_2z_2)^2$ to see why: the cross term $2x_1z_1x_2z_2$ is $(\sqrt2x_1x_2)(\sqrt2z_1z_2)$.
+
+| Kernel | $k(\mathbf{x}, \mathbf{z})$ | Feature space |
+|---|---|---|
+| linear | $\mathbf{x}^\top\mathbf{z}$ | $\mathbb{R}^d$ itself |
+| polynomial | $(\mathbf{x}^\top\mathbf{z} + c)^p$, $c \ge 0$ | all monomials of degree $\le p$ |
+| Gaussian (RBF) | $\exp(-\gamma\|\mathbf{x} - \mathbf{z}\|^2)$, $\gamma > 0$ | infinite-dimensional |
+
+:::theorem 12.7 Building kernels
+If $k_1, k_2$ are valid kernels, then so are:
+
+- (a) $k_1 + k_2$ and $c\,k_1$ for $c \ge 0$;
+- (b) $f(\mathbf{x})\,k_1(\mathbf{x}, \mathbf{z})\,f(\mathbf{z})$ for any function $f : \mathbb{R}^d \to \mathbb{R}$;
+- (c) the product $k_1k_2$;
+- (d) $p(k_1)$ for any polynomial $p$ with nonnegative coefficients, and $\exp(k_1)$.
+:::
+
+:::proof
+(a) $\mathbf{c}^\top(K_1 + K_2)\mathbf{c} = \mathbf{c}^\top K_1\mathbf{c} + \mathbf{c}^\top K_2\mathbf{c} \ge 0$, and similarly for $cK_1$. (b) The new Gram matrix is $DK_1D$ with $D = \operatorname{diag}(f(\mathbf{x}_1), \dots, f(\mathbf{x}_n))$, which is PSD by Proposition 6.13(b). (c) For kernels given by finite-dimensional feature maps, $k_1(\mathbf{x}, \mathbf{z})k_2(\mathbf{x}, \mathbf{z}) = \sum_{a,b}\varphi_{1a}(\mathbf{x})\varphi_{2b}(\mathbf{x})\varphi_{1a}(\mathbf{z})\varphi_{2b}(\mathbf{z}) = \psi(\mathbf{x})^\top\psi(\mathbf{z})$ with the feature map $\psi_{ab} = \varphi_{1a}\varphi_{2b}$ (all pairwise products). In general, this is the Schur product theorem: the elementwise product of two PSD matrices is PSD (Problem 12.4). (d) Polynomials with nonnegative coefficients follow from (a) and (c). For exp, $\exp(k_1) = \sum_{m\ge0}k_1^m/m!$ is a limit of such polynomials, and a limit of PSD matrices is PSD (the condition $\mathbf{c}^\top K\mathbf{c} \ge 0$ survives limits).
+:::
+
+:::example 12.8 The Gaussian kernel is valid
+Expand $\|\mathbf{x} - \mathbf{z}\|^2 = \|\mathbf{x}\|^2 + \|\mathbf{z}\|^2 - 2\mathbf{x}^\top\mathbf{z}$:
+$$e^{-\gamma\|\mathbf{x} - \mathbf{z}\|^2} = e^{-\gamma\|\mathbf{x}\|^2}\cdot e^{2\gamma\mathbf{x}^\top\mathbf{z}}\cdot e^{-\gamma\|\mathbf{z}\|^2}.$$
+The middle factor is $\exp$ of the valid kernel $2\gamma\,\mathbf{x}^\top\mathbf{z}$, hence valid by (d), and the outer factors have the form $f(\mathbf{x})\cdot f(\mathbf{z})$ of (b). In fact the RBF Gram matrix of distinct points is positive *definite*, so an RBF SVM can fit any labelling of distinct training points, which is why $\gamma$ and $C$ must be tuned.
+:::
+
+:::tip Proving a kernel is valid or invalid
+To prove validity, either exhibit a feature map with $k(\mathbf{x}, \mathbf{z}) = \varphi(\mathbf{x})^\top\varphi(\mathbf{z})$, or build $k$ from known kernels with Theorem 12.7. To prove invalidity, find a few points whose Gram matrix is not PSD: a negative diagonal entry $k(\mathbf{x}, \mathbf{x}) < 0$, a $2\times2$ minor with $k(\mathbf{x}, \mathbf{z})^2 > k(\mathbf{x}, \mathbf{x})k(\mathbf{z}, \mathbf{z})$ (Problem 6.4), or a vector $\mathbf{c}$ with $\mathbf{c}^\top K\mathbf{c} < 0$. Also check symmetry: a valid kernel must satisfy $k(\mathbf{x}, \mathbf{z}) = k(\mathbf{z}, \mathbf{x})$.
+:::
+
+Test candidate kernels the way the tip says: build a Gram matrix on a few points and look at its smallest eigenvalue.
+
+```widget kernel
+{"kernel": "dist",
+ "caption": "Gram matrices on five random points of the plane. Valid kernels always give nonnegative eigenvalues; for the invalid ones, a single negative eigenvalue is a proof of invalidity."}
+```
+
+**Kernels beyond SVMs.** Any algorithm that can be written in terms of dot products can be kernelized. In *kernel ridge regression*, the ridge solution can be written as $\hat{\mathbf{w}} = X^\top\boldsymbol\alpha$ with $\boldsymbol\alpha = (XX^\top + \lambda I)^{-1}\mathbf{y}$ (Problem 12.6); replacing $XX^\top$ by the kernel matrix $K$ gives predictions $f(\mathbf{x}) = \sum_i\alpha_ik(\mathbf{x}_i, \mathbf{x})$ with $\boldsymbol\alpha = (K + \lambda I)^{-1}\mathbf{y}$:
+
+```python
+import numpy as np
+
+def rbf_kernel(A, B, gamma):
+    """Gaussian kernel matrix between the rows of A and the rows of B."""
+    sq = np.sum(A**2, 1)[:, None] + np.sum(B**2, 1)[None, :] - 2 * A @ B.T
+    return np.exp(-gamma * np.maximum(sq, 0))
+
+rng = np.random.default_rng(0)
+x_tr = np.sort(rng.uniform(-3, 3, size=40)); y_tr = np.sin(x_tr) + 0.1 * rng.normal(size=40)
+x_te = np.linspace(-3, 3, 200)
+K = rbf_kernel(x_tr[:, None], x_tr[:, None], gamma=1.0)
+alpha = np.linalg.solve(K + 0.1 * np.eye(40), y_tr)                  # (K + lambda I)^{-1} y
+pred = rbf_kernel(x_te[:, None], x_tr[:, None], gamma=1.0) @ alpha
+print(np.mean((pred - np.sin(x_te))**2))
+```
+```output
+0.00609109225520974
+```
+
+The fit is a weighted sum of 40 Gaussian bumps centred at the training points, and it matches scikit-learn's `KernelRidge(alpha=0.1, kernel="rbf", gamma=1.0)` exactly:
+
+```python
+from sklearn.kernel_ridge import KernelRidge
+kr = KernelRidge(alpha=0.1, kernel="rbf", gamma=1.0).fit(x_tr[:, None], y_tr)
+print(np.allclose(kr.predict(x_te[:, None]), pred), np.allclose(kr.dual_coef_, alpha))
+```
+```output
+True True
+```
+
+Gaussian processes, kernel PCA, and the attention mechanism of transformers (whose softmax of dot products is a kind of normalized kernel smoothing) all build on the same idea.
+
+:::check
+Points $\mathbf{x}, \mathbf{z}$ have $k(\mathbf{x}, \mathbf{x}) = 1$, $k(\mathbf{z}, \mathbf{z}) = 4$ and $k(\mathbf{x}, \mathbf{z}) = 3$. Can $k$ be a valid kernel?
+- [ ] yes, every entry is positive
+- [x] no, the $2\times2$ Gram matrix has a negative determinant
+- [ ] yes, the matrix is symmetric
+- [ ] it depends on the other points
+---
+$\det\begin{bmatrix}1 & 3\\3 & 4\end{bmatrix} = 4 - 9 = -5 < 0$, so this Gram matrix has a negative eigenvalue. One such pair of points already proves $k$ invalid.
+:::
+
+@sec 12.5 SVMs in practice
+```python
+import numpy as np
+from sklearn.svm import SVC
+from sklearn.datasets import make_moons
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import GridSearchCV
+Xm, ym = make_moons(n_samples=300, noise=0.2, random_state=0)             # two interleaved arcs
+Xm_te, ym_te = make_moons(n_samples=1000, noise=0.2, random_state=1)
+for name, svc in [("linear", SVC(kernel="linear", C=1.0)),
+                  ("rbf", SVC(kernel="rbf", C=1.0, gamma=1.0)),
+                  ("poly3", SVC(kernel="poly", degree=3, coef0=1, C=1.0))]:
+    model = make_pipeline(StandardScaler(), svc).fit(Xm, ym)
+    print(name, model.score(Xm_te, ym_te), model[-1].n_support_.sum())
+search = GridSearchCV(make_pipeline(StandardScaler(), SVC(kernel="rbf")),
+                      {"svc__C": [0.1, 1, 10, 100], "svc__gamma": [0.1, 1, 10]}, cv=5)
+search.fit(Xm, ym)
+print(search.best_params_, search.score(Xm_te, ym_te))
+```
+```output
+linear 0.865 101
+rbf 0.966 58
+poly3 0.953 58
+{'svc__C': 1, 'svc__gamma': 1} 0.966
+```
+
+The columns are test accuracy and number of support vectors. The linear SVM cannot follow the curved classes; the RBF kernel can (Figure 12.1). In the RBF kernel, $\gamma$ sets the width of each bump: large $\gamma$ gives very local, wiggly boundaries (high variance), small $\gamma$ smooth ones. Always tune $C$ and $\gamma$ together by cross-validation, and standardize features first, because kernels depend on distances.
+
+```python
+import matplotlib.pyplot as plt
+Z = StandardScaler().fit_transform(Xm)
+gx, gy = np.meshgrid(np.linspace(-2.6, 2.6, 200), np.linspace(-2.6, 2.6, 200))
+G = np.column_stack([gx.ravel(), gy.ravel()])
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.6))
+for ax, (title, svc) in zip(axes, [("linear kernel", SVC(kernel="linear", C=1.0)),
+                                   ("RBF kernel (γ = 1)", SVC(kernel="rbf", C=1.0, gamma=1.0))]):
+    svc.fit(Z, ym)
+    F = svc.decision_function(G).reshape(gx.shape)
+    ax.contourf(gx, gy, F, levels=[F.min() - 1, 0, F.max() + 1], colors=["#f8dcc0", "#cddaf6"])
+    ax.contour(gx, gy, F, levels=[-1, 0, 1], colors="k", linestyles=["--", "-", "--"], linewidths=[1, 1.6, 1])
+    ax.scatter(*Z[ym == 0].T, s=10, color="#d17a26")
+    ax.scatter(*Z[ym == 1].T, s=10, color="#2f5fd0")
+    ax.scatter(*Z[svc.support_].T, s=55, facecolors="none", edgecolors="k", linewidths=0.7)
+    ax.set_title(title); ax.set_aspect("equal")
+plt.tight_layout()
+plt.show()
+```
+
+**Figure 12.1.** Soft-margin SVMs on the moons data. The solid line is the decision boundary $f(\mathbf{x}) = 0$, the dashed lines are the margins $f(\mathbf{x}) = \pm1$, and circled points are support vectors.
+
+Now vary $C$ and $\gamma$ yourself on a fresh sample of moons:
+
+```widget svm
+{"data": "moons", "kernel": "rbf", "logC": 0, "logGamma": 0,
+ "caption": "An RBF SVM on 80 standardized moons points. Push γ and C up together to see the boundary wrap around individual points; push them down to see it flatten towards a line."}
+```
+
+:::remark 12.9 Cost
+Kernel methods need the $n\times n$ Gram matrix: $O(n^2)$ memory, and roughly $O(n^2)$ to $O(n^3)$ training time. They shine on small and medium datasets; for millions of examples, linear models and neural networks take over.
+:::
+
+:::check
+In an RBF SVM, which change makes the decision boundary more local and wiggly?
+- [x] increasing $\gamma$
+- [ ] decreasing $\gamma$
+- [ ] decreasing $C$
+- [ ] standardizing the features
+---
+Each kernel bump $e^{-\gamma\|\mathbf{x} - \mathbf{x}_i\|^2}$ gets narrower as $\gamma$ grows, so the boundary can bend around individual points. Decreasing $C$ does the opposite: it accepts more violations for a wider, smoother margin.
+:::
+
+@sec 12.6 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- After scaling, the margin of a separating hyperplane is $1/\|\mathbf{w}\|$, so the hard-margin SVM minimizes $\frac12\|\mathbf{w}\|^2$.
+- The soft-margin SVM minimizes $\frac12\|\mathbf{w}\|^2$ plus $C$ times the total hinge loss.
+- In the dual problem the data appear only through dot products, $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$, and the support vectors are the points with $\alpha_i > 0$.
+- The kernel trick replaces every dot product $\mathbf{x}_i^\top\mathbf{x}_j$ by a kernel $k(\mathbf{x}_i, \mathbf{x}_j)$.
+- Valid kernels are closed under sums, positive scaling, products and exponentials; one Gram matrix that is not positive semidefinite proves a kernel invalid.
+- The parameters $C$ and $\gamma$ should be tuned together by cross-validation, after standardizing the features.
+:::
+
+@sec 12.7 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 12.1
+With the scaling $\min_iy_i(\mathbf{w}^\top\mathbf{x}_i + b) = 1$, the margin of a separating hyperplane is:
+- [ ] $\|\mathbf{w}\|$
+- [x] $1/\|\mathbf{w}\|$
+- [ ] $2\|\mathbf{w}\|$
+- [ ] $\|\mathbf{w}\|^2$
+---
+Distance $= \vert\mathbf{w}^\top\mathbf{x} + b\vert/\|\mathbf{w}\|$, which is $1/\|\mathbf{w}\|$ for the closest points.
+:::
+
+:::quiz 12.2
+Increasing $C$ in a soft-margin SVM:
+- [ ] widens the margin
+- [x] penalizes margin violations more, risking overfitting
+- [ ] has no effect on separable data
+- [ ] makes the kernel linear
+---
+Large $C$: low bias, high variance.
+:::
+
+:::quiz 12.3
+The hinge loss of a point with margin $y(\mathbf{w}^\top\mathbf{x} + b) = 1.5$ is:
+- [ ] 1.5
+- [ ] 0.5
+- [x] 0
+- [ ] $-0.5$
+---
+$\max(0, 1 - 1.5) = 0$: points beyond the margin cost nothing.
+:::
+
+:::quiz 12.4
+The support vectors are the training points with:
+- [ ] $\alpha_i = 0$
+- [x] $\alpha_i > 0$
+- [ ] $y_i = +1$
+- [ ] the largest norms
+---
+Only they appear in $\mathbf{w} = \sum_i\alpha_iy_i\mathbf{x}_i$.
+:::
+
+:::quiz 12.5
+In the SVM dual, the training data appear only through:
+- [ ] their labels
+- [ ] their norms
+- [x] dot products $\mathbf{x}_i^\top\mathbf{x}_j$
+- [ ] their means
+---
+This is what makes the kernel trick possible.
+:::
+
+:::quiz 12.6
+A function $k$ is a valid kernel exactly when every Gram matrix it produces is:
+- [ ] invertible
+- [x] positive semidefinite
+- [ ] diagonal
+- [ ] orthogonal
+---
+Equivalently, $k$ is an inner product of feature vectors.
+:::
+
+:::quiz 12.7
+Which of these is *not* a valid kernel?
+- [ ] $\mathbf{x}^\top\mathbf{z}$
+- [ ] $(\mathbf{x}^\top\mathbf{z} + 1)^2$
+- [ ] $\exp(-\|\mathbf{x} - \mathbf{z}\|^2)$
+- [x] $\|\mathbf{x} - \mathbf{z}\|$
+---
+Its Gram matrix has zero diagonal and positive off-diagonal entries, giving a negative determinant.
+:::
+
+:::quiz 12.8
+A very large $\gamma$ in the RBF kernel tends to give:
+- [ ] a nearly linear boundary
+- [x] a very wiggly boundary that overfits
+- [ ] fewer support vectors always
+- [ ] the same model as small $\gamma$
+---
+Each kernel bump becomes very narrow and local.
+:::
+
+:::quiz 12.9
+Features should be standardized before training an RBF SVM because:
+- [x] the kernel depends on distances between points
+- [ ] SVMs require Gaussian data
+- [ ] it changes the labels
+- [ ] it is required for convexity
+---
+Otherwise large-scale features dominate the distances.
+:::
+
+@sec 12.8 Problems
+Write every proof as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+```
+
+:::problem 12.1 1 A tiny hard-margin SVM
+Find the hard-margin SVM for the two points $\mathbf{x}_1 = (1, 1)$ with $y_1 = +1$ and $\mathbf{x}_2 = (-1, -1)$ with $y_2 = -1$. What is the margin?
+--- hint
+By symmetry $b = 0$ and $\mathbf{w} = t(1, 1)$; both constraints are active at the optimum.
+--- solution
+By symmetry take $b = 0$ and $\mathbf{w} = t(1, 1)$. Both constraints read $y_i\mathbf{w}^\top\mathbf{x}_i = 2t \ge 1$, so the smallest $\|\mathbf{w}\|$ has $t = \frac12$: $\mathbf{w} = (\frac12, \frac12)$, $b = 0$. The boundary is the line $x_1 + x_2 = 0$, and the margin is $1/\|\mathbf{w}\| = \sqrt2$, which is indeed the distance from $(1, 1)$ to that line. Both points are support vectors. (Without assuming symmetry: the constraints $w_1 + w_2 + b \ge 1$ and $w_1 + w_2 - b \ge 1$ add to $w_1 + w_2 \ge 1$, and $\|\mathbf{w}\|^2$ subject to $w_1 + w_2 \ge 1$ is minimized at $w_1 = w_2 = \frac12$, after which $b = 0$ is forced.)
+
+```python static
+from sklearn.svm import SVC
+svc = SVC(kernel="linear", C=1e6).fit([[1, 1], [-1, -1]], [1, -1])   # huge C: hard margin
+print(svc.coef_, svc.intercept_ + 0.0)        # + 0.0 turns a -0. into 0.
+```
+```output
+[[0.5 0.5]] [0.]
+```
+:::
+
+:::problem 12.2 2 Margin geometry
+Show that for the scaled hard-margin solution, the two hyperplanes $\mathbf{w}^\top\mathbf{x} + b = \pm1$ are at distance $2/\|\mathbf{w}\|$ from each other, and that if the training set is separable, the soft-margin problem with $C \to \infty$ recovers the hard-margin solution.
+--- hint
+Use Proposition 12.1 with a point on one of the hyperplanes. For the limit, any positive slack is eventually infinitely expensive.
+--- solution
+Take $\mathbf{x}_0$ with $\mathbf{w}^\top\mathbf{x}_0 + b = 1$. The hyperplane $\mathbf{w}^\top\mathbf{x} + b = -1$ is $\{\mathbf{w}^\top\mathbf{x} + (b + 1) = 0\}$, so by Proposition 12.1 the distance is $\vert\mathbf{w}^\top\mathbf{x}_0 + b + 1\vert/\|\mathbf{w}\| = 2/\|\mathbf{w}\|$. If the data are separable, let $\mathbf{w}_h$ be the hard-margin solution; it is feasible for the soft problem with $\boldsymbol\xi = \mathbf{0}$, so the soft optimum satisfies $\frac12\|\mathbf{w}\|^2 + C\sum_i\xi_i \le \frac12\|\mathbf{w}_h\|^2$. Hence $\sum_i\xi_i \le \|\mathbf{w}_h\|^2/(2C) \to 0$ and $\|\mathbf{w}\| \le \|\mathbf{w}_h\|$. In the limit the constraints hold with zero slack, so the limit is feasible for the hard-margin problem with norm at most $\|\mathbf{w}_h\|$; by uniqueness it is the hard-margin solution.
+:::
+
+:::problem 12.3 2 Kernel algebra
+Which of the following are valid kernels on $\mathbb{R}^d$? Prove each answer. (a) $k(\mathbf{x}, \mathbf{z}) = (\mathbf{x}^\top\mathbf{z})^2 + 3\,\mathbf{x}^\top\mathbf{z} + 1$; (b) $k(\mathbf{x}, \mathbf{z}) = \dfrac{\mathbf{x}^\top\mathbf{z}}{\|\mathbf{x}\|\,\|\mathbf{z}\|}$ (for nonzero vectors); (c) $k(\mathbf{x}, \mathbf{z}) = \|\mathbf{x} - \mathbf{z}\|$; (d) $k(\mathbf{x}, \mathbf{z}) = \mathbf{x}^\top\mathbf{z} - 1$.
+--- hint
+Use Theorem 12.7 for valid ones; for invalid ones, find one or two points whose Gram matrix is not PSD. The figure in §12.4 has all four.
+--- solution
+(a) Valid: $(\mathbf{x}^\top\mathbf{z})^2$ is a product of linear kernels, $3\,\mathbf{x}^\top\mathbf{z}$ is a scaled linear kernel, and $1 = \varphi(\mathbf{x})\varphi(\mathbf{z})$ with $\varphi \equiv 1$; sums of valid kernels are valid. (b) Valid: it is $f(\mathbf{x})\,(\mathbf{x}^\top\mathbf{z})\,f(\mathbf{z})$ with $f(\mathbf{x}) = 1/\|\mathbf{x}\|$ (Theorem 12.7(b)); equivalently the linear kernel on normalized vectors. This is *cosine similarity*. (c) Invalid: for $\mathbf{x} \ne \mathbf{z}$ the Gram matrix is $\begin{bmatrix}0 & \delta\\\delta & 0\end{bmatrix}$ with $\delta = \|\mathbf{x} - \mathbf{z}\| > 0$, whose determinant is $-\delta^2 < 0$. (d) Invalid: $k(\mathbf{0}, \mathbf{0}) = -1 < 0$, a negative diagonal entry.
+:::
+
+:::problem 12.4 3 The Schur product theorem
+Prove that if $A, B \in \mathbb{R}^{n\times n}$ are PSD, then so is their elementwise product $A \odot B$.
+--- hint
+Write $B = \sum_k\lambda_k\mathbf{q}_k\mathbf{q}_k^\top$ with $\lambda_k \ge 0$, and show $\mathbf{c}^\top(A \odot \mathbf{q}\mathbf{q}^\top)\mathbf{c} = (\mathbf{c} \odot \mathbf{q})^\top A(\mathbf{c} \odot \mathbf{q})$.
+--- solution
+Write $B = \sum_k\lambda_k\mathbf{q}_k\mathbf{q}_k^\top$ with $\lambda_k \ge 0$ (spectral theorem). The elementwise product is linear in $B$, so $A \odot B = \sum_k\lambda_k\,A \odot (\mathbf{q}_k\mathbf{q}_k^\top)$. For any $\mathbf{q}$ and $\mathbf{c}$,
+$$\mathbf{c}^\top\left(A \odot \mathbf{q}\mathbf{q}^\top\right)\mathbf{c} = \sum_{i,j}c_iA_{ij}q_iq_jc_j = (\mathbf{c} \odot \mathbf{q})^\top A(\mathbf{c} \odot \mathbf{q}) \ge 0.$$
+A nonnegative combination of PSD matrices is PSD, so $A \odot B \succeq 0$. Applied to Gram matrices, this proves Theorem 12.7(c) in general.
+:::
+
+:::problem 12.5 3 Polynomial kernel dimension
+How many features does the explicit feature map of $(\mathbf{x}^\top\mathbf{z} + 1)^p$ have for $\mathbf{x} \in \mathbb{R}^d$? Evaluate it for $d = 100$, $p = 3$, and compare the cost of computing $k$ directly.
+--- hint
+The features are the monomials of degree at most $p$ in $d$ variables, counted by $\binom{d + p}{p}$ (stars and bars).
+--- solution
+The features are all monomials $x_1^{a_1}\cdots x_d^{a_d}$ with $a_1 + \dots + a_d \le p$. Adding a slack exponent $a_0 = p - \sum_ia_i$, these correspond to solutions of $a_0 + a_1 + \dots + a_d = p$ in nonnegative integers, of which there are $\binom{d + p}{p}$. For $d = 100$, $p = 3$: $\binom{103}{3} = \frac{103\cdot102\cdot101}{6} = 176{,}851$ features. Computing $k$ directly costs one dot product (100 multiplications) plus a cube, roughly 1700 times cheaper than working with the explicit features.
+
+```python static
+from math import comb
+print(comb(103, 3))
+```
+```output
+176851
+```
+:::
+
+:::problem 12.6 3 Kernel ridge regression
+Show that the ridge solution $\hat{\mathbf{w}} = (X^\top X + \lambda I)^{-1}X^\top\mathbf{y}$ equals $X^\top(XX^\top + \lambda I)^{-1}\mathbf{y}$, so that predictions $\hat{\mathbf{w}}^\top\mathbf{x}$ depend on the data only through dot products. Which form is cheaper when $d \gg n$?
+--- hint
+Verify the "push-through" identity $(X^\top X + \lambda I)X^\top = X^\top(XX^\top + \lambda I)$, then multiply by the two inverses.
+--- solution
+$(X^\top X + \lambda I)X^\top = X^\top XX^\top + \lambda X^\top = X^\top(XX^\top + \lambda I)$. Both bracketed matrices are invertible for $\lambda > 0$, so multiplying on the left by $(X^\top X + \lambda I)^{-1}$ and on the right by $(XX^\top + \lambda I)^{-1}$ gives $X^\top(XX^\top + \lambda I)^{-1} = (X^\top X + \lambda I)^{-1}X^\top$. Hence $\hat{\mathbf{w}} = X^\top\boldsymbol\alpha$ with $\boldsymbol\alpha = (XX^\top + \lambda I)^{-1}\mathbf{y}$, and $\hat{\mathbf{w}}^\top\mathbf{x} = \boldsymbol\alpha^\top X\mathbf{x} = \sum_i\alpha_i\,\mathbf{x}_i^\top\mathbf{x}$. The entries of $XX^\top$ are dot products $\mathbf{x}_i^\top\mathbf{x}_j$, so the kernel trick applies. The first form inverts a $d\times d$ matrix and the second an $n\times n$ matrix; when $d \gg n$ (or $d = \infty$ for a kernel) the second is the one to use.
+
+```python static
+rng = np.random.default_rng(0)
+X = rng.normal(size=(5, 50)); y = rng.normal(size=5); lam = 0.3      # n = 5, d = 50
+w1 = np.linalg.solve(X.T @ X + lam * np.eye(50), X.T @ y)            # a 50 x 50 system
+w2 = X.T @ np.linalg.solve(X @ X.T + lam * np.eye(5), y)             # a 5 x 5 system
+print(np.allclose(w1, w2))
+```
+```output
+True
+```
+:::
+
+:::problem 12.7 2 Reading the dual
+After training a soft-margin SVM with $C = 10$, three training points have $\alpha_1 = 0$, $\alpha_2 = 4$ and $\alpha_3 = 10$. What can you say about each point's position relative to the margin? If point 1 is deleted and the SVM retrained, does the solution change?
+--- hint
+Use complementary slackness and the three cases listed in §12.3.
+--- solution
+Point 1 ($\alpha_1 = 0$) satisfies $y_1f(\mathbf{x}_1) \ge 1$: it is on or beyond the margin, and it is not a support vector. Point 2 ($0 < \alpha_2 < C$) lies exactly on the margin, $y_2f(\mathbf{x}_2) = 1$. Point 3 ($\alpha_3 = C$) has $y_3f(\mathbf{x}_3) \le 1$: it is inside the margin or misclassified. Deleting point 1 does not change the solution: the remaining $\alpha$'s still satisfy every KKT condition of the smaller problem (the dual objective and constraints involve point 1 only through $\alpha_1 = 0$), so they are still optimal.
+:::
+
+:::problem 12.8 4 An RBF kernel can separate anything
+Assume (as is true) that the RBF Gram matrix $K$ of distinct points is positive definite. Show that for any labels $y_i \in \{\pm1\}$, there is a function $f(\mathbf{x}) = \sum_j\beta_jk(\mathbf{x}_j, \mathbf{x})$ with $f(\mathbf{x}_i) = y_i$ for every training point. What does this say about the training error of an RBF SVM with very large $C$, and why must $\gamma$ and $C$ be chosen by cross-validation?
+--- hint
+Solve $K\boldsymbol\beta = \mathbf{y}$.
+--- solution
+Since $K$ is positive definite, it is invertible; take $\boldsymbol\beta = K^{-1}\mathbf{y}$. Then $f(\mathbf{x}_i) = \sum_j\beta_jK_{ji} = (K\boldsymbol\beta)_i = y_i$ for every $i$. So the RBF model class can reproduce *any* labelling of distinct training points: with very large $C$ (and large enough $\gamma$) an RBF SVM can reach zero training error even on pure noise. Training error is therefore useless for choosing $C$ and $\gamma$, and they must be selected by cross-validation.
+
+```python static
+rng = np.random.default_rng(0)
+X = rng.normal(size=(30, 2)); y = rng.choice([-1.0, 1.0], size=30)    # random labels
+K = np.exp(-np.sum((X[:, None] - X[None]) ** 2, axis=2))              # RBF, gamma = 1
+beta = np.linalg.solve(K, y)
+print(np.allclose(K @ beta, y), np.linalg.eigvalsh(K).min() > 0)
+```
+```output
+True True
+```
+:::

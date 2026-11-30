@@ -1,0 +1,737 @@
+@intro
+:::start
+**Before you start.** Chapters 4, 7 and 8.
+
+**In this chapter you will**
+- set up supervised learning as risk minimization;
+- derive and implement linear, ridge and lasso regression;
+- explain the bias–variance tradeoff, and select models with cross-validation and scikit-learn pipelines.
+:::
+
+Part I built the tools; Part II uses them to learn from data. This chapter sets up the supervised learning problem, studies its most important model (linear regression) from every angle, and introduces the ideas that govern all of machine learning: regularization, the bias–variance tradeoff, and honest evaluation with held-out data and cross-validation. We also learn the scikit-learn interface, which every later classical method shares.
+
+The book runs its code as one notebook, so later cells reuse the random generator of earlier ones. Each page here starts with a setup cell that puts the generator in the same state, so your numbers match the book's. The first cell that imports scikit-learn takes a few seconds to load it.
+
+@sec 10.1 The supervised learning problem
+In supervised learning we are given a training set of $n$ examples $(\mathbf{x}_i, y_i)$, with features $\mathbf{x}_i \in \mathbb{R}^d$ and targets $y_i$, assumed to be drawn independently from some unknown distribution $\mathcal{D}$. In *regression* the target is a real number; in *classification* (Chapter 11) it is a class label. We choose a **hypothesis class** $\mathcal{H}$ of candidate functions $h : \mathbb{R}^d \to \mathbb{R}$ and a **loss function** $\ell(\hat y, y)$ that measures the cost of predicting $\hat y$ when the truth is $y$.
+
+:::definition 10.1 True risk and empirical risk
+The **true risk** of $h$ is its expected loss on new data, $R(h) = \mathbb{E}_{(\mathbf{x},y)\sim\mathcal{D}}\left[\ell(h(\mathbf{x}), y)\right]$. The **empirical risk** is its average loss on the training set, $\hat R(h) = \frac1n\sum_{i=1}^n\ell(h(\mathbf{x}_i), y_i)$. **Empirical risk minimization** (ERM) chooses $\hat h = \arg\min_{h\in\mathcal{H}}\hat R(h)$.
+:::
+
+We care about $R$, but we can only compute $\hat R$. For any *fixed* $h$, $\hat R(h)$ is an average of i.i.d. terms, so it is an unbiased estimate of $R(h)$ that concentrates as $n$ grows (Theorem 8.15). But $\hat h$ is *chosen* because it fits the training data well, so $\hat R(\hat h)$ is optimistically biased: a flexible enough model can drive the training loss to zero while predicting new data badly. The gap $R(\hat h) - \hat R(\hat h)$ is the **generalization gap**, and controlling it is the central problem of machine learning.
+
+| Loss | $\ell(\hat y, y)$ | Properties |
+|---|---|---|
+| squared (MSE) | $(\hat y - y)^2$ | smooth; MLE under Gaussian noise; sensitive to outliers |
+| absolute (MAE) | $\vert\hat y - y\vert$ | robust to outliers; predicts the median; not differentiable at 0 |
+| Huber | $\frac12r^2$ if $\vert r\vert \le \delta$, else $\delta(\vert r\vert - \frac12\delta)$ | quadratic near 0, linear in the tails |
+
+Here $r = \hat y - y$ is the residual. For reporting, the **coefficient of determination**
+$$R^2 = 1 - \frac{\sum_i(y_i - \hat y_i)^2}{\sum_i(y_i - \bar y)^2}$$
+compares a model's squared error with that of always predicting the mean: $R^2 = 1$ is perfect, $R^2 = 0$ is no better than the mean, and it can be negative on test data.
+
+The three losses react very differently to one bad point. Here a prediction is off by 0.1 on nine points and by 10 on the last:
+
+```python
+import numpy as np
+
+def huber(r, delta=1.0):
+    return np.where(np.abs(r) <= delta, 0.5 * r**2, delta * (np.abs(r) - 0.5 * delta))
+
+r = np.array([0.1] * 9 + [10.0])            # residuals: nine small, one outlier
+print("MSE  ", np.mean(r**2))
+print("MAE  ", np.mean(np.abs(r)))
+print("Huber", np.mean(huber(r)))
+print("share of the MSE from the outlier:", round(100 / np.sum(r**2), 4))
+```
+```output
+MSE   10.009
+MAE   1.09
+Huber 0.9545
+share of the MSE from the outlier: 0.9991
+```
+
+The outlier contributes almost all of the squared error, so a model trained with MSE bends towards it; MAE and Huber grow only linearly in it. Write $R^2$ yourself and compare with scikit-learn:
+
+```python
+from sklearn.metrics import r2_score
+
+def r2(y, yhat):
+    return 1 - np.sum((y - yhat) ** 2) / np.sum((y - y.mean()) ** 2)
+
+y = np.array([3.0, -0.5, 2.0, 7.0])
+yhat = np.array([2.5, 0.0, 2.0, 8.0])
+print(r2(y, yhat), r2_score(y, yhat))
+print(r2(y, np.full(4, y.mean())))          # always predicting the mean
+print(r2(y, -yhat))                         # worse than the mean: negative
+```
+```output
+0.9486081370449679 0.9486081370449679
+0.0
+-8.301927194860813
+```
+
+:::check
+A model predicts $\hat{\mathbf{y}} = (1, 2, 3, 3)$ for targets $\mathbf{y} = (1, 2, 3, 4)$. What is its $R^2$?
+?num 0.8 0.001
+---
+$\sum_i(y_i - \hat y_i)^2 = 1$ and $\bar y = 2.5$, so $\sum_i(y_i - \bar y)^2 = 2.25 + 0.25 + 0.25 + 2.25 = 5$. Then $R^2 = 1 - 1/5 = 0.8$.
+:::
+
+@sec 10.2 Linear regression
+Linear regression uses $\mathcal{H} = \{\mathbf{x} \mapsto \mathbf{w}^\top\mathbf{x} + b\}$ with the squared loss. With the bias trick (Remark 3.55), append a column of ones to the data matrix and absorb $b$ into $\mathbf{w}$; the problem becomes
+$$\hat{\mathbf{w}} = \arg\min_{\mathbf{w}}\|X\mathbf{w} - \mathbf{y}\|^2.$$
+
+:::theorem 10.2 The OLS estimator
+If $X$ has independent columns, the unique minimizer is $\hat{\mathbf{w}} = (X^\top X)^{-1}X^\top\mathbf{y}$.
+:::
+
+You have now seen three derivations, and each explains something different:
+
+- **Geometry** (Theorem 4.37): $X\hat{\mathbf{w}}$ is the orthogonal projection of $\mathbf{y}$ onto $\operatorname{col}(X)$, so the residual is orthogonal to every feature, and the residuals sum to zero when there is an intercept.
+- **Calculus** (Example 7.8): $\nabla\|X\mathbf{w} - \mathbf{y}\|^2 = 2X^\top(X\mathbf{w} - \mathbf{y}) = \mathbf{0}$; the Hessian $2X^\top X \succeq 0$ makes the problem convex, so this critical point is the global minimum (Corollary 9.4).
+- **Probability** (Problem 8.6): under Gaussian noise, OLS is the maximum likelihood estimate.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+
+class LinearRegressionScratch:
+    """Ordinary least squares with an intercept, in the scikit-learn style."""
+
+    def fit(self, X, y):
+        X1 = np.column_stack([np.ones(len(X)), X])        # bias trick
+        theta, *_ = np.linalg.lstsq(X1, y, rcond=None)    # stable least squares
+        self.intercept_, self.coef_ = theta[0], theta[1:]
+        return self
+
+    def predict(self, X):
+        return X @ self.coef_ + self.intercept_
+
+from sklearn.linear_model import LinearRegression
+rng = np.random.default_rng(0)
+X = rng.normal(size=(100, 3))
+y = 4.0 + X @ np.array([2.0, -1.0, 0.5]) + 0.3 * rng.normal(size=100)
+ours = LinearRegressionScratch().fit(X, y)
+sk = LinearRegression().fit(X, y)
+print(ours.intercept_, ours.coef_)
+print(sk.intercept_, sk.coef_)
+print(sk.score(X, y))                 # R^2 on the training data
+```
+```output
+3.987561287965841 [ 1.9954 -1.0397  0.4528]
+3.9875612879658413 [ 1.9954 -1.0397  0.4528]
+0.9876297262818349
+```
+
+We use `lstsq` rather than forming $(X^\top X)^{-1}$, for the numerical reasons of §5.1.7; the estimates recover the true intercept 4 and weights $(2, -1, 0.5)$ up to noise.
+
+Check the geometric picture on the fit you just made: the residual is orthogonal to every column of $X$, including the column of ones, so the residuals sum to zero.
+
+```python
+resid = y - ours.predict(X)
+X1 = np.column_stack([np.ones(len(X)), X])
+print(np.abs(X1.T @ resid).max() < 1e-9)       # orthogonal to every column
+print(abs(resid.sum()) < 1e-9)                 # the ones column: residuals sum to 0
+theta_ne = np.linalg.solve(X1.T @ X1, X1.T @ y)   # the normal equations, same answer here
+print(np.allclose(theta_ne, [ours.intercept_, *ours.coef_]))
+```
+```output
+True
+True
+True
+```
+
+**Nonlinear features.** "Linear" refers to the *parameters*, not the inputs. Replacing $x$ by features $\phi(x) = (1, x, x^2, \dots, x^p)$ fits a degree-$p$ polynomial with exactly the same algorithm, because the model $\mathbf{w}^\top\phi(x)$ is still linear in $\mathbf{w}$. Any fixed feature map works the same way; choosing how flexible the features are is the subject of the rest of this chapter.
+
+:::check
+After an OLS fit **with an intercept**, the residuals $y_i - \hat y_i$:
+- [ ] are all zero
+- [x] sum to zero
+- [ ] are all positive
+- [ ] sum to $n$
+---
+The column of ones is one of the features, and the residual is orthogonal to every feature: $\mathbf{1}^\top(\mathbf{y} - X\hat{\mathbf{w}}) = \sum_i(y_i - \hat y_i) = 0$.
+:::
+
+@sec 10.3 Underfitting, overfitting, and the bias–variance tradeoff
+Figure 10.1 fits polynomials of increasing degree to 20 noisy samples of $\sin(2\pi x)$ and measures the error on 500 fresh test points. A straight line is too rigid to follow the curve: high error everywhere (**underfitting**). Degree 3 captures the shape. Degree 15 threads through almost every training point but swings wildly between them: tiny training error, enormous test error (**overfitting**).
+
+The first cell puts the random generator where §10.2 left it, so the numbers match the book.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+rng = np.random.default_rng(0)
+rng.normal(size=(100, 3)); rng.normal(size=100)     # the draws made in §10.2
+```
+
+```python nocheck
+def make_data(n, rng):
+    x = rng.uniform(0, 1, size=n)
+    return x, np.sin(2 * np.pi * x) + 0.25 * rng.normal(size=n)
+
+x_tr, y_tr = make_data(20, rng)                # small training set
+x_te, y_te = make_data(500, rng)               # large test set
+
+def poly_fit(x, y, deg):
+    return np.linalg.lstsq(np.vander(x, deg + 1), y, rcond=None)[0]
+
+def poly_mse(w, x, y):
+    return np.mean((np.vander(x, len(w)) @ w - y) ** 2)
+
+for d in [1, 3, 5, 9, 15]:
+    w = poly_fit(x_tr, y_tr, d)
+    print(d, round(poly_mse(w, x_tr, y_tr), 4), round(poly_mse(w, x_te, y_te), 4))
+```
+```output
+1 0.2856 0.2533
+3 0.0686 0.0818
+5 0.0685 0.0706
+9 0.0566 7372.1556
+15 0.0175 70914581.0704
+```
+
+The columns are the degree, the training MSE and the test MSE. The degree-15 fit is so badly conditioned that its test error can come out slightly different on another computer, including in your browser. (`np.vander(x, m)` builds the matrix whose columns are $x^{m-1}, \dots, x, 1$.) The noise variance is $0.25^2 = 0.0625$, so no model can expect a test MSE below that.
+
+```python
+import matplotlib.pyplot as plt
+grid = np.linspace(0, 1, 400)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+ax1.scatter(x_tr, y_tr, color="k", s=18, label="training data", zorder=3)
+ax1.plot(grid, np.sin(2 * np.pi * grid), "k--", lw=1, label="true function")
+for d in [1, 3, 15]:
+    ax1.plot(grid, np.vander(grid, d + 1) @ poly_fit(x_tr, y_tr, d), label=f"degree {d}")
+ax1.set_ylim(-2, 2); ax1.set_xlabel("x"); ax1.set_ylabel("y")
+ax1.set_title("Underfitting and overfitting"); ax1.legend(fontsize=8)
+degs = range(0, 16)
+fits = [poly_fit(x_tr, y_tr, d) for d in degs]
+ax2.semilogy(degs, [poly_mse(w, x_tr, y_tr) for w in fits], "o-", label="training MSE")
+ax2.semilogy(degs, [poly_mse(w, x_te, y_te) for w in fits], "s-", label="test MSE")
+ax2.set_xlabel("polynomial degree"); ax2.set_ylabel("MSE (log scale)")
+ax2.set_title("Error versus model complexity"); ax2.legend()
+plt.tight_layout()
+plt.show()
+```
+
+**Figure 10.1.** Left: polynomial fits of degree 1, 3 and 15 to 20 training points. Right: training error always decreases with degree, while test error falls and then explodes. (Test MSE: 0.25 at degree 1, 0.08 at degree 3, over 7000 at degree 9.)
+
+Now try it yourself. The figure below draws fresh training sets of 20 points from the same curve; move the degree and watch the two errors.
+
+```widget polyfit
+{"deg": 3,
+ "caption": "Degree 0 and 1 underfit; around degree 3 to 5 the test error is near the noise floor; from about degree 9 the fit swings between the points. Then raise λ to tame a high-degree fit."}
+```
+
+The **bias–variance decomposition** explains this U-shape. Suppose $y = f(x) + \varepsilon$, where the noise $\varepsilon$ has mean 0 and variance $\sigma^2$ and is independent of everything else. Train a model on a random training set $S$ to get a predictor $\hat f_S$, and consider its error at a fixed test input $x$, averaged over training sets and over the noise in the test target.
+
+:::theorem 10.3 Bias–variance decomposition
+Writing $\bar f(x) = \mathbb{E}_S[\hat f_S(x)]$ for the average prediction,
+$$\mathbb{E}\left[(y - \hat f_S(x))^2\right] = \underbrace{\sigma^2}_{\text{noise}} + \underbrace{\left(f(x) - \bar f(x)\right)^2}_{\text{bias}^2} + \underbrace{\mathbb{E}_S\left[(\hat f_S(x) - \bar f(x))^2\right]}_{\text{variance}}.$$
+:::
+
+:::proof
+Write $y - \hat f = \varepsilon + (f - \bar f) + (\bar f - \hat f)$, where the middle term is a constant and the last has mean zero over $S$. Squaring and taking expectations, the three cross terms vanish: $\varepsilon$ is independent of $S$ with mean zero, and $\mathbb{E}_S[\bar f - \hat f] = 0$. What remains is $\mathbb{E}[\varepsilon^2] + (f - \bar f)^2 + \mathbb{E}[(\bar f - \hat f)^2]$.
+:::
+
+- **Noise** is irreducible: no model can beat $\sigma^2$.
+- **Bias** measures how far the *average* model is from the truth. Rigid models (low degree, strong regularization) have high bias.
+- **Variance** measures how much the model changes when the training set changes. Flexible models fitted to little data have high variance.
+
+Making a model more flexible typically lowers bias and raises variance; the best test error sits in between. More data reduces variance, which is why big models need big datasets. (Very large neural networks complicate this classical picture, the "double descent" phenomenon, but the decomposition itself always holds.)
+
+```widget polyfit
+{"deg": 9, "many": true,
+ "caption": "Each faint curve is the fit to a different training set of 20 points. At degree 1 they agree with each other but miss the truth (bias); at degree 9 they follow the truth on average but disagree wildly (variance)."}
+```
+
+The decomposition can be measured directly: draw many training sets, fit each one, and average over a grid of test inputs.
+
+```python
+def bias_variance(deg, n=20, trials=500, seed=1):
+    r = np.random.default_rng(seed)
+    xs = np.linspace(0.05, 0.95, 50)                  # test inputs (away from the edges)
+    preds = np.array([np.vander(xs, deg + 1) @ poly_fit(*make_data(n, r), deg)
+                      for _ in range(trials)])        # one row per training set
+    fbar = preds.mean(axis=0)
+    bias2 = np.mean((np.sin(2 * np.pi * xs) - fbar) ** 2)
+    var = np.mean(preds.var(axis=0))
+    return bias2, var
+
+print("deg    bias^2    variance")
+for deg in [1, 3, 5, 7]:
+    b2, v = bias_variance(deg)
+    print(f"{deg:3d}  {b2:9.4f}  {v:9.4f}")
+```
+```output
+deg    bias^2    variance
+  1     0.1527     0.0310
+  3     0.0031     0.0167
+  5     0.0001     0.0536
+  7     0.0009     1.2880
+```
+
+The line's error is almost all bias. By degree 3 the bias is nearly gone, and from there on extra degrees only add variance, which explodes by degree 7. Call `bias_variance(deg, n=200)` instead: the variance of the flexible models collapses, while the bias of the line stays.
+
+:::check
+At degree 1 in the table above, which term dominates the expected test error, apart from the noise?
+- [x] bias²
+- [ ] variance
+- [ ] they are equal
+---
+A line cannot follow a sine wave however much data it sees: the average fit is far from the truth, while different training sets give nearly the same line.
+:::
+
+@sec 10.4 Regularization: ridge and lasso
+Instead of restricting the model, we can keep it flexible and penalize large weights:
+$$\text{ridge: } \min_{\mathbf{w}}\|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|_2^2, \qquad \text{lasso: } \min_{\mathbf{w}}\frac{1}{2n}\|X\mathbf{w} - \mathbf{y}\|^2 + \alpha\|\mathbf{w}\|_1.$$
+Ridge has the closed form $\hat{\mathbf{w}} = (X^\top X + \lambda I)^{-1}X^\top\mathbf{y}$, which exists for every $X$ when $\lambda > 0$ (Problem 7.4), and is the MAP estimate under a Gaussian prior (Problem 8.8). Larger $\lambda$ means more bias and less variance. Lasso has no closed form, but it is convex, and it sets many weights *exactly* to zero, performing feature selection; the corners of the $\ell_1$ ball (Figure 3.2) are what make this happen (Problem 10.3).
+
+The setup cell replays the draws of §10.2 and §10.3.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+rng = np.random.default_rng(0)
+rng.normal(size=(100, 3)); rng.normal(size=100)     # §10.2
+for n in (20, 500):                                   # §10.3: training and test sets
+    rng.uniform(0, 1, size=n); rng.normal(size=n)
+```
+
+```python
+from sklearn.linear_model import Ridge, Lasso
+Xl = rng.normal(size=(200, 10))                 # only the first 3 features matter
+yl = 3 * Xl[:, 0] - 2 * Xl[:, 1] + Xl[:, 2] + 0.5 * rng.normal(size=200)
+print(Lasso(alpha=0.1).fit(Xl, yl).coef_)
+print(Ridge(alpha=10.0).fit(Xl, yl).coef_)
+```
+```output
+[ 2.8507 -1.9583  0.8866  0.     -0.      0.     -0.     -0.     -0.
+ -0.    ]
+[ 2.7992 -1.9511  0.9485  0.005  -0.0282  0.0428 -0.0115 -0.0098  0.0075
+ -0.0146]
+```
+
+Lasso zeroes the seven irrelevant weights; ridge only shrinks them. (scikit-learn calls the penalty strength `alpha` in both models, with slightly different scalings of the loss.)
+
+The ridge closed form is one line of NumPy. Without an intercept the formula above applies directly; scikit-learn centres the data first so that the intercept is not penalized (Problem 10.8), so centre too and compare:
+
+```python
+def ridge_fit(X, y, lam):
+    Xc, yc = X - X.mean(axis=0), y - y.mean()          # centre: the intercept is not penalized
+    return np.linalg.solve(Xc.T @ Xc + lam * np.eye(X.shape[1]), Xc.T @ yc)
+
+print(ridge_fit(Xl, yl, 10.0))
+print(np.allclose(ridge_fit(Xl, yl, 10.0), Ridge(alpha=10.0).fit(Xl, yl).coef_))
+```
+```output
+[ 2.7992 -1.9511  0.9485  0.005  -0.0282  0.0428 -0.0115 -0.0098  0.0075
+ -0.0146]
+True
+```
+
+Follow every weight as the penalty grows. The figure uses six standardized features, of which only the first three matter:
+
+```widget regpath
+{"kind": "lasso",
+ "caption": "Regularization paths. Lasso drives weights to exactly zero one at a time; ridge shrinks them all smoothly. Switch between the two and move the dashed line."}
+```
+
+:::pitfall Scale features before regularizing
+The penalty $\lambda\|\mathbf{w}\|^2$ treats all weights alike, but a feature measured in millimetres needs a weight 1000 times smaller than the same feature in metres. Without standardization, regularization punishes features according to their units. Standardize first (inside a pipeline, §10.6), and do not penalize the intercept, which scikit-learn handles automatically.
+:::
+
+:::check
+In one dimension the lasso solution is soft-thresholding, $\hat w = \operatorname{sign}(z)\max(\vert z\vert - \alpha, 0)$ (Problem 10.3). What is $\hat w$ for $z = -1.3$ and $\alpha = 0.5$?
+?num -0.8 0.001
+---
+$\vert z\vert - \alpha = 0.8 > 0$, and the sign of $z$ is negative, so $\hat w = -0.8$. With $\alpha = 1.5$ the answer would be exactly 0.
+:::
+
+@sec 10.5 Model selection and cross-validation
+Choices such as the polynomial degree or $\lambda$ are **hyperparameters**: they are not learned by `fit`, and they cannot be chosen by training error, which always prefers the most flexible model. They must be chosen using data the model was not trained on.
+
+- **Train / validation / test.** Fit on the training set, choose hyperparameters on the validation set, and report final performance *once* on the test set. Choosing anything based on the test set makes its error an optimistic estimate.
+- **$k$-fold cross-validation.** Split the training data into $k$ folds (typically 5 or 10). For each fold, train on the other $k - 1$ folds and evaluate on the held-out fold; average the $k$ scores. Every example is used for validation exactly once, which matters when data are scarce.
+
+:::pitfall Data leakage
+Any step that learns from data, such as scaling, imputation, or feature selection, must be fitted on the training folds only and then applied to the held-out fold. Standardizing the whole dataset before splitting lets information about the validation data leak into training and inflates the scores. Pipelines prevent this automatically.
+:::
+
+Cross-validation is a short loop. Here it chooses the polynomial degree for the 20 training points of §10.3, without touching the test set:
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+rng.normal(size=(100, 3)); rng.normal(size=100)     # §10.2
+
+def make_data(n, rng):
+    x = rng.uniform(0, 1, size=n)
+    return x, np.sin(2 * np.pi * x) + 0.25 * rng.normal(size=n)
+
+x_tr, y_tr = make_data(20, rng)
+x_te, y_te = make_data(500, rng)
+
+def poly_fit(x, y, deg):
+    return np.linalg.lstsq(np.vander(x, deg + 1), y, rcond=None)[0]
+
+def poly_mse(w, x, y):
+    return np.mean((np.vander(x, len(w)) @ w - y) ** 2)
+```
+
+```python
+def cv_mse(x, y, deg, k=5, seed=0):
+    idx = np.random.default_rng(seed).permutation(len(x))
+    folds = np.array_split(idx, k)
+    errs = []
+    for f in folds:
+        train = np.setdiff1d(idx, f)                    # every index not in this fold
+        w = poly_fit(x[train], y[train], deg)
+        errs.append(poly_mse(w, x[f], y[f]))
+    return np.mean(errs)
+
+scores = {d: cv_mse(x_tr, y_tr, d) for d in range(1, 10)}
+for d, s in scores.items():
+    print(d, round(s, 4))
+best = min(scores, key=scores.get)
+print("chosen degree:", best, " test MSE:", round(poly_mse(poly_fit(x_tr, y_tr, best), x_te, y_te), 4))
+```
+```output
+1 0.5251
+2 0.4219
+3 0.1207
+4 0.1527
+5 0.37
+6 3.3919
+7 2.0564
+8 9.6563
+9 371.5186
+chosen degree: 3  test MSE: 0.0818
+```
+
+Only after the degree is chosen do we look at the test set, once. Change `seed` in `cv_mse` to see how much the scores of the flexible models depend on the particular split when there are only 20 points.
+
+:::check
+With $n = 20$ points and 5-fold cross-validation, how many points does each model in the loop train on?
+?num 16
+---
+Each fold holds out $20/5 = 4$ points, and the model trains on the other 16.
+:::
+
+@sec 10.6 The scikit-learn interface
+All scikit-learn models share one interface, which our scratch classes have imitated since §2.11. An **estimator** has `fit(X, y)` (which returns `self`) and `predict(X)`, and usually `score(X, y)` ($R^2$ for regressors, accuracy for classifiers). A **transformer** has `fit` and `transform`, such as `StandardScaler` or `PolynomialFeatures`. Learned attributes end in an underscore: `coef_`, `intercept_`, `mean_`. `X` must be a 2-D array of shape `(n_samples, n_features)`, even with a single feature.
+
+A **pipeline** chains transformers and a final estimator into one estimator, so that cross-validation refits every step on each training fold. Here `GridSearchCV` chooses the polynomial degree and ridge penalty for the data of Figure 10.1 by 5-fold cross-validation. The setup cell rebuilds that data.
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+rng.normal(size=(100, 3)); rng.normal(size=100)     # §10.2
+
+def make_data(n, rng):
+    x = rng.uniform(0, 1, size=n)
+    return x, np.sin(2 * np.pi * x) + 0.25 * rng.normal(size=n)
+
+x_tr, y_tr = make_data(20, rng)
+x_te, y_te = make_data(500, rng)
+```
+
+```python
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import KFold, GridSearchCV
+from sklearn.metrics import mean_squared_error
+
+Xtr, Xte = x_tr.reshape(-1, 1), x_te.reshape(-1, 1)          # scikit-learn wants 2-D X
+model = make_pipeline(PolynomialFeatures(include_bias=False), StandardScaler(), Ridge())
+grid = {"polynomialfeatures__degree": [1, 3, 5, 9, 12],      # step name __ parameter
+        "ridge__alpha": [1e-8, 1e-4, 1e-2, 1.0]}
+search = GridSearchCV(model, grid, scoring="neg_mean_squared_error",
+                      cv=KFold(n_splits=5, shuffle=True, random_state=0))
+search.fit(Xtr, y_tr)
+print(search.best_params_)
+print(-search.best_score_)                                   # mean CV error
+print(mean_squared_error(y_te, search.predict(Xte)))         # test error, used once
+```
+```output
+{'polynomialfeatures__degree': 3, 'ridge__alpha': 1e-08}
+0.14877284751586864
+0.08183430544232807
+```
+
+Cross-validation, using only the 20 training points, picks degree 3, and the test error confirms the choice (for comparison, an unregularized degree-12 fit has test MSE of about 20). scikit-learn *maximizes* scores, so errors are reported negated, as in `"neg_mean_squared_error"`. Other utilities you will use constantly: `train_test_split(X, y, test_size=0.2, random_state=0)` for a single split, and `cross_val_score(model, X, y, cv=5)` for the $k$ fold scores of one model.
+
+The fitted search keeps every score. Look at the full table, and at the steps of the best pipeline:
+
+```python
+import pandas as pd
+res = pd.DataFrame(search.cv_results_)
+table = -res.pivot(index="param_polynomialfeatures__degree", columns="param_ridge__alpha",
+                   values="mean_test_score")                  # mean CV error
+table.index.name, table.columns = "degree", [f"alpha={a:g}" for a in table.columns]
+print(table.round(3).to_string())
+best = search.best_estimator_
+print(best.named_steps["ridge"].coef_.round(2))
+```
+```output
+        alpha=1e-08  alpha=0.0001  alpha=0.01  alpha=1
+degree                                                
+1             0.419         0.419       0.419    0.413
+3             0.149         0.149       0.224    0.297
+5             0.231         0.172       0.163    0.209
+9             0.361         0.198       0.169    0.161
+12            0.904         0.209       0.170    0.162
+[  3.56 -11.36   7.64]
+```
+
+Each row is a degree and each column a penalty. At degree 9 and 12 a little ridge penalty helps a lot: the right penalty can rescue an over-flexible model.
+
+:::tip
+On the contest, if you are asked to compare models or choose a hyperparameter, say explicitly which data you used for what. "Selected on validation folds, reported once on the test set" is the sentence graders look for.
+:::
+
+:::check
+`x` holds 20 numbers in a 1-D array. Which shape does `x.reshape(-1, 1)` have?
+- [ ] `(1, 20)`
+- [x] `(20, 1)`
+- [ ] `(20,)`
+- [ ] `(-1, 1)`
+---
+The `-1` means "whatever fits": 20 rows of one feature each, the 2-D shape scikit-learn expects.
+:::
+
+@sec 10.7 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Training error underestimates the true error, so generalization must be measured on held-out data.
+- Ordinary least squares gives $\hat{\mathbf{w}} = (X^\top X)^{-1}X^\top\mathbf{y}$, which is a projection, a zero of the gradient and a maximum-likelihood estimate at once.
+- Expected test error equals noise plus squared bias plus variance; more flexible models trade bias for variance.
+- Ridge regression shrinks all weights, lasso sets some of them exactly to zero, and both require standardized features.
+- Hyperparameters are chosen by cross-validation, and the test set is used only once, at the end.
+- Every preprocessing step belongs inside a pipeline so that no information leaks from the validation data.
+:::
+
+@sec 10.8 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 10.1
+If hypothesis class $\mathcal{H}_1 \subseteq \mathcal{H}_2$, the minimum training error over $\mathcal{H}_2$ is:
+- [x] never larger than over $\mathcal{H}_1$
+- [ ] never smaller than over $\mathcal{H}_1$
+- [ ] always equal
+- [ ] unrelated
+---
+A bigger class contains every option of the smaller one, which is why training error cannot be used to choose model complexity.
+:::
+
+:::quiz 10.2
+As the polynomial degree increases, typically:
+- [ ] bias and variance both increase
+- [x] bias decreases and variance increases
+- [ ] bias increases and variance decreases
+- [ ] neither changes
+---
+Flexible models fit the truth better on average but change more with the training set.
+:::
+
+:::quiz 10.3
+In the bias–variance decomposition, the noise term $\sigma^2$ is:
+- [ ] reduced by more data
+- [ ] reduced by regularization
+- [x] irreducible by any model
+- [ ] zero for linear models
+---
+It is the variance of $y$ around $f(x)$ itself.
+:::
+
+:::quiz 10.4
+Collecting more training data mainly reduces:
+- [ ] bias
+- [x] variance
+- [ ] noise
+- [ ] the number of features
+---
+Averages over larger samples fluctuate less.
+:::
+
+:::quiz 10.5
+Compared with ridge, the lasso penalty tends to:
+- [ ] make all weights larger
+- [x] set some weights exactly to zero
+- [ ] have a closed-form solution
+- [ ] ignore feature scaling
+---
+The corners of the $\ell_1$ ball lie on the axes; see soft-thresholding.
+:::
+
+:::quiz 10.6
+Choosing $\lambda$ by the best test error and then reporting that test error gives an estimate that is:
+- [ ] unbiased
+- [x] optimistic
+- [ ] pessimistic
+- [ ] exact
+---
+The selection favours a value that was lucky on that particular test set.
+:::
+
+:::quiz 10.7
+In $k$-fold cross-validation, each training example is used for validation:
+- [ ] never
+- [x] exactly once
+- [ ] $k$ times
+- [ ] $k - 1$ times
+---
+Each fold is held out once.
+:::
+
+:::quiz 10.8
+Which of these is data leakage?
+- [ ] Fitting a scaler on the training folds only
+- [x] Standardizing the entire dataset before splitting it
+- [ ] Using a pipeline inside `cross_val_score`
+- [ ] Shuffling before splitting
+---
+The scaler's statistics would include the validation data.
+:::
+
+:::quiz 10.9
+A model with $R^2 = 0$ on a dataset:
+- [ ] fits it perfectly
+- [x] is no better than always predicting the mean
+- [ ] is worse than random
+- [ ] has zero residuals
+---
+$R^2 = 1 - \text{SSE}/\text{SST}$; $\text{SSE} = \text{SST}$ gives 0.
+:::
+
+@sec 10.9 Problems
+Write every derivation as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.pipeline import make_pipeline
+```
+
+:::problem 10.1 1 Simple linear regression
+For one feature, $y \approx b + wx$, show that the least-squares solution is
+$$\hat w = \frac{\sum_i(x_i - \bar x)(y_i - \bar y)}{\sum_i(x_i - \bar x)^2}, \qquad \hat b = \bar y - \hat w\bar x,$$
+so that the fitted line passes through $(\bar x, \bar y)$.
+--- hint
+Set the partial derivatives of $\sum_i(y_i - b - wx_i)^2$ with respect to $b$ and $w$ to zero; the first equation gives $\hat b$.
+--- solution
+Let $S(b, w) = \sum_i(y_i - b - wx_i)^2$. Then $\partial S/\partial b = -2\sum_i(y_i - b - wx_i) = 0$ gives $\hat b = \bar y - \hat w\bar x$, so the line passes through $(\bar x, \bar y)$. Substituting, the residuals become $(y_i - \bar y) - w(x_i - \bar x)$, and
+$$\frac{\partial S}{\partial w} = -2\sum_ix_i\left[(y_i - \bar y) - w(x_i - \bar x)\right] = 0.$$
+Since $\sum_i\bar x\left[(y_i - \bar y) - w(x_i - \bar x)\right] = 0$, we may replace $x_i$ by $x_i - \bar x$ in front, giving $\hat w = \sum_i(x_i - \bar x)(y_i - \bar y)/\sum_i(x_i - \bar x)^2$, the sample covariance of $x$ and $y$ divided by the sample variance of $x$.
+:::
+
+:::problem 10.2 2 Ridge shrinks
+Let $X = U\Sigma V^\top$ be a compact SVD, and assume $X$ has full column rank, so that $V$ is square and orthogonal. Show that the ridge fitted values are
+$$X\hat{\mathbf{w}}_\lambda = \sum_i\frac{\sigma_i^2}{\sigma_i^2 + \lambda}(\mathbf{u}_i^\top\mathbf{y})\,\mathbf{u}_i,$$
+and explain which directions ridge shrinks most.
+--- hint
+$X^\top X + \lambda I = V(\Sigma^2 + \lambda I)V^\top$, so its inverse is $V(\Sigma^2 + \lambda I)^{-1}V^\top$.
+--- solution
+With $V$ square, $X^\top X + \lambda I = V\Sigma^2V^\top + \lambda VV^\top = V(\Sigma^2 + \lambda I)V^\top$, so
+$$\hat{\mathbf{w}}_\lambda = V(\Sigma^2 + \lambda I)^{-1}V^\top V\Sigma U^\top\mathbf{y} = V(\Sigma^2 + \lambda I)^{-1}\Sigma U^\top\mathbf{y}$$
+and
+$$X\hat{\mathbf{w}}_\lambda = U\Sigma(\Sigma^2 + \lambda I)^{-1}\Sigma U^\top\mathbf{y} = \sum_i\frac{\sigma_i^2}{\sigma_i^2 + \lambda}(\mathbf{u}_i^\top\mathbf{y})\,\mathbf{u}_i.$$
+For $\lambda = 0$ every factor is 1 and we recover the projection $UU^\top\mathbf{y}$ onto $\operatorname{col}(X)$. For $\lambda > 0$, the component along $\mathbf{u}_i$ is multiplied by $\sigma_i^2/(\sigma_i^2 + \lambda)$, which is close to 1 when $\sigma_i^2 \gg \lambda$ and close to 0 when $\sigma_i^2 \ll \lambda$. So ridge shrinks most along the directions in which the data vary least; those are exactly the directions where the OLS coefficients are most sensitive to noise (high variance).
+:::
+
+:::problem 10.3 3 Lasso in one dimension
+Minimize $g(w) = \frac12(w - z)^2 + \alpha\vert w\vert$ over $w \in \mathbb{R}$, for $\alpha > 0$. Show that the solution is the *soft-thresholding* $\hat w = \operatorname{sign}(z)\max(\vert z\vert - \alpha, 0)$, and contrast it with the ridge analogue $\min\frac12(w - z)^2 + \frac\alpha2w^2$.
+--- hint
+Consider $w > 0$, $w < 0$ and $w = 0$ separately; at $w = 0$ compare the one-sided derivatives.
+--- solution
+$g$ is convex. For $w > 0$, $g'(w) = w - z + \alpha = 0$ gives $w = z - \alpha$, valid when $z > \alpha$. For $w < 0$, $g'(w) = w - z - \alpha = 0$ gives $w = z + \alpha$, valid when $z < -\alpha$. If $\vert z\vert \le \alpha$, then at $w = 0$ the right derivative $\alpha - z \ge 0$ and the left derivative $-\alpha - z \le 0$, so $g$ decreases up to 0 and increases after it: the minimum is $w = 0$. Together these give $\hat w = \operatorname{sign}(z)\max(\vert z\vert - \alpha, 0)$: values with $\vert z\vert \le \alpha$ are set exactly to zero, and larger ones are shifted toward zero by $\alpha$. The ridge analogue gives $\hat w = z/(1 + \alpha)$, which shrinks every value proportionally but is never exactly zero unless $z = 0$. This is what the lasso paths of §10.4 show: each weight hits zero and stays there.
+:::
+
+:::problem 10.4 2 Bias and variance of a mean
+Data $y_1, \dots, y_n$ are i.i.d. with mean $\mu$ and variance $\sigma^2$. Compare the estimators $\hat\mu_1 = \bar y$ and the "shrunk" $\hat\mu_c = c\bar y$ for $0 < c < 1$: compute the bias, variance and mean squared error of each, and show that some $c < 1$ beats $\bar y$ when $\mu^2$ is small compared with $\sigma^2/n$.
+--- hint
+$\text{MSE} = \text{bias}^2 + \text{variance}$, with $\mathbb{E}[c\bar y] = c\mu$ and $\operatorname{Var}(c\bar y) = c^2\sigma^2/n$.
+--- solution
+$\bar y$: bias 0, variance $\sigma^2/n$, MSE $\sigma^2/n$. $c\bar y$: $\mathbb{E}[c\bar y] = c\mu$, so the bias is $(c - 1)\mu$; the variance is $c^2\sigma^2/n$; so $\text{MSE}(c) = (1 - c)^2\mu^2 + c^2\sigma^2/n$. Setting $\text{MSE}'(c) = -2(1 - c)\mu^2 + 2c\sigma^2/n = 0$ gives
+$$c^* = \frac{\mu^2}{\mu^2 + \sigma^2/n} < 1, \qquad \text{MSE}(c^*) = \frac{\mu^2\,\sigma^2/n}{\mu^2 + \sigma^2/n} < \frac{\sigma^2}{n}.$$
+When $\mu^2 \ll \sigma^2/n$, $c^*$ is far below 1 and the improvement is large. Accepting a little bias buys a larger reduction in variance; this is exactly what regularization does. (Here $c^*$ depends on the unknown $\mu$, which is why in practice the amount of shrinkage is chosen by cross-validation.)
+:::
+
+:::problem 10.5 3 Leave-one-out for free
+For linear regression, let $H = X(X^\top X)^{-1}X^\top$ be the projection ("hat") matrix and $h_{ii}$ its diagonal entries. It can be shown that the leave-one-out residual is
+$$y_i - \hat y_{(-i)} = \frac{y_i - \hat y_i}{1 - h_{ii}}.$$
+Verify this formula numerically on random data, and explain why it makes leave-one-out cross-validation cost one fit instead of $n$.
+
+```python
+rng = np.random.default_rng(0)
+X = np.column_stack([np.ones(30), rng.normal(size=(30, 3))])
+y = rng.normal(size=30)
+# your code: the formula, and a loop that refits without row i
+```
+--- hint
+Compute $\hat y_{(-i)}$ by refitting without row $i$ in a loop, and compare with the formula.
+--- solution
+```python static
+rng = np.random.default_rng(0)
+X = np.column_stack([np.ones(30), rng.normal(size=(30, 3))])
+y = rng.normal(size=30)
+H = X @ np.linalg.solve(X.T @ X, X.T)                  # hat matrix
+formula = (y - H @ y) / (1 - np.diag(H))
+loo = np.array([y[i] - X[i] @ np.linalg.lstsq(np.delete(X, i, 0), np.delete(y, i), rcond=None)[0]
+                for i in range(30)])
+print(np.allclose(formula, loo))
+```
+```output
+True
+```
+
+One fit gives all the residuals $y_i - \hat y_i$ and the diagonal of $H$, so all $n$ leave-one-out errors come for the price of a single fit instead of $n$ refits. The factor $1/(1 - h_{ii})$ inflates the residuals of high-leverage points (large $h_{ii}$), which pull the fitted line toward themselves. (The formula follows from the Sherman–Morrison identity of Problem 4.4.)
+:::
+
+:::problem 10.6 2 Train, validate, test
+A student tunes $\lambda$ for ridge regression by picking the value with the best *test* error out of 50 candidates, then reports that test error. Explain why the reported number is optimistic, and describe a correct procedure. How does Example 8.16 quantify the problem?
+--- hint
+Selecting the best of 50 noisy estimates favours one that happened to be lucky; think of the union bound.
+--- solution
+Each test error is a noisy estimate of the true error. Picking the smallest of 50 noisy estimates selects one whose noise happened to be favourable, so its value is biased downward. Correct procedure: choose $\lambda$ by cross-validation (or a validation set) using the training data only, refit on all training data with that $\lambda$, and evaluate once on the test set. Hoeffding's inequality with the union bound shows that for all 50 estimates to be within $\varepsilon$ of the truth simultaneously with probability $1 - \delta$, the test set needs $n \ge \ln(100/\delta)/(2\varepsilon^2)$ examples; with a smaller test set, the minimum of the 50 estimates is not trustworthy.
+:::
+
+:::problem 10.7 3 Pipelines prevent leakage
+Generate $X$ of shape $(50, 1000)$ with i.i.d. standard normal entries and labels $\mathbf{y}$ of pure noise. (a) Select the 10 features most correlated with $\mathbf{y}$ using all the data, then report the 5-fold cross-validated $R^2$ of linear regression on those features. (b) Repeat with the feature selection inside a pipeline. Explain the difference.
+
+```python
+from sklearn.feature_selection import SelectKBest, f_regression
+from sklearn.model_selection import cross_val_score, KFold
+rng = np.random.default_rng(0)
+X = rng.normal(size=(50, 1000)); y = rng.normal(size=50)      # pure noise
+cv = KFold(5, shuffle=True, random_state=0)
+# your code: (a) select on all the data, then cross-validate; (b) a pipeline
+```
+--- hint
+Use `SelectKBest(f_regression, k=10)` from `sklearn.feature_selection`.
+--- solution
+```python static
+Xsel = SelectKBest(f_regression, k=10).fit_transform(X, y)    # (a) uses ALL the data
+print(round(cross_val_score(LinearRegression(), Xsel, y, cv=cv, scoring="r2").mean(), 3))
+pipe = make_pipeline(SelectKBest(f_regression, k=10), LinearRegression())
+print(round(cross_val_score(pipe, X, y, cv=cv, scoring="r2").mean(), 3))      # (b)
+```
+```output
+0.188
+-1.52
+```
+
+In (a), the 10 features were chosen because they happened to correlate with $\mathbf{y}$ on all 50 points, including those later used for validation, so the cross-validated $R^2$ comes out positive even though $\mathbf{y}$ is pure noise. In (b), the selection is redone on each training fold, and the validation folds reveal the truth: the model is worse than predicting the mean.
+:::
+
+:::problem 10.8 2 The intercept and centring
+Show that fitting OLS with an intercept gives the same slope coefficients as fitting OLS without an intercept to centred data ($X - \mathbf{1}\bar{\mathbf{x}}^\top$ and $\mathbf{y} - \bar y\mathbf{1}$).
+--- hint
+The normal equation for the intercept gives $\hat b = \bar y - \hat{\mathbf{w}}^\top\bar{\mathbf{x}}$; substitute it into the model.
+--- solution
+With an intercept, the loss is $\sum_i(y_i - b - \mathbf{w}^\top\mathbf{x}_i)^2$, and setting the derivative with respect to $b$ to zero gives $\hat b = \bar y - \mathbf{w}^\top\bar{\mathbf{x}}$ for any $\mathbf{w}$. Substituting, $y_i - \hat b - \mathbf{w}^\top\mathbf{x}_i = (y_i - \bar y) - \mathbf{w}^\top(\mathbf{x}_i - \bar{\mathbf{x}})$, so the remaining problem is to minimize $\sum_i\left[(y_i - \bar y) - \mathbf{w}^\top(\mathbf{x}_i - \bar{\mathbf{x}})\right]^2$ over $\mathbf{w}$, which is OLS without an intercept on the centred data. Both problems therefore have the same minimizing $\mathbf{w}$. The `ridge_fit` of §10.4 uses exactly this to leave the intercept unpenalized.
+:::

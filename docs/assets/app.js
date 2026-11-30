@@ -1411,7 +1411,8 @@
       pyCur.t0 = performance.now();
       pyCur.onStatus("Running…");
       clearTimeout(pyTimer);
-      pyTimer = setTimeout(() => pyEnd({ timeout: true }, true), PY_LIMIT);
+      const lim = pyCur.job.limit || PY_LIMIT;
+      pyTimer = setTimeout(() => pyEnd({ timeout: lim }, true), lim);
     }
     if (m.done) pyEnd({ out: m.out, res: m.res || null, fatal: m.fatal || null, secs: (performance.now() - pyCur.t0) / 1000 });
   }
@@ -1427,7 +1428,7 @@
     if (c) c.resolve(r);
     pyPump();
   }
-  const pyStopped = () => `Stopped after ${PY_LIMIT / 1000} seconds. Is there an endless loop? (Python reloads on the next run.)`;
+  const pyStopped = (ms) => `Stopped after ${Math.round((typeof ms === "number" ? ms : PY_LIMIT) / 1000)} seconds. Is there an endless loop? (Python reloads on the next run.)`;
   function pyRun(mode) {
     const e = CX[codeId];
     if (!e) return;
@@ -2028,7 +2029,8 @@
         if (j !== k) { rs.out[j] = { busy: true, status: "Running…" }; paintCell(sid, j); }
       }
       const pk = [...new Set(ks.flatMap((j) => sec.cells[j].pk || []))];
-      return { mode: "cells", cells: ks.map((j) => codeOf(rs, sec, j)), key: `${sid}#${g}`, reset: fresh, packages: pk };
+      // reading pages train real models (ensembles, grid searches), and a run can include every earlier cell
+      return { mode: "cells", cells: ks.map((j) => codeOf(rs, sec, j)), key: `${sid}#${g}`, reset: fresh, packages: pk, limit: Math.min(180000, 30000 + 15000 * ks.length) };
     };
     return pyCall({ prep }, (st) => { if (rs.out[k] && rs.out[k].busy) { rs.out[k].status = st; paintCell(sid, k); } }).then((r) => {
       const list = r.res && Array.isArray(r.res) ? r.res : [];
@@ -2039,7 +2041,7 @@
           rs.out[j] = { text: x.out, err: x.err, imgs: x.imgs || [], n: rs.cnt[g] };
         } else {
           if (rs.ran[g]) rs.ran[g].delete(j);
-          if (r.timeout) rs.out[j] = j === k ? { err: pyStopped() } : null;
+          if (r.timeout) rs.out[j] = j === k ? { err: pyStopped(r.timeout) } : null;
           else if (r.fatal) rs.out[j] = j === k ? { err: r.fatal } : null;
           else rs.out[j] = j === k ? { err: "Not run: an earlier cell on this page raised an error. Fix it, then run again." } : null;
           if (!rs.out[j]) delete rs.out[j];

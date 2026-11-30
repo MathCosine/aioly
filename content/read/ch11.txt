@@ -1,0 +1,648 @@
+@intro
+:::start
+**Before you start.** Chapters 7 and 10.
+
+**In this chapter you will**
+- derive and implement logistic and softmax regression;
+- build $k$-nearest neighbours and understand the curse of dimensionality;
+- evaluate classifiers with confusion matrices, precision, recall, $F_1$ and AUC.
+:::
+
+In classification the target is a label: spam or not, which digit, which disease. This chapter develops two very different classifiers. *Logistic regression* is a parametric model that outputs probabilities and is trained by minimizing a convex loss. *$k$-nearest neighbours* stores the training data and votes. We then learn how to evaluate classifiers honestly, which matters far more than it seems: accuracy alone can be badly misleading.
+
+Later pages start with a setup cell that rebuilds the data of §11.2, so their numbers match the book's.
+
+@sec 11.1 The classification problem
+With labels $y \in \{0, 1\}$ (binary) or $y \in \{1, \dots, k\}$ (multiclass), the natural loss is the **0–1 loss** $\mathbb{1}[\hat y \ne y]$, whose average is the error rate. It is not differentiable (its gradient is zero almost everywhere), so we cannot train with gradient descent on it directly. Instead, models output a real-valued *score* or *probability* and are trained with a smooth, convex *surrogate* loss; predictions are made by thresholding. The set of inputs where the prediction changes is the **decision boundary**.
+
+The cross-entropy of §11.2 is such a surrogate. Compare it with the 0–1 loss as a function of the score $z$ for an example whose true label is 1:
+
+```python
+import numpy as np
+z = np.array([-3.0, -1.0, -0.1, 0.1, 1.0, 3.0])        # scores for an example with y = 1
+zero_one = (z < 0).astype(float)                        # wrong exactly when z < 0
+cross_entropy = np.log1p(np.exp(-z))                    # -log sigma(z)
+for zi, a, b in zip(z, zero_one, cross_entropy):
+    print(f"z = {zi:5.1f}   0-1 loss {a:.0f}   cross-entropy {b:.4f}")
+```
+```output
+z =  -3.0   0-1 loss 1   cross-entropy 3.0486
+z =  -1.0   0-1 loss 1   cross-entropy 1.3133
+z =  -0.1   0-1 loss 1   cross-entropy 0.7444
+z =   0.1   0-1 loss 0   cross-entropy 0.6444
+z =   1.0   0-1 loss 0   cross-entropy 0.3133
+z =   3.0   0-1 loss 0   cross-entropy 0.0486
+```
+
+The 0–1 loss jumps from 1 to 0 at $z = 0$ and is flat everywhere else, so it gives gradient descent nothing to follow. The cross-entropy decreases smoothly as the score moves in the right direction, and it still penalizes a correct but unsure score like $z = 0.1$.
+
+:::check
+Why is the 0–1 loss not used directly for training with gradient descent?
+- [ ] It is not bounded
+- [x] Its gradient is zero almost everywhere
+- [ ] It can be negative
+- [ ] It only works for two classes
+---
+The 0–1 loss is piecewise constant in the parameters: small changes do not change any prediction, so the gradient is zero wherever it exists.
+:::
+
+@sec 11.2 Logistic regression
+:::definition 11.1 Logistic regression
+For $y \in \{0, 1\}$, logistic regression models
+$$\Pr(y = 1 \mid \mathbf{x}) = \sigma(\mathbf{w}^\top\mathbf{x} + b) = \frac{1}{1 + e^{-(\mathbf{w}^\top\mathbf{x} + b)}}.$$
+Equivalently, the *log-odds* are linear: $\log\dfrac{\Pr(y = 1 \mid \mathbf{x})}{\Pr(y = 0 \mid \mathbf{x})} = \mathbf{w}^\top\mathbf{x} + b$.
+:::
+
+The prediction $\hat y = \mathbb{1}[\sigma(z) \ge \frac12]$ with $z = \mathbf{w}^\top\mathbf{x} + b$ is the same as $\mathbb{1}[z \ge 0]$, so the decision boundary is the hyperplane $\mathbf{w}^\top\mathbf{x} + b = 0$: logistic regression is a *linear classifier*. The weight $w_j$ is the change in log-odds per unit increase of feature $j$.
+
+:::theorem 11.2 Loss and gradient
+With $p_i = \sigma(\mathbf{w}^\top\mathbf{x}_i + b)$, the negative log-likelihood of the data is the **binary cross-entropy**
+$$L(\mathbf{w}, b) = -\sum_{i=1}^n\left[y_i\log p_i + (1 - y_i)\log(1 - p_i)\right],$$
+with gradient $\nabla_{\mathbf{w}}L = X^\top(\mathbf{p} - \mathbf{y})$ and $\partial L/\partial b = \sum_i(p_i - y_i)$. The loss is convex.
+:::
+
+:::proof
+Each label is Bernoulli with probability $p_i$, so the likelihood is $\prod_ip_i^{y_i}(1 - p_i)^{1 - y_i}$; take $-\log$. For one example with score $z$, using $\log\sigma(z) = -\log(1 + e^{-z})$ and $\log(1 - \sigma(z)) = -z - \log(1 + e^{-z})$, the loss is $\ell(z) = \log(1 + e^{-z}) + (1 - y)z$, so $\ell'(z) = -\frac{e^{-z}}{1 + e^{-z}} + 1 - y = \sigma(z) - y = p - y$. By the chain rule, with $\partial z_i/\partial\mathbf{w} = \mathbf{x}_i$, the gradient is $\sum_i(p_i - y_i)\mathbf{x}_i = X^\top(\mathbf{p} - \mathbf{y})$. Since $\ell''(z) = \sigma(z)(1 - \sigma(z)) > 0$, each term is a convex function of $z$, and $z$ is affine in $(\mathbf{w}, b)$, so $L$ is convex (Proposition 9.5); this is Problem 7.3 in 0/1 notation.
+:::
+
+Once again the gradient is *prediction minus truth, weighted by the inputs*, exactly as for linear regression ($X^\top(X\mathbf{w} - \mathbf{y})$) and softmax regression. There is no closed-form minimizer, but convexity guarantees that gradient descent finds the global one.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+
+def sigmoid(t):
+    return 1 / (1 + np.exp(-t))
+
+class LogisticRegressionScratch:
+    """Binary logistic regression trained by gradient descent (labels 0/1)."""
+
+    def __init__(self, lr=0.1, num_steps=2000, l2=0.0):
+        self.lr, self.num_steps, self.l2 = lr, num_steps, l2
+
+    def fit(self, X, y):
+        n, d = X.shape
+        self.w, self.b = np.zeros(d), 0.0
+        for _ in range(self.num_steps):
+            p = sigmoid(X @ self.w + self.b)          # predicted P(y=1|x)
+            err = p - y                               # gradient w.r.t. the scores
+            self.w -= self.lr * (X.T @ err / n + self.l2 * self.w)
+            self.b -= self.lr * err.mean()
+        return self
+
+    def predict_proba(self, X):
+        return sigmoid(X @ self.w + self.b)
+
+    def predict(self, X, threshold=0.5):
+        return (self.predict_proba(X) >= threshold).astype(int)
+
+def make_blobs(n, rng):
+    """Two overlapping Gaussian classes in the plane, labels 0 and 1."""
+    y = rng.integers(0, 2, size=n)
+    X = rng.normal(size=(n, 2)) + np.where(y[:, None] == 1, 1.0, -1.0)
+    return X, y
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+rng = np.random.default_rng(0)
+X_tr, y_tr = make_blobs(200, rng)
+X_te, y_te = make_blobs(1000, rng)
+ours = LogisticRegressionScratch().fit(X_tr, y_tr)
+sk = LogisticRegression(C=1e6).fit(X_tr, y_tr)        # huge C = (almost) no regularization
+print(ours.w, ours.b)
+print(sk.coef_.ravel(), sk.intercept_)
+print(accuracy_score(y_te, ours.predict(X_te)), sk.score(X_te, y_te))
+```
+```output
+[2.057  2.1826] 0.9640646864137435
+[2.0783 2.2093] [0.985]
+0.918 0.919
+```
+
+Our gradient descent has nearly converged to scikit-learn's solution. (We divide the gradient by $n$, which only rescales the learning rate.) scikit-learn's `LogisticRegression` is regularized by default; its parameter `C` is the *inverse* of the penalty strength, so a large `C` means little regularization.
+
+Check Theorem 11.2 numerically: compare the formula $X^\top(\mathbf{p} - \mathbf{y})$ with central differences of the loss (§7.5).
+
+```python
+def bce(w, b, X, y):
+    p = sigmoid(X @ w + b)
+    return -np.sum(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+w0, b0, h = np.array([0.3, -0.2]), 0.1, 1e-6
+p = sigmoid(X_tr @ w0 + b0)
+formula = X_tr.T @ (p - y_tr)
+numeric = np.array([(bce(w0 + h * e, b0, X_tr, y_tr) - bce(w0 - h * e, b0, X_tr, y_tr)) / (2 * h)
+                    for e in np.eye(2)])
+print(formula)
+print(np.allclose(formula, numeric, atol=1e-4))
+```
+```output
+[ -82.9167 -114.4481]
+True
+```
+
+```widget classify
+{"method": "logistic",
+ "caption": "Logistic regression on two Gaussian classes like those of the code above (200 training points). The dashed line is the decision boundary; the shading darkens where σ(wᵀx + b) is far from ½."}
+```
+
+:::pitfall Separable data
+If a hyperplane separates the two classes perfectly, the cross-entropy can be pushed arbitrarily close to 0 by scaling $\mathbf{w}$ up: $\sigma(t\,\mathbf{w}^\top\mathbf{x}) \to 1$ or 0 on every training point as $t \to \infty$. The unregularized minimizer does not exist and the weights grow without bound (Problem 11.3). Regularization (`l2` above, or scikit-learn's default `C=1`) fixes this.
+:::
+
+Watch it happen on four separable points: the longer gradient descent runs, the larger the weight, while a small penalty stops the growth.
+
+```python
+Xs = np.array([[-2.0], [-1.0], [1.0], [2.0]]); ys = np.array([0, 0, 1, 1])   # separable at 0
+for steps in [100, 1000, 10000, 100000]:
+    m = LogisticRegressionScratch(lr=1.0, num_steps=steps).fit(Xs, ys)
+    print(steps, m.w, round(m.b, 4))
+m = LogisticRegressionScratch(lr=1.0, num_steps=100000, l2=0.1).fit(Xs, ys)
+print("with l2=0.1:", m.w)
+```
+```output
+100 [4.018] -0.0
+1000 [6.2312] 0.0
+10000 [8.5194] -0.0
+100000 [10.8201] 0.0
+with l2=0.1: [1.4578]
+```
+
+**Softmax regression.** For $k$ classes, give each class a weight vector, collected as the columns of $W \in \mathbb{R}^{d\times k}$, and model $\Pr(y = c \mid \mathbf{x}) = \operatorname{softmax}(W^\top\mathbf{x} + \mathbf{b})_c$. Training minimizes the cross-entropy, and by Proposition 7.13 the gradient is $X^\top(P - Y)$, where $P$ holds the predicted probabilities and $Y$ the one-hot labels (Problem 5.4), one row per example.
+
+```python
+from sklearn.datasets import load_iris
+iris = load_iris()                                   # 150 flowers, 4 features, 3 species
+Xi = (iris.data - iris.data.mean(0)) / iris.data.std(0)
+yi = iris.target
+
+def softmax_rows(Z):
+    Z = Z - Z.max(axis=1, keepdims=True)                     # stability, row by row
+    E = np.exp(Z)
+    return E / E.sum(axis=1, keepdims=True)
+
+n, d, k = Xi.shape[0], Xi.shape[1], 3
+W, b = np.zeros((d, k)), np.zeros(k)
+Y = np.zeros((n, k)); Y[np.arange(n), yi] = 1        # one-hot labels
+for _ in range(1000):
+    P = softmax_rows(Xi @ W + b)
+    W -= 0.5 * Xi.T @ (P - Y) / n                    # gradient X^T (P - Y)
+    b -= 0.5 * (P - Y).mean(axis=0)
+print(np.mean(softmax_rows(Xi @ W + b).argmax(1) == yi))   # training accuracy
+```
+```output
+0.9733333333333334
+```
+
+A softmax regression is exactly a neural network with no hidden layers; Chapter 15 adds them.
+
+:::check
+A logistic model has $\mathbf{w} = (2, -1)$ and $b = 0.5$. What probability does it give to class 1 at $\mathbf{x} = (1, 1)$? (Two decimals.)
+?num 0.82 0.006
+---
+$z = 2 - 1 + 0.5 = 1.5$ and $\sigma(1.5) = 1/(1 + e^{-1.5}) \approx 0.818$.
+:::
+
+@sec 11.3 k-nearest neighbours
+The **$k$-nearest neighbours** (kNN) classifier has no training phase: to classify $\mathbf{x}$, find the $k$ training points closest to $\mathbf{x}$ and take a majority vote of their labels. (For regression, average their targets instead.) It is a *nonparametric* method: the "model" is the training set itself, and its complexity grows with the data.
+
+The setup cell rebuilds the data and the scikit-learn model of §11.2.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+
+def make_blobs(n, rng):
+    y = rng.integers(0, 2, size=n)
+    X = rng.normal(size=(n, 2)) + np.where(y[:, None] == 1, 1.0, -1.0)
+    return X, y
+
+rng = np.random.default_rng(0)
+X_tr, y_tr = make_blobs(200, rng)
+X_te, y_te = make_blobs(1000, rng)
+sk = LogisticRegression(C=1e6).fit(X_tr, y_tr)
+```
+
+```python
+from sklearn.neighbors import KNeighborsClassifier
+
+def knn_predict(X_train, y_train, X_query, k):
+    """Majority vote among the k nearest training points (binary labels)."""
+    D = (np.sum(X_query**2, axis=1)[:, None] + np.sum(X_train**2, axis=1)[None, :]
+         - 2 * X_query @ X_train.T)                          # squared distances (Chapter 5 lab)
+    nearest = np.argpartition(D, k, axis=1)[:, :k]          # k smallest per row (unsorted)
+    votes = y_train[nearest].mean(axis=1)                   # fraction of neighbours in class 1
+    return (votes > 0.5).astype(int)
+
+for k in [1, 15, 199]:
+    acc_ours = accuracy_score(y_te, knn_predict(X_tr, y_tr, X_te, k))
+    acc_sk = KNeighborsClassifier(n_neighbors=k).fit(X_tr, y_tr).score(X_te, y_te)
+    print(k, acc_ours, acc_sk)
+```
+```output
+1 0.895 0.895
+15 0.917 0.917
+199 0.507 0.507
+```
+
+`np.argpartition` finds the $k$ smallest entries of each row in linear time without fully sorting. The number of neighbours controls the bias–variance tradeoff (Figure 11.1). With $k = 1$ the boundary follows every training point: zero training error (each point is its own nearest neighbour) and high variance. With $k = 199$, almost the whole training set votes on every query, so the classifier nearly always predicts the majority class: high bias. Choose $k$ by cross-validation.
+
+```python
+import matplotlib.pyplot as plt
+gx, gy = np.meshgrid(np.linspace(-4, 4, 120), np.linspace(-4, 4, 120))
+G = np.column_stack([gx.ravel(), gy.ravel()])
+panels = [("logistic regression", sk.predict(G)),
+          ("kNN, k = 1", knn_predict(X_tr, y_tr, G, 1)),
+          ("kNN, k = 15", knn_predict(X_tr, y_tr, G, 15))]
+fig, axes = plt.subplots(1, 3, figsize=(12, 4))
+for ax, (title, pred) in zip(axes, panels):
+    ax.contourf(gx, gy, pred.reshape(gx.shape), levels=[-0.5, 0.5, 1.5], colors=["#f8dcc0", "#cddaf6"])
+    ax.scatter(*X_tr[y_tr == 0].T, s=12, color="#d17a26", label="class 0")
+    ax.scatter(*X_tr[y_tr == 1].T, s=12, color="#2f5fd0", label="class 1")
+    ax.set_title(title); ax.set_aspect("equal")
+axes[0].legend(loc="upper left")
+plt.tight_layout()
+plt.show()
+```
+
+**Figure 11.1.** Decision regions on the same training data. Logistic regression draws a straight line; 1-NN produces a jagged boundary that wraps around individual points; 15-NN is smoother. Test accuracies: 0.919, 0.895 and 0.917.
+
+Try every $k$ yourself, on fresh training sets:
+
+```widget classify
+{"method": "knn", "k": 1,
+ "caption": "kNN decision regions. Start at k = 1 (training accuracy 1, jagged boundary), then raise k: the boundary smooths out and test accuracy rises, until a very large k predicts the majority class almost everywhere."}
+```
+
+:::pitfall kNN needs scaled features
+Distances add up squared differences across features, so a feature measured in large units dominates the vote. Standardize the features (inside a pipeline) before using kNN, or any other distance-based method.
+:::
+
+Measure the second feature in thousandths, so its numbers become 1000 times larger, and the vote is decided by it alone:
+
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+scale = np.array([1.0, 1000.0])                      # feature 2 in different units
+knn = KNeighborsClassifier(n_neighbors=15)
+print("raw     ", knn.fit(X_tr * scale, y_tr).score(X_te * scale, y_te))
+pipe = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=15))
+print("scaled  ", pipe.fit(X_tr * scale, y_tr).score(X_te * scale, y_te))
+```
+```output
+raw      0.841
+scaled   0.918
+```
+
+Without scaling, kNN effectively uses only the second feature; the pipeline restores the accuracy of the original units.
+
+**The curse of dimensionality.** In high dimensions, "nearest" stops meaning "near". For 1000 uniform random points in the cube $[0, 1]^d$, compare the distances from a random query to its nearest and farthest points:
+
+```python
+rng = np.random.default_rng(0)
+for d in [2, 10, 100, 1000]:
+    P = rng.uniform(size=(1000, d)); q = rng.uniform(size=d)
+    dist = np.linalg.norm(P - q, axis=1)
+    print(d, round(dist.min() / dist.max(), 3))
+```
+```output
+2 0.007
+10 0.223
+100 0.72
+1000 0.898
+```
+
+As $d$ grows, all points become almost equally far away, so the nearest neighbours carry little information. Covering a high-dimensional space densely enough requires a number of points exponential in $d$. kNN works well when the data lie near a low-dimensional structure, and it is often combined with dimensionality reduction such as PCA (Chapter 14).
+
+:::check
+With $n = 200$ training points, what does kNN with $k = 200$ predict for every query?
+- [ ] the label of the nearest point
+- [x] the majority class of the training set
+- [ ] a random label
+- [ ] class 1
+---
+Every training point votes on every query, so the vote is the same everywhere: the more frequent class. This is the extreme of high bias.
+:::
+
+@sec 11.4 Evaluating classifiers
+For a binary classifier, call class 1 "positive". Every prediction falls into one of four cells of the **confusion matrix**:
+
+| | predicted 0 | predicted 1 |
+|---|---|---|
+| **actual 0** | true negatives (TN) | false positives (FP) |
+| **actual 1** | false negatives (FN) | true positives (TP) |
+
+:::definition 11.3 Classification metrics
+$$\text{accuracy} = \frac{TP + TN}{n}, \qquad \text{precision} = \frac{TP}{TP + FP}, \qquad \text{recall} = \frac{TP}{TP + FN}, \qquad F_1 = \frac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision} + \text{recall}}.$$
+Precision answers "when the model says positive, how often is it right?"; recall (also called *sensitivity* or the *true positive rate*) answers "of the actual positives, how many did it find?"; $F_1$ is their harmonic mean.
+:::
+
+The setup cell rebuilds the data and model of §11.2.
+
+```python
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+
+def make_blobs(n, rng):
+    y = rng.integers(0, 2, size=n)
+    X = rng.normal(size=(n, 2)) + np.where(y[:, None] == 1, 1.0, -1.0)
+    return X, y
+
+rng = np.random.default_rng(0)
+X_tr, y_tr = make_blobs(200, rng)
+X_te, y_te = make_blobs(1000, rng)
+sk = LogisticRegression(C=1e6).fit(X_tr, y_tr)
+```
+
+```python
+from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score
+y_pred = sk.predict(X_te)
+print(confusion_matrix(y_te, y_pred))          # rows: actual 0, 1; columns: predicted 0, 1
+print(round(precision_score(y_te, y_pred), 4), round(recall_score(y_te, y_pred), 4),
+      round(f1_score(y_te, y_pred), 4))
+```
+```output
+[[434  59]
+ [ 22 485]]
+0.8915 0.9566 0.9229
+```
+
+For example, precision is $\frac{485}{485 + 59} \approx 0.89$ and recall is $\frac{485}{485 + 22} \approx 0.96$.
+
+:::pitfall Accuracy on imbalanced data
+If only 2% of transactions are fraudulent, the classifier that always answers "not fraud" has 98% accuracy and is useless: its recall is 0. On imbalanced problems, report precision, recall, $F_1$, or the AUC below, and look at the confusion matrix.
+:::
+
+**Thresholds, ROC curves, and AUC.** A probabilistic classifier predicts positive when its score exceeds a threshold $t$. Lowering $t$ catches more positives (higher recall) at the cost of more false positives. The **ROC curve** plots the true positive rate against the *false positive rate* $FP/(FP + TN)$ as $t$ sweeps from high to low. The **area under the curve** (AUC) summarizes it in one number: 0.5 for random guessing and 1 for perfect ranking.
+
+:::theorem 11.4 What the AUC measures
+The AUC equals the probability that a randomly chosen positive example receives a higher score than a randomly chosen negative example (counting ties as one half).
+:::
+
+We omit the proof, which is a change of variables in the area integral, but we can check it numerically:
+
+```python
+from sklearn.metrics import roc_auc_score
+scores = sk.predict_proba(X_te)[:, 1]
+pos, neg = scores[y_te == 1], scores[y_te == 0]
+print(round(roc_auc_score(y_te, scores), 4),
+      round(np.mean(pos[:, None] > neg[None, :]), 4))            # all positive-negative pairs
+```
+```output
+0.9806 0.9806
+```
+
+The AUC depends only on how the scores *rank* the examples, so it is unchanged by any increasing transformation of the scores and does not depend on a threshold.
+
+Sweep the threshold on the same scores and watch precision and recall trade off:
+
+```python
+for t in [0.9, 0.7, 0.5, 0.3, 0.1]:
+    pred = (scores >= t).astype(int)
+    print(f"t = {t}:  precision {precision_score(y_te, pred):.3f}  recall {recall_score(y_te, pred):.3f}")
+```
+```output
+t = 0.9:  precision 0.964  recall 0.842
+t = 0.7:  precision 0.929  recall 0.925
+t = 0.5:  precision 0.892  recall 0.957
+t = 0.3:  precision 0.831  recall 0.978
+t = 0.1:  precision 0.756  recall 0.996
+```
+
+The same trade-off with two Gaussian score distributions, where everything can be computed exactly:
+
+```widget roc
+{"d": 2, "t": 1, "pi": 0.5,
+ "caption": "Scores of negatives and positives, the confusion matrix at the chosen threshold, and the ROC curve. Make positives rare (2%) and compare accuracy with precision."}
+```
+
+:::tip
+When a contest question asks you to "evaluate" a classifier, state the metric and why you chose it. For balanced classes accuracy is fine; for rare positives, use recall, precision, $F_1$ or AUC; and choose the threshold according to the relative costs of false positives and false negatives.
+:::
+
+:::check
+A classifier has $TP = 45$, $FP = 5$, $FN = 15$. What is its recall?
+?num 0.75 0.001
+---
+Recall $= TP/(TP + FN) = 45/60 = 0.75$. Its precision is $45/50 = 0.9$.
+:::
+
+@sec 11.5 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Logistic regression models $\Pr(y = 1 \mid \mathbf{x}) = \sigma(\mathbf{w}^\top\mathbf{x} + b)$, has a linear decision boundary and a convex loss, and its gradient is $X^\top(\mathbf{p} - \mathbf{y})$.
+- On perfectly separable data the unregularized weights grow without bound, so regularization is needed.
+- Softmax regression generalizes logistic regression to many classes, with gradient $X^\top(P - Y)$.
+- In $k$-nearest neighbours, a small $k$ overfits and a large $k$ underfits, features must be scaled, and distances lose meaning in high dimensions.
+- Precision is $TP/(TP + FP)$, recall is $TP/(TP + FN)$, and accuracy is misleading when one class is rare.
+- The AUC is the probability that a random positive example receives a higher score than a random negative one.
+:::
+
+@sec 11.6 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 11.1
+The decision boundary of logistic regression (threshold 0.5) is:
+- [ ] a circle
+- [x] the hyperplane $\mathbf{w}^\top\mathbf{x} + b = 0$
+- [ ] always through the origin
+- [ ] curved, depending on the data
+---
+$\sigma(z) \ge \frac12$ exactly when $z \ge 0$.
+:::
+
+:::quiz 11.2
+The gradient of the binary cross-entropy with respect to $\mathbf{w}$ is:
+- [ ] $X^\top(\mathbf{y} - \mathbf{p})$
+- [x] $X^\top(\mathbf{p} - \mathbf{y})$
+- [ ] $X(\mathbf{p} - \mathbf{y})$
+- [ ] $\mathbf{p} \odot (1 - \mathbf{p})$
+---
+Prediction minus truth, weighted by the inputs.
+:::
+
+:::quiz 11.3
+On perfectly separable data, unregularized logistic regression:
+- [ ] converges to a unique finite solution
+- [x] has weights that grow without bound
+- [ ] always has zero bias
+- [ ] cannot be trained
+---
+Scaling a separating $\mathbf{w}$ up keeps lowering the loss.
+:::
+
+:::quiz 11.4
+In scikit-learn's `LogisticRegression`, increasing `C`:
+- [ ] increases regularization
+- [x] decreases regularization
+- [ ] changes the number of classes
+- [ ] sets the threshold
+---
+`C` is the inverse of the penalty strength.
+:::
+
+:::quiz 11.5
+The training accuracy of 1-nearest-neighbour (with no duplicate points) is:
+- [ ] 50%
+- [x] 100%
+- [ ] equal to its test accuracy
+- [ ] undefined
+---
+Each training point is its own nearest neighbour.
+:::
+
+:::quiz 11.6
+In kNN, increasing $k$ generally:
+- [ ] increases variance
+- [x] increases bias and decreases variance
+- [ ] has no effect
+- [ ] makes the boundary more jagged
+---
+More neighbours average over a larger region, smoothing the boundary.
+:::
+
+:::quiz 11.7
+A dataset has 2% positives. The classifier that always predicts negative has:
+- [x] accuracy 98% and recall 0
+- [ ] accuracy 2% and recall 1
+- [ ] precision 1
+- [ ] $F_1 = 0.98$
+---
+Accuracy is misleading under class imbalance.
+:::
+
+:::quiz 11.8
+Recall is defined as:
+- [ ] $TP/(TP + FP)$
+- [x] $TP/(TP + FN)$
+- [ ] $TN/(TN + FP)$
+- [ ] $(TP + TN)/n$
+---
+The fraction of actual positives that are found.
+:::
+
+:::quiz 11.9
+An AUC of 0.5 means the classifier:
+- [ ] is perfect
+- [x] ranks positives above negatives no better than chance
+- [ ] always predicts positive
+- [ ] has 50% accuracy
+---
+AUC is the probability that a random positive outscores a random negative.
+:::
+
+@sec 11.7 Problems
+Write every derivation as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+from sklearn.model_selection import GridSearchCV, KFold
+from sklearn.metrics import mean_squared_error
+```
+
+:::problem 11.1 1 Reading a logistic model
+A logistic regression for passing an exam has $\Pr(\text{pass}) = \sigma(-4 + 0.8h)$, where $h$ is hours studied. How many hours give a 50% chance of passing? By what factor do the odds of passing multiply for each extra hour? What is $\Pr(\text{pass})$ after 8 hours?
+--- hint
+The odds are $e^{-4 + 0.8h}$.
+--- solution
+$\Pr = \frac12$ when $-4 + 0.8h = 0$, that is, $h = 5$ hours. The odds are $e^{-4 + 0.8h}$, so each extra hour multiplies them by $e^{0.8} \approx 2.23$. After 8 hours, $\Pr = \sigma(-4 + 6.4) = \sigma(2.4) \approx 0.917$.
+:::
+
+:::problem 11.2 2 Two notations, one loss
+Show that for labels $y \in \{0, 1\}$ and $\tilde y = 2y - 1 \in \{-1, +1\}$, the binary cross-entropy $-[y\log\sigma(z) + (1 - y)\log(1 - \sigma(z))]$ equals $\log(1 + e^{-\tilde yz})$, the form used in Problem 7.3.
+--- hint
+Treat $y = 1$ and $y = 0$ separately, using $1 - \sigma(z) = \sigma(-z)$.
+--- solution
+If $y = 1$ ($\tilde y = 1$): $-\log\sigma(z) = \log(1 + e^{-z}) = \log(1 + e^{-\tilde yz})$. If $y = 0$ ($\tilde y = -1$): $-\log(1 - \sigma(z)) = -\log\sigma(-z) = \log(1 + e^{z}) = \log(1 + e^{-\tilde yz})$.
+:::
+
+:::problem 11.3 3 Separable data
+Suppose $\mathbf{w}_0$ separates the data perfectly: $\mathbf{w}_0^\top\mathbf{x}_i > 0$ when $y_i = 1$ and $\mathbf{w}_0^\top\mathbf{x}_i < 0$ when $y_i = 0$ (no intercept). Show that $L(t\mathbf{w}_0) \to 0$ as $t \to \infty$ but $L(\mathbf{w}) > 0$ for every $\mathbf{w}$, so the cross-entropy has no minimizer. Then show that adding $\frac\lambda2\|\mathbf{w}\|^2$ with $\lambda > 0$ restores a unique minimizer.
+--- hint
+Each term $\log(1 + e^{-t\vert\mathbf{w}_0^\top\mathbf{x}_i\vert}) \to 0$. For the regularized loss, use strong convexity.
+--- solution
+In the $\pm1$ form, $L(\mathbf{w}) = \sum_i\log(1 + e^{-\tilde y_i\mathbf{w}^\top\mathbf{x}_i})$, and separability means $\tilde y_i\mathbf{w}_0^\top\mathbf{x}_i > 0$ for all $i$. Then each term of $L(t\mathbf{w}_0)$ is $\log(1 + e^{-t\tilde y_i\mathbf{w}_0^\top\mathbf{x}_i}) \to \log 1 = 0$ as $t \to \infty$, so $\inf L = 0$. But every term is $\log(1 + \text{positive}) > 0$, so $L(\mathbf{w}) > 0$ for every $\mathbf{w}$: the infimum is not attained, and gradient descent sends $\|\mathbf{w}\| \to \infty$. With the penalty, $L_\lambda = L + \frac\lambda2\|\mathbf{w}\|^2$ satisfies $\nabla^2L_\lambda \succeq \lambda I$ (strong convexity), and $L_\lambda(\mathbf{w}) \ge \frac\lambda2\|\mathbf{w}\|^2 \to \infty$ as $\|\mathbf{w}\| \to \infty$, so a minimizer exists (a continuous function that grows at infinity attains its minimum), and it is unique by strict convexity (Theorem 9.2). The four-point experiment in §11.2 shows both behaviours.
+:::
+
+:::problem 11.4 2 Metrics by hand
+A classifier makes 100 predictions with $TP = 30$, $FP = 10$, $FN = 20$, $TN = 40$. Compute accuracy, precision, recall and $F_1$. What happens to each if the classifier is replaced by one that always predicts positive?
+--- hint
+There are 50 actual positives.
+--- solution
+Accuracy $= \frac{30 + 40}{100} = 0.70$; precision $= \frac{30}{40} = 0.75$; recall $= \frac{30}{50} = 0.60$; $F_1 = \frac{2(0.75)(0.6)}{1.35} = \frac23 \approx 0.667$. Always predicting positive gives $TP = 50$, $FP = 50$, $FN = TN = 0$: accuracy 0.5, precision 0.5, recall 1, and $F_1 = \frac{2(0.5)(1)}{1.5} = \frac23$. The trivial classifier ties on $F_1$ here, a reminder that no single number tells the whole story.
+:::
+
+:::problem 11.5 2 AUC by counting
+Scores on four positives are 0.9, 0.8, 0.4, 0.35 and on four negatives 0.7, 0.3, 0.2, 0.1. Compute the AUC using Theorem 11.4. Which threshold gives the best accuracy?
+--- hint
+Count the positive–negative pairs (out of 16) in which the positive scores higher.
+--- solution
+Pairs in which the positive scores higher: 0.9 and 0.8 beat all four negatives (4 + 4), while 0.4 and 0.35 beat 0.3, 0.2 and 0.1 (3 + 3). That is 14 of 16 pairs, so AUC $= 0.875$. Sorted scores: 0.9+, 0.8+, 0.7−, 0.4+, 0.35+, 0.3−, 0.2−, 0.1−. A threshold between 0.3 and 0.35 predicts the top five as positive: 4 true positives, 1 false positive, 3 true negatives, so accuracy $\frac78$; no threshold does better, because the negative scored 0.7 sits above two positives.
+
+```python static
+from sklearn.metrics import roc_auc_score
+y = [1, 1, 1, 1, 0, 0, 0, 0]
+s = [0.9, 0.8, 0.4, 0.35, 0.7, 0.3, 0.2, 0.1]
+print(roc_auc_score(y, s))
+```
+```output
+0.875
+```
+:::
+
+:::problem 11.6 3 Distances concentrate
+Let $\mathbf{x}, \mathbf{z}$ be independent and uniform on $[0, 1]^d$. Show that $\mathbb{E}\|\mathbf{x} - \mathbf{z}\|^2 = d/6$ and $\operatorname{Var}\|\mathbf{x} - \mathbf{z}\|^2 = O(d)$, and conclude that $\|\mathbf{x} - \mathbf{z}\|^2/(d/6) \to 1$ in the sense that its standard deviation tends to 0. Relate this to the simulation in §11.3.
+--- hint
+$\|\mathbf{x} - \mathbf{z}\|^2$ is a sum of $d$ i.i.d. terms $(x_j - z_j)^2$; compute $\mathbb{E}[(x_j - z_j)^2]$.
+--- solution
+For independent uniform $x, z$ on $[0, 1]$, $\mathbb{E}[(x - z)^2] = \operatorname{Var}(x) + \operatorname{Var}(z) = \frac1{12} + \frac1{12} = \frac16$, so $\mathbb{E}\|\mathbf{x} - \mathbf{z}\|^2 = \frac d6$. The difference $t = x - z$ has the triangular density $1 - \vert t\vert$ on $[-1, 1]$, so $\mathbb{E}[t^4] = 2\int_0^1t^4(1 - t)\,dt = \frac1{15}$ and $\operatorname{Var}(t^2) = \frac1{15} - \frac1{36} = \frac7{180}$. The $d$ coordinates are independent, so $\operatorname{Var}\|\mathbf{x} - \mathbf{z}\|^2 = \frac{7d}{180}$. Therefore $\|\mathbf{x} - \mathbf{z}\|^2/(d/6)$ has mean 1 and standard deviation $\sqrt{7d/180}\,/\,(d/6) = O(1/\sqrt d) \to 0$. In high dimensions almost every pair of points is at nearly the same distance, which is why the nearest-to-farthest ratio in the simulation approached 1.
+:::
+
+:::problem 11.7 3 kNN regression with cross-validation
+Using scikit-learn's `KNeighborsRegressor` on the sine data of Figure 10.1, choose $k \in \{1, 2, \dots, 15\}$ by 5-fold cross-validation, then report the test MSE. Compare with the polynomial model selected in §10.6.
+
+```python
+def make_data(n, rng):
+    x = rng.uniform(0, 1, size=n)
+    return x, np.sin(2 * np.pi * x) + 0.25 * rng.normal(size=n)
+
+rng = np.random.default_rng(0)                       # reproduce the draws of §10.2 and §10.3
+rng.normal(size=(100, 3)); rng.normal(size=100)
+x_tr, y_tr = make_data(20, rng); x_te, y_te = make_data(500, rng)
+# your code
+```
+--- hint
+Use `GridSearchCV` with `{"n_neighbors": range(1, 16)}`; remember that `X` must be 2-D.
+--- solution
+```python static
+from sklearn.neighbors import KNeighborsRegressor
+search = GridSearchCV(KNeighborsRegressor(), {"n_neighbors": range(1, 16)},
+                      scoring="neg_mean_squared_error",
+                      cv=KFold(n_splits=5, shuffle=True, random_state=0))
+search.fit(x_tr.reshape(-1, 1), y_tr)
+print(search.best_params_, mean_squared_error(y_te, search.predict(x_te.reshape(-1, 1))))
+```
+```output
+{'n_neighbors': 2} 0.13169317238698444
+```
+
+Cross-validation picks $k = 2$, with test MSE about 0.13, worse than the cubic polynomial's 0.08. With only 20 training points, a model whose shape matches the truth (a smooth low-degree curve) beats a purely local method, which must estimate the function from a handful of neighbours at each point.
+:::
+
+:::problem 11.8 4 The Bayes classifier for two Gaussians
+Suppose $\Pr(y = 1) = \pi$ and $\mathbf{x} \mid y \sim \mathcal{N}(\boldsymbol\mu_y, \Sigma)$ with a shared covariance $\Sigma \succ 0$. Show that $\Pr(y = 1 \mid \mathbf{x}) = \sigma(\mathbf{w}^\top\mathbf{x} + b)$ with $\mathbf{w} = \Sigma^{-1}(\boldsymbol\mu_1 - \boldsymbol\mu_0)$, and find $b$. Conclude that logistic regression is the right model for such data.
+--- hint
+Use Bayes' rule and take the log of the ratio of the two class densities; the quadratic terms $\mathbf{x}^\top\Sigma^{-1}\mathbf{x}$ cancel.
+--- solution
+By Bayes' rule,
+$$\Pr(y = 1 \mid \mathbf{x}) = \frac{\pi f_1(\mathbf{x})}{\pi f_1(\mathbf{x}) + (1 - \pi)f_0(\mathbf{x})} = \sigma(a), \qquad a = \log\frac{\pi f_1(\mathbf{x})}{(1 - \pi)f_0(\mathbf{x})},$$
+since $\frac{u}{u + v} = \sigma\left(\log\frac uv\right)$. The normalizing constants of the two Gaussians are equal (same $\Sigma$), so
+$$a = \log\frac{\pi}{1 - \pi} - \tfrac12(\mathbf{x} - \boldsymbol\mu_1)^\top\Sigma^{-1}(\mathbf{x} - \boldsymbol\mu_1) + \tfrac12(\mathbf{x} - \boldsymbol\mu_0)^\top\Sigma^{-1}(\mathbf{x} - \boldsymbol\mu_0).$$
+Expanding, the $\mathbf{x}^\top\Sigma^{-1}\mathbf{x}$ terms cancel, leaving $a = \mathbf{w}^\top\mathbf{x} + b$ with $\mathbf{w} = \Sigma^{-1}(\boldsymbol\mu_1 - \boldsymbol\mu_0)$ and
+$$b = \log\frac{\pi}{1 - \pi} - \tfrac12\boldsymbol\mu_1^\top\Sigma^{-1}\boldsymbol\mu_1 + \tfrac12\boldsymbol\mu_0^\top\Sigma^{-1}\boldsymbol\mu_0.$$
+So for Gaussian classes with a shared covariance the true posterior has exactly the logistic form, and the decision boundary is linear. (With different covariances the quadratic terms do not cancel, and the boundary is quadratic.) This model is called *linear discriminant analysis*. For the blobs of §11.2, $\boldsymbol\mu_1 - \boldsymbol\mu_0 = (2, 2)$, $\Sigma = I$ and $\pi = \frac12$, so the ideal weights are $\mathbf{w} = (2, 2)$: compare with the fitted $(2.08, 2.21)$.
+:::

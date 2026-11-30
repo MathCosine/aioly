@@ -1,0 +1,650 @@
+@intro
+:::start
+**Before you start.** Chapters 10 and 11.
+
+**In this chapter you will**
+- grow decision trees from impurity measures, and build one from scratch;
+- explain why bagging and random forests reduce variance;
+- understand AdaBoost and gradient boosting.
+:::
+
+Decision trees classify by asking a sequence of yes/no questions about the features. On their own they are interpretable but unstable; combined into *ensembles* (random forests and boosted trees) they are among the most accurate methods available for tabular data, and they routinely win competitions on spreadsheets of numbers. This chapter develops trees from impurity measures, implements one from scratch, and explains why averaging many trees (bagging) reduces variance while adding them up sequentially (boosting) reduces bias.
+
+The ensembles in this chapter train hundreds of trees, so some cells take several seconds in the browser.
+
+@sec 13.1 Decision trees
+A **decision tree** routes each input from the root to a leaf through internal nodes, each of which tests one feature against a threshold ($x_j \le t$?). Each leaf stores a prediction: the majority class (or class proportions) of the training points that reach it, or their mean target for regression. The tree partitions the feature space into axis-aligned boxes.
+
+Trees are grown *greedily, top-down*: at each node choose the split that makes the two children as "pure" as possible, then recurse. Purity is measured by an impurity function of the class proportions $\mathbf{p} = (p_1, \dots, p_k)$ at a node.
+
+:::definition 13.1 Impurity measures
+$$\text{entropy: } H(\mathbf{p}) = -\sum_cp_c\log_2p_c, \qquad \text{Gini: } G(\mathbf{p}) = 1 - \sum_cp_c^2, \qquad \text{misclassification: } 1 - \max_cp_c.$$
+All three are 0 for a pure node and largest when the classes are evenly mixed. (We use $0\log0 = 0$.)
+:::
+
+The Gini impurity is the probability that two points drawn at random (with replacement) from the node have different labels; the entropy is the expected number of bits needed to encode a label.
+
+:::definition 13.2 Information gain
+A split sends $n_L$ of a node's $n$ points left and $n_R$ right. Its **impurity decrease** is
+$$\Delta = I(\text{parent}) - \frac{n_L}{n}I(\text{left}) - \frac{n_R}{n}I(\text{right}),$$
+called the **information gain** when $I$ is the entropy. The CART algorithm chooses, at each node, the feature and threshold with the largest $\Delta$.
+:::
+
+:::example 13.3
+A node holds 14 examples, 9 positive and 5 negative: $H = -\frac9{14}\log_2\frac9{14} - \frac5{14}\log_2\frac5{14} \approx 0.940$ bits. A split sends 8 examples left (6 positive, 2 negative) and 6 right (3 and 3). The children have $H(\frac68, \frac28) \approx 0.811$ and $H(\frac12, \frac12) = 1$, so
+$$\Delta = 0.940 - \tfrac8{14}(0.811) - \tfrac6{14}(1) \approx 0.048.$$
+A small gain: the right child is no purer than the parent.
+:::
+
+Check the example with code, and compare the three impurities on the same split:
+
+```python
+import numpy as np
+
+def entropy(p):
+    p = p[p > 0]
+    return -np.sum(p * np.log2(p))
+
+def gini(p):
+    return 1 - np.sum(p ** 2)
+
+def misclass(p):
+    return 1 - np.max(p)
+
+def gain(I, parent, left, right):
+    n, nl, nr = sum(parent), sum(left), sum(right)
+    P = lambda c: np.array(c) / sum(c)
+    return I(P(parent)) - nl / n * I(P(left)) - nr / n * I(P(right))
+
+for I in [entropy, gini, misclass]:
+    g = round(gain(I, [9, 5], [6, 2], [3, 3]), 10) + 0.0     # + 0.0 turns -0.0 into 0.0
+    print(f"{I.__name__:9s} {g:.4f}")
+```
+```output
+entropy   0.0481
+gini      0.0306
+misclass  0.0000
+```
+
+The misclassification impurity sees no gain at all: both children still predict "positive", so the number of errors does not change. Problem 13.3 explains why trees are grown with Gini or entropy instead.
+
+For a numerical feature, the candidate thresholds are the midpoints between consecutive distinct sorted values, so a node with $n$ points has at most $n - 1$ candidate splits per feature. For regression trees, the impurity is the variance of the targets in the node (equivalently, the squared error of predicting the node mean).
+
+Find the best first split of a small dataset yourself:
+
+```widget split
+{"imp": "gini", "t": 0.5,
+ "caption": "Move the threshold, switch the feature and the impurity. The curve below shows Δ for every threshold; CART takes the highest point over both features."}
+```
+
+**When to stop.** A tree grown until every leaf is pure fits the training data perfectly and generalizes badly: it has very high variance. Growth is limited by a maximum depth, a minimum number of samples per leaf, or a minimum impurity decrease; alternatively, a full tree is grown and then *pruned* back, trading training error against the number of leaves (cost-complexity pruning).
+
+**From scratch.** The only real work is finding the best split. For one feature, sort the values, and use cumulative class counts to get the Gini impurity of every threshold in one vectorized pass:
+
+```python
+def class_probs(y, k):
+    return np.bincount(y, minlength=k) / len(y)
+
+def best_split(X, y, k):
+    """Return (feature, threshold, impurity decrease) of the best Gini split, or None."""
+    n, d = X.shape
+    parent = gini(class_probs(y, k))
+    best = None
+    for j in range(d):
+        order = np.argsort(X[:, j])
+        xs, ys = X[order, j], y[order]
+        left_counts = np.cumsum(np.eye(k)[ys], axis=0)[:-1]       # class counts, left parts
+        right_counts = np.bincount(ys, minlength=k) - left_counts
+        n_left = np.arange(1, n)[:, None]
+        g_left = 1 - np.sum((left_counts / n_left) ** 2, axis=1)
+        g_right = 1 - np.sum((right_counts / (n - n_left)) ** 2, axis=1)
+        weighted = (n_left[:, 0] * g_left + (n - n_left[:, 0]) * g_right) / n
+        valid = xs[1:] > xs[:-1]                               # split between distinct values
+        if not valid.any():
+            continue
+        i = np.argmin(np.where(valid, weighted, np.inf))
+        gain = parent - weighted[i]
+        if best is None or gain > best[2]:
+            best = (j, (xs[i] + xs[i + 1]) / 2, gain)
+    return best
+
+class TreeScratch:
+    """CART classification tree with Gini impurity (labels 0..k-1)."""
+
+    def __init__(self, max_depth=5, min_samples=2):
+        self.max_depth, self.min_samples = max_depth, min_samples
+
+    def fit(self, X, y):
+        self.k = int(y.max()) + 1
+        self.root = self._grow(X, y, depth=0)
+        return self
+
+    def _grow(self, X, y, depth):
+        probs = class_probs(y, self.k)
+        if depth == self.max_depth or len(y) < self.min_samples or probs.max() == 1:
+            return {"leaf": probs}
+        split = best_split(X, y, self.k)
+        if split is None or split[2] <= 0:
+            return {"leaf": probs}
+        j, t, _ = split
+        mask = X[:, j] <= t
+        return {"feature": j, "threshold": t,
+                "left": self._grow(X[mask], y[mask], depth + 1),
+                "right": self._grow(X[~mask], y[~mask], depth + 1)}
+
+    def _predict_one(self, x):
+        node = self.root
+        while "leaf" not in node:
+            node = node["left"] if x[node["feature"]] <= node["threshold"] else node["right"]
+        return node["leaf"]
+
+    def predict(self, X):
+        return np.array([self._predict_one(x).argmax() for x in X])
+```
+
+The tree is a nested dictionary, built by recursion. We compare it with scikit-learn on the breast-cancer dataset (569 tumours, 30 features):
+
+```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import train_test_split
+data = load_breast_cancer()
+X_tr, X_te, y_tr, y_te = train_test_split(data.data, data.target, test_size=0.3, random_state=0)
+ours = TreeScratch(max_depth=4).fit(X_tr, y_tr)
+sk = DecisionTreeClassifier(max_depth=4, random_state=0).fit(X_tr, y_tr)
+print(np.mean(ours.predict(X_te) == y_te), sk.score(X_te, y_te))
+for depth in [1, 2, 4, 8, None]:                     # training vs test accuracy
+    t = DecisionTreeClassifier(max_depth=depth, random_state=0).fit(X_tr, y_tr)
+    print(depth, round(t.score(X_tr, y_tr), 4), round(t.score(X_te, y_te), 4))
+```
+```output
+0.935672514619883 0.9473684210526315
+1 0.9296 0.8947
+2 0.9598 0.9474
+4 0.9774 0.9474
+8 1.0 0.9123
+None 1.0 0.9123
+```
+
+The two trees agree on 99% of test predictions (they differ only in how ties between equally good splits are broken). Deep trees reach 100% training accuracy, and their test accuracy drops: overfitting.
+
+Look inside our tree: the root split is the single most informative question about a tumour.
+
+```python
+root = ours.root
+print(data.feature_names[root["feature"]], "<=", round(root["threshold"], 4))
+print("left child splits on", data.feature_names[root["left"]["feature"]])
+print("right child splits on", data.feature_names[root["right"]["feature"]])
+```
+```output
+worst concave points <= 0.1424
+left child splits on worst radius
+right child splits on area error
+```
+
+:::remark 13.4 Strengths and weaknesses
+Trees need no feature scaling (only the ordering of each feature matters), handle mixed feature types, capture interactions, and are easy to explain. But they are *unstable*: a small change in the data can change the top split and hence the whole tree. Their boundaries are also axis-aligned staircases, which approximate a diagonal boundary poorly. Ensembles keep the strengths and fix the instability.
+:::
+
+:::check
+What is the Gini impurity of a node with 3 positive and 1 negative example?
+?num 0.375 0.001
+---
+$p = (\frac34, \frac14)$, so $G = 1 - \frac9{16} - \frac1{16} = \frac6{16} = 0.375$.
+:::
+
+@sec 13.2 Bagging and random forests
+Averaging reduces variance: the mean of $B$ independent estimates with variance $\sigma^2$ has variance $\sigma^2/B$. We do not have $B$ independent training sets, but we can simulate them.
+
+:::definition 13.5 Bootstrap and bagging
+A **bootstrap sample** draws $n$ points from the training set uniformly *with replacement*. **Bagging** (bootstrap aggregating) trains one model on each of $B$ bootstrap samples and averages their predictions (or takes a majority vote).
+:::
+
+:::proposition 13.6 Out-of-bag points
+The probability that a given training point is absent from a bootstrap sample is $(1 - \frac1n)^n \to e^{-1} \approx 0.368$.
+:::
+
+:::proof
+Each of the $n$ draws misses the point with probability $1 - \frac1n$, independently. And $\ln(1 - \frac1n)^n = n\ln(1 - \frac1n) \to -1$.
+:::
+
+So each tree is trained on about 63% of the distinct points. The remaining **out-of-bag** (OOB) points give a free validation estimate: predict each training point using only the trees that did not see it.
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+for n in [5, 50, 1000]:
+    missing = [n - len(np.unique(rng.integers(0, n, size=n))) for _ in range(2000)]
+    print(n, round(np.mean(missing) / n, 4), round((1 - 1 / n) ** n, 4))
+print("1/e =", round(np.exp(-1), 4))
+```
+```output
+5 0.3251 0.3277
+50 0.3624 0.3642
+1000 0.3678 0.3677
+1/e = 0.3679
+```
+
+The trees in a bagged ensemble are not independent: they see overlapping data and tend to choose the same strong splits.
+
+:::proposition 13.7 Averaging correlated predictors
+If $Z_1, \dots, Z_B$ each have variance $\sigma^2$ and every pair has correlation $\rho$, then
+$$\operatorname{Var}\left(\frac1B\sum_bZ_b\right) = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2.$$
+:::
+
+:::proof
+$\operatorname{Var}\left(\sum_bZ_b\right) = \sum_b\operatorname{Var}Z_b + \sum_{b\ne c}\operatorname{Cov}(Z_b, Z_c) = B\sigma^2 + B(B - 1)\rho\sigma^2$; divide by $B^2$.
+:::
+
+Check it by simulation: $Z_b = \sqrt\rho\,U + \sqrt{1 - \rho}\,V_b$ with independent standard normals $U, V_b$ has variance 1 and pairwise correlation $\rho$.
+
+```python
+rho, B = 0.3, 25
+U = rng.normal(size=(100_000, 1)); V = rng.normal(size=(100_000, B))
+Z = np.sqrt(rho) * U + np.sqrt(1 - rho) * V          # each row: B correlated predictors
+print(round(Z.mean(axis=1).var(), 4), round(rho + (1 - rho) / B, 4))
+```
+```output
+0.3263 0.328
+```
+
+As $B \to \infty$ the second term vanishes but the first does not: correlation sets a floor on how much averaging can help. A **random forest** lowers $\rho$ by also randomizing the trees: at each split, only a random subset of the features (typically about $\sqrt d$ for classification) is considered. Individual trees get slightly worse, but they disagree more, and the average gets better. Forests are grown deep (low bias) and rely on averaging to control variance; adding more trees never causes overfitting, it only stops helping.
+
+The setup cell loads the breast-cancer split of §13.1.
+
+```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+data = load_breast_cancer()
+X_tr, X_te, y_tr, y_te = train_test_split(data.data, data.target, test_size=0.3, random_state=0)
+```
+
+```python
+from sklearn.ensemble import RandomForestClassifier
+rf = RandomForestClassifier(n_estimators=200, oob_score=True, random_state=0).fit(X_tr, y_tr)
+print(round(rf.oob_score_, 4), round(rf.score(X_te, y_te), 4))                # OOB vs test accuracy
+imp = rf.feature_importances_
+for j in np.argsort(imp)[::-1][:3]:
+    print(data.feature_names[j], round(imp[j], 4))
+```
+```output
+0.9573 0.9591
+worst concave points 0.1409
+mean concave points 0.1355
+worst perimeter 0.1136
+```
+
+The OOB estimate closely matches the test accuracy without using the test set. *Feature importances* add up each feature's impurity decreases over all splits and trees; they are a useful summary, though biased toward features with many distinct values.
+
+:::check
+By Proposition 13.7, what is the variance of an average of $B = 10$ predictors with $\sigma^2 = 1$ and pairwise correlation $\rho = 0.5$?
+?num 0.55 0.001
+---
+$\rho\sigma^2 + (1 - \rho)\sigma^2/B = 0.5 + 0.5/10 = 0.55$. Even infinitely many such predictors cannot go below 0.5.
+:::
+
+@sec 13.3 Boosting
+Bagging trains strong, high-variance models independently and averages them. **Boosting** trains *weak*, high-bias models (often trees of depth 1 to 3) *sequentially*, each one focusing on what the current ensemble gets wrong, and adds them up.
+
+**AdaBoost.** For labels $y_i \in \{\pm1\}$, start with equal weights $w_i = \frac1n$ and repeat for $t = 1, \dots, T$:
+
+1. fit a weak classifier $h_t$ to the weighted data and compute its weighted error $\varepsilon_t = \sum_iw_i\mathbb{1}[h_t(\mathbf{x}_i) \ne y_i]$;
+2. give it the vote $\alpha_t = \frac12\ln\frac{1 - \varepsilon_t}{\varepsilon_t}$, which is positive when $\varepsilon_t < \frac12$;
+3. reweight $w_i \leftarrow w_i\,e^{-\alpha_ty_ih_t(\mathbf{x}_i)}$ and renormalize, so misclassified points gain weight.
+
+The final classifier is $\operatorname{sign}\left(\sum_t\alpha_th_t(\mathbf{x})\right)$. It can be shown that AdaBoost performs a greedy, stagewise minimization of the exponential loss $\sum_ie^{-y_iF(\mathbf{x}_i)}$ of the ensemble $F = \sum_t\alpha_th_t$ (Problem 13.6).
+
+The three steps translate line by line into code, with decision stumps (trees of depth 1) as the weak learners:
+
+```python
+import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+data = load_breast_cancer()
+X_tr, X_te, y_tr, y_te = train_test_split(data.data, data.target, test_size=0.3, random_state=0)
+s_tr, s_te = 2 * y_tr - 1, 2 * y_te - 1                    # labels in {-1, +1}
+
+w = np.full(len(s_tr), 1 / len(s_tr))
+F_tr, F_te = np.zeros(len(s_tr)), np.zeros(len(s_te))
+for t in range(1, 101):
+    stump = DecisionTreeClassifier(max_depth=1).fit(X_tr, s_tr, sample_weight=w)
+    h = stump.predict(X_tr)
+    eps = w[h != s_tr].sum()                               # 1. weighted error
+    alpha = 0.5 * np.log((1 - eps) / eps)                  # 2. its vote
+    w = w * np.exp(-alpha * s_tr * h); w /= w.sum()        # 3. reweight
+    F_tr += alpha * h; F_te += alpha * stump.predict(X_te)
+    if t in (1, 10, 100):
+        print(t, round(eps, 4), round(np.mean(np.sign(F_tr) == s_tr), 4), round(np.mean(np.sign(F_te) == s_te), 4))
+```
+```output
+1 0.0704 0.9296 0.8947
+10 0.348 0.9724 0.9474
+100 0.4025 1.0 0.9883
+```
+
+The columns are the round, the weighted error of that round's stump, and the training and test accuracy of the ensemble so far. A single stump is weak, but a hundred of them, each concentrating on the points the others got wrong, make a strong classifier. The weighted errors of the later stumps climb towards $\frac12$: once the easy points are handled, what is left is hard.
+
+**Gradient boosting.** Gradient boosting generalizes this to any differentiable loss. Think of the ensemble's predictions on the training set, $\mathbf{F} = (F(\mathbf{x}_1), \dots, F(\mathbf{x}_n))$, as parameters, and take gradient steps on $L(\mathbf{F}) = \sum_i\ell(y_i, F_i)$, using a small tree to approximate each step:
+
+1. compute the *pseudo-residuals* $r_i = -\partial\ell(y_i, F_i)/\partial F_i$;
+2. fit a small regression tree $h$ to the pairs $(\mathbf{x}_i, r_i)$;
+3. update $F \leftarrow F + \eta\,h$ with a learning rate ("shrinkage") $\eta \le 1$.
+
+For the squared loss $\frac12(y - F)^2$ the pseudo-residuals are ordinary residuals $y_i - F_i$: each tree fits what the ensemble has not yet explained.
+
+```python
+from sklearn.tree import DecisionTreeRegressor
+rng = np.random.default_rng(0)
+xr = np.sort(rng.uniform(0, 1, 100)); yr = np.sin(2 * np.pi * xr) + 0.2 * rng.normal(size=100)
+Xr = xr[:, None]
+F = np.full(100, yr.mean())                           # start from the mean
+for m in range(100):
+    resid = yr - F                                   # negative gradient of the squared loss
+    tree = DecisionTreeRegressor(max_depth=2).fit(Xr, resid)
+    F += 0.1 * tree.predict(Xr)                      # shrinkage eta = 0.1
+    if m in (0, 9, 99):
+        print(m + 1, round(np.mean((yr - F) ** 2), 4))   # training MSE
+```
+```output
+1 0.4224
+10 0.1136
+100 0.0131
+```
+
+Each tree is crude, but 100 of them, each correcting the last, fit the curve closely. The number of trees and the learning rate interact (smaller $\eta$ needs more trees and usually generalizes better), and, unlike in a random forest, too many trees eventually overfit, so they are chosen by validation or early stopping. Modern implementations (scikit-learn's `HistGradientBoostingClassifier`, XGBoost, LightGBM) add second-order information, regularization, and fast histogram-based split finding.
+
+```widget boost
+{"m": 10, "eta": 0.1, "depth": 2,
+ "caption": "Gradient boosting on 100 noisy samples of sin 2πx, one depth-2 tree at a time. Step through the trees: the green curve is the last tree's contribution, the grey lines are the residuals left for the next one."}
+```
+
+:::check
+In AdaBoost, a weak classifier has weighted error $\varepsilon = 0.2$. What is its vote $\alpha = \frac12\ln\frac{1 - \varepsilon}{\varepsilon}$? (Three decimals.)
+?num 0.693 0.002
+---
+$\frac12\ln4 = \ln2 \approx 0.693$. A classifier with $\varepsilon = 0.5$ would get $\alpha = 0$, and one with $\varepsilon > 0.5$ a negative vote (its predictions are flipped).
+:::
+
+@sec 13.4 Comparing tree methods
+```python
+import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import (BaggingClassifier, RandomForestClassifier, AdaBoostClassifier,
+                              GradientBoostingClassifier)
+from sklearn.model_selection import cross_val_score
+data = load_breast_cancer()
+X, y = data.data, data.target
+ada = AdaBoostClassifier(n_estimators=200, random_state=0)
+if "algorithm" in ada.get_params():          # older scikit-learn (as in your browser) defaulted
+    ada.set_params(algorithm="SAMME")        # to a different variant; use the current one
+models = {"tree": DecisionTreeClassifier(random_state=0),
+          "bagging": BaggingClassifier(DecisionTreeClassifier(), n_estimators=200, random_state=0),
+          "random forest": RandomForestClassifier(n_estimators=200, random_state=0),
+          "AdaBoost": ada,
+          "gradient boosting": GradientBoostingClassifier(random_state=0)}
+for name, m in models.items():
+    s = cross_val_score(m, X, y, cv=5)
+    print(f"{name:18s} {s.mean():.4f} +- {s.std():.4f}")
+```
+```output
+tree               0.9174 +- 0.0164
+bagging            0.9596 +- 0.0252
+random forest      0.9596 +- 0.0189
+AdaBoost           0.9772 +- 0.0089
+gradient boosting  0.9631 +- 0.0210
+```
+
+Every ensemble beats the single tree by four to six points. The differences among the ensembles are within about one standard deviation of the cross-validation scores, so on this dataset they should be regarded as roughly tied. Figure 13.1 shows the geometric picture on the moons data.
+
+```python
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+Xm, ym = make_moons(n_samples=300, noise=0.3, random_state=0)
+Xm_te, ym_te = make_moons(n_samples=1000, noise=0.3, random_state=1)
+gx, gy = np.meshgrid(np.linspace(-2, 3, 250), np.linspace(-1.6, 2.1, 250))
+G = np.column_stack([gx.ravel(), gy.ravel()])
+panels = [("tree, depth 3", DecisionTreeClassifier(max_depth=3, random_state=0)),
+          ("tree, no depth limit", DecisionTreeClassifier(random_state=0)),
+          ("random forest (200 trees)", RandomForestClassifier(n_estimators=200, random_state=0))]
+fig, axes = plt.subplots(1, 3, figsize=(13, 4))
+for ax, (title, m) in zip(axes, panels):
+    m.fit(Xm, ym)
+    ax.contourf(gx, gy, m.predict_proba(G)[:, 1].reshape(gx.shape), levels=[0, 0.5, 1],
+                colors=["#f8dcc0", "#cddaf6"])
+    ax.scatter(*Xm[ym == 0].T, s=8, color="#d17a26")
+    ax.scatter(*Xm[ym == 1].T, s=8, color="#2f5fd0")
+    ax.set_title(f"{title}\ntest acc {m.score(Xm_te, ym_te):.3f}")
+plt.tight_layout()
+plt.show()
+```
+
+**Figure 13.1.** A shallow tree underfits with a coarse staircase; an unlimited tree carves out tiny regions around individual training points; a random forest averages 200 randomized trees into a smoother boundary.
+
+Grow trees and forests yourself on fresh samples:
+
+```widget forest
+{"mode": "tree", "depth": 3, "trees": 50,
+ "caption": "One tree (vary its depth), or a random forest of bootstrapped trees that pick a random feature at each split. Press New training set to see how much a deep single tree changes, and how little the forest does."}
+```
+
+:::tip
+For tabular data, a well-tuned gradient-boosted or random-forest model is a strong baseline that is hard to beat. Random forests are nearly tuning-free; gradient boosting usually wins by a little after tuning its learning rate, number of trees and tree depth.
+:::
+
+@sec 13.5 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Decision trees choose each split greedily to maximize the decrease in Gini impurity or entropy.
+- Deep trees overfit, so their depth must be limited or the tree pruned.
+- A bootstrap sample misses about $1/e \approx 37\%$ of the points, which gives a free out-of-bag estimate of accuracy.
+- Averaging $B$ predictors with correlation $\rho$ leaves variance $\rho\sigma^2 + (1 - \rho)\sigma^2/B$, which is why random forests decorrelate their trees.
+- Boosting adds weak learners one at a time, each fitted to what the ensemble still gets wrong.
+- Random forests and gradient-boosted trees are strong default models for tabular data.
+:::
+
+@sec 13.6 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 13.1
+The Gini impurity of a node with class proportions $(0.5, 0.5)$ is:
+- [ ] 0
+- [ ] 0.25
+- [x] 0.5
+- [ ] 1
+---
+$1 - (0.25 + 0.25) = 0.5$, the maximum for two classes.
+:::
+
+:::quiz 13.2
+A decision tree's splits produce decision regions that are:
+- [ ] circles
+- [x] axis-aligned boxes
+- [ ] arbitrary hyperplanes
+- [ ] smooth curves
+---
+Each split tests one feature against a threshold.
+:::
+
+:::quiz 13.3
+Which preprocessing step do decision trees *not* need?
+- [ ] Handling missing labels
+- [x] Feature scaling
+- [ ] Train/test splitting
+- [ ] Choosing a maximum depth
+---
+Only the ordering of each feature's values matters.
+:::
+
+:::quiz 13.4
+The probability that a given point is left out of a bootstrap sample of size $n$ approaches:
+- [ ] 0
+- [ ] 0.5
+- [x] $1/e \approx 0.368$
+- [ ] $1 - 1/e$
+---
+$(1 - \frac1n)^n \to e^{-1}$.
+:::
+
+:::quiz 13.5
+Random forests improve on plain bagging mainly by:
+- [ ] using shallower trees
+- [x] decorrelating the trees through random feature subsets
+- [ ] weighting misclassified points
+- [ ] removing bootstrap sampling
+---
+Lower correlation lowers the variance floor $\rho\sigma^2$.
+:::
+
+:::quiz 13.6
+Adding more trees to a random forest:
+- [ ] eventually causes severe overfitting
+- [x] does not cause overfitting; the benefit levels off
+- [ ] always reduces training accuracy
+- [ ] makes the trees correlated
+---
+Averaging more trees only reduces the variance term.
+:::
+
+:::quiz 13.7
+In gradient boosting with squared loss, each new tree is fitted to:
+- [ ] the original labels
+- [x] the residuals of the current ensemble
+- [ ] random noise
+- [ ] the misclassified points only
+---
+The pseudo-residuals $-\partial\ell/\partial F$ are $y - F$.
+:::
+
+:::quiz 13.8
+Compared with bagging, boosting mainly reduces:
+- [ ] variance, using deep independent trees
+- [x] bias, using shallow trees fitted sequentially
+- [ ] the number of features
+- [ ] the training time
+---
+Each weak learner corrects the current ensemble's errors.
+:::
+
+:::quiz 13.9
+In AdaBoost, a weak classifier with weighted error $\varepsilon = 0.5$ receives vote $\alpha$:
+- [x] 0
+- [ ] 0.5
+- [ ] 1
+- [ ] $\infty$
+---
+$\alpha = \frac12\ln\frac{1 - \varepsilon}{\varepsilon} = \frac12\ln1 = 0$: a coin flip gets no say.
+:::
+
+@sec 13.7 Problems
+Write every derivation as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+data = load_breast_cancer()
+X_tr, X_te, y_tr, y_te = train_test_split(data.data, data.target, test_size=0.3, random_state=0)
+```
+
+:::problem 13.1 1 Impurities by hand
+A node contains 6 cats, 3 dogs and 1 rabbit. Compute its entropy (in bits), its Gini impurity, and its misclassification impurity.
+--- hint
+The proportions are 0.6, 0.3, 0.1.
+--- solution
+Entropy $= -(0.6\log_20.6 + 0.3\log_20.3 + 0.1\log_20.1) \approx 0.442 + 0.521 + 0.332 \approx 1.295$ bits. Gini $= 1 - (0.36 + 0.09 + 0.01) = 0.54$. Misclassification $= 1 - 0.6 = 0.4$.
+:::
+
+:::problem 13.2 2 Maximum impurity
+Prove that for $k$ classes, the Gini impurity is at most $1 - \frac1k$, with equality exactly when all classes are equally likely.
+--- hint
+By Cauchy–Schwarz, $1 = \left(\sum_cp_c\right)^2 \le k\sum_cp_c^2$.
+--- solution
+By Cauchy–Schwarz with the vectors $\mathbf{p}$ and $\mathbf{1}$, $1 = (\mathbf{1}\cdot\mathbf{p})^2 \le \|\mathbf{1}\|^2\|\mathbf{p}\|^2 = k\sum_cp_c^2$, so $\sum_cp_c^2 \ge \frac1k$ and $G = 1 - \sum_cp_c^2 \le 1 - \frac1k$. Equality in Cauchy–Schwarz holds exactly when $\mathbf{p}$ is parallel to $\mathbf{1}$, that is, $p_c = \frac1k$ for all $c$.
+:::
+
+:::problem 13.3 2 Choosing a split
+A node has 8 positives and 8 negatives. Split A gives children with counts $(6^+, 2^-)$ and $(2^+, 6^-)$; split B gives $(8^+, 4^-)$ and $(0^+, 4^-)$. Which split does the Gini criterion prefer? Which does the misclassification impurity prefer? What does this suggest about using misclassification impurity to grow trees?
+--- hint
+Compute the weighted child impurity for each split under both measures.
+--- solution
+*Gini.* Split A: each child has $G = 1 - (0.75^2 + 0.25^2) = 0.375$, so the weighted impurity is 0.375. Split B: the $(8, 4)$ child has $G = 1 - (\frac49 + \frac19) = \frac49$ and weight $\frac{12}{16}$; the pure child has $G = 0$; total $\frac34\cdot\frac49 = \frac13 \approx 0.333$. Gini prefers B. *Misclassification.* Split A: each child has error $\frac28$, total 0.25. Split B: $\frac{12}{16}\cdot\frac4{12} + 0 = 0.25$. A tie. Misclassification impurity is linear between the class proportions, so it often cannot see that a split has created a pure node, which is valuable for further splitting. Strictly concave measures (Gini, entropy) reward purity and are preferred for growing trees.
+:::
+
+:::problem 13.4 2 The bootstrap
+Show that the expected number of distinct points in a bootstrap sample of size $n$ is $n\left(1 - (1 - \frac1n)^n\right) \approx 0.632\,n$. Check it by simulation.
+--- hint
+Use indicator variables and linearity of expectation.
+--- solution
+Let $I_j$ indicate that point $j$ appears in the sample. Then $\Pr(I_j = 1) = 1 - (1 - \frac1n)^n$, and by linearity the expected number of distinct points is $\sum_j\mathbb{E}[I_j] = n\left(1 - (1 - \frac1n)^n\right) \approx (1 - e^{-1})n \approx 0.632n$.
+
+```python static
+rng = np.random.default_rng(0)
+n = 1000
+print(np.mean([len(np.unique(rng.integers(0, n, size=n))) for _ in range(500)]),
+      n * (1 - (1 - 1/n)**n))
+```
+```output
+632.232 632.3045752290362
+```
+:::
+
+:::problem 13.5 3 Why random forests decorrelate
+Using Proposition 13.7, suppose each tree has variance $\sigma^2 = 1$. Compare $B = 100$ bagged trees with pairwise correlation $\rho = 0.6$ against $B = 100$ random-forest trees with $\rho = 0.2$, each individually 20% noisier ($\sigma^2 = 1.2$). Which average has lower variance? What is the limit as $B \to \infty$ in each case?
+--- hint
+Plug into $\rho\sigma^2 + (1 - \rho)\sigma^2/B$.
+--- solution
+Bagging: $0.6\cdot1 + 0.4\cdot1/100 = 0.604$, with limit 0.6 as $B \to \infty$. Random forest: $0.2\cdot1.2 + 0.8\cdot1.2/100 = 0.24 + 0.0096 = 0.2496$, with limit 0.24. Although each random-forest tree is noisier, the average has well under half the variance, because the floor $\rho\sigma^2$ is much lower.
+:::
+
+:::problem 13.6 3 The AdaBoost weight
+Let $F$ be the current ensemble and $h$ a new classifier with weighted error $\varepsilon$ under the weights $w_i \propto e^{-y_iF(\mathbf{x}_i)}$ (normalized to sum to 1). Show that $\alpha \mapsto \sum_iw_ie^{-\alpha y_ih(\mathbf{x}_i)}$ is minimized at $\alpha = \frac12\ln\frac{1 - \varepsilon}{\varepsilon}$.
+--- hint
+Split the sum into correctly classified points ($y_ih = 1$, total weight $1 - \varepsilon$) and errors ($y_ih = -1$, weight $\varepsilon$).
+--- solution
+Since $y_ih(\mathbf{x}_i) = \pm1$, $g(\alpha) = \sum_iw_ie^{-\alpha y_ih(\mathbf{x}_i)} = (1 - \varepsilon)e^{-\alpha} + \varepsilon e^{\alpha}$. Then $g'(\alpha) = -(1 - \varepsilon)e^{-\alpha} + \varepsilon e^{\alpha} = 0$ gives $e^{2\alpha} = \frac{1 - \varepsilon}{\varepsilon}$, so $\alpha = \frac12\ln\frac{1 - \varepsilon}{\varepsilon}$; $g'' > 0$, so it is the minimum. The weights $w_i \propto e^{-y_iF(\mathbf{x}_i)}$ are exactly the reweighted AdaBoost weights, so each AdaBoost round is a greedy step on the exponential loss.
+:::
+
+:::problem 13.7 2 Pseudo-residuals
+Find the pseudo-residuals of gradient boosting for (a) the absolute loss $\vert y - F\vert$, and (b) the logistic loss $\log(1 + e^{-yF})$ with $y \in \{\pm1\}$. Why does (a) make boosting robust to outliers?
+--- hint
+Differentiate with respect to $F$ and negate; for (b) recall $\frac{d}{dt}\log(1 + e^t) = \sigma(t)$.
+--- solution
+(a) $-\frac{\partial}{\partial F}\vert y - F\vert = \operatorname{sign}(y - F)$. Every pseudo-residual has magnitude 1, so an outlier with a huge residual pulls on the next tree no harder than any other misfit point, unlike the squared loss, where its influence grows with the residual. (b) $\frac{\partial}{\partial F}\log(1 + e^{-yF}) = -y\,\sigma(-yF)$, so $r = y\,\sigma(-yF)$: close to $y$ for badly misclassified points and close to 0 for confidently correct ones.
+:::
+
+:::problem 13.8 3 Bagging from scratch
+Implement bagging for classification using scikit-learn's `DecisionTreeClassifier` as the base model: draw $B$ bootstrap samples with NumPy, fit a tree to each, and predict by majority vote. On the breast-cancer split of §13.1 (loaded by the cell at the top of this page), report the test accuracy for $B = 1, 10, 100$.
+
+```python
+def bagging_predict(X_tr, y_tr, X_te, B, rng):
+    ...                                   # your code: B bootstrap trees, majority vote
+```
+--- hint
+`idx = rng.integers(0, n, size=n)` draws a bootstrap sample; average the 0/1 predictions and threshold at 0.5.
+--- solution
+```python static
+def bagging_predict(X_tr, y_tr, X_te, B, rng):
+    n = len(y_tr)
+    votes = np.zeros(len(X_te))
+    for _ in range(B):
+        idx = rng.integers(0, n, size=n)                 # bootstrap sample
+        tree = DecisionTreeClassifier(random_state=0).fit(X_tr[idx], y_tr[idx])
+        votes += tree.predict(X_te)
+    return (votes / B > 0.5).astype(int)                 # majority vote
+
+rng = np.random.default_rng(0)
+for B in [1, 10, 100]:
+    print(B, round(np.mean(bagging_predict(X_tr, y_tr, X_te, B, rng) == y_te), 4))
+```
+```output
+1 0.9357
+10 0.9532
+100 0.9591
+```
+
+One bootstrapped tree is just another unstable tree; averaging 100 of them gains more than two points, the variance reduction of Proposition 13.7 at work.
+:::
