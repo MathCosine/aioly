@@ -1,0 +1,989 @@
+@intro
+:::start
+**Before you start.** Chapters 2 to 4.
+
+**In this chapter you will**
+- create, reshape and index arrays, and master broadcasting;
+- do linear algebra with `np.linalg` and compare floating-point results safely;
+- replace loops by vectorized code, and implement distances, projections and Gram–Schmidt from scratch.
+:::
+
+Every cell on these pages runs real NumPy in your browser. The first run loads Python and NumPy, which takes a few seconds.
+
+One difference from Colab: the browser's Python is a 32-bit build, so integer arrays default to `int32` here where Colab shows `int64`. Everything else prints the same.
+
+@sec 5.1 NumPy Fundamentals
+NumPy is the foundation of numerical computing in Python. pandas, scikit-learn and matplotlib are built on it, and PyTorch tensors deliberately copy its interface, so almost everything in this section carries over directly to PyTorch in Chapter 16. Run `import numpy as np` at the top of every notebook.
+
+```python
+import numpy as np
+```
+
+### 5.1.1 Why NumPy?
+A Python list can hold anything, which makes it flexible but slow: every element is a separate Python object, and every arithmetic step goes through the interpreter. A NumPy array stores numbers of a single type in one contiguous block of memory and performs whole-array operations in compiled C code. Replacing explicit Python loops with whole-array operations is called **vectorization**.
+
+On a typical machine, a vectorized dot product of a million numbers is dozens of times faster than the equivalent Python loop, and the gap grows for larger, multi-dimensional operations. Time it yourself:
+
+```python nocheck
+import time
+x = np.random.default_rng(0).normal(size=1_000_000)
+t0 = time.perf_counter(); s1 = sum(a * a for a in x); t1 = time.perf_counter()
+s2 = x @ x; t2 = time.perf_counter()
+print(f"loop {t1 - t0:.3f} s, vectorized {t2 - t1:.5f} s, same answer: {np.isclose(s1, s2)}")
+```
+
+### 5.1.2 Arrays, dtypes and shapes
+:::definition 5.1 ndarray
+A NumPy **array** (type `np.ndarray`) is a grid of numbers of one **dtype** (data type), such as `float64` or `int64`. Its **shape** is a tuple giving its size along each axis: a vector of length $n$ has shape `(n,)`, an $m\times n$ matrix has shape `(m, n)`. The number of axes is `ndim`, and the total number of entries is `size`.
+:::
+
+```python nocheck
+a = np.array([1, 2, 3])
+M = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+print(a.dtype, a.shape, a.ndim)
+print(M.dtype, M.shape, M.ndim, M.size)
+```
+```output
+int64 (3,) 1
+float64 (2, 3) 2 6
+```
+
+The dtype is inferred from the data: integers give `int64`, anything with a decimal point gives `float64`. (In this browser the first line shows `int32`, as explained at the top of the chapter.) Division always produces floats, so `np.array([1, 2, 3]) / 2` is `[0.5, 1. , 1.5]`.
+
+**Creating arrays.**
+
+```python
+print(np.zeros((2, 3)))          # note: the shape is ONE tuple argument
+print(np.eye(3))                 # identity matrix
+print(np.full((2, 2), 7.0))
+print(np.arange(0, 1, 0.25))     # like range: stop excluded
+print(np.linspace(0, 1, 5))      # 5 evenly spaced points, both ends included
+```
+```output
+[[0. 0. 0.]
+ [0. 0. 0.]]
+[[1. 0. 0.]
+ [0. 1. 0.]
+ [0. 0. 1.]]
+[[7. 7.]
+ [7. 7.]]
+[0.   0.25 0.5  0.75]
+[0.   0.25 0.5  0.75 1.  ]
+```
+
+Also useful: `np.ones(shape)`, `np.zeros_like(A)` and `np.ones_like(A)` (same shape and dtype as `A`), and `np.diag(v)`, which builds a diagonal matrix from a vector. Prefer `linspace` to `arange` for non-integer steps, because rounding can make `arange` include or exclude the endpoint unexpectedly.
+
+**Reshaping.** `A.reshape(new_shape)` rearranges the same entries into a new shape, reading them in *row-major* order (along each row, then down to the next row). One dimension may be given as `-1`, meaning "whatever makes the sizes work". Indexing with `None` (also spelled `np.newaxis`) inserts a new axis of length 1.
+
+```python
+x = np.arange(6)
+print(x.reshape(2, 3))
+print(x.reshape(3, -1).shape, x.reshape(-1, 1).shape)
+print(x[:, None].shape, x[None, :].shape)
+```
+```output
+[[0 1 2]
+ [3 4 5]]
+(3, 2) (6, 1)
+(6, 1) (1, 6)
+```
+
+`A.ravel()` flattens to one dimension, and `A.squeeze()` removes axes of length 1.
+
+:::pitfall 1-D arrays are neither rows nor columns
+In mathematics every vector is a column. In NumPy, an array of shape `(n,)` has one axis and no orientation at all; it is different from a column `(n, 1)` and a row `(1, n)`.
+
+```python
+v = np.array([1, 2, 3])
+print(v.shape, v.T.shape)           # .T does nothing to a 1-D array!
+col = v.reshape(-1, 1)
+print(col.shape, col.T.shape)
+print(v @ v)                        # inner product: a number
+print(col @ col.T)                  # (3,1) @ (1,3): the outer product
+```
+```output
+(3,) (3,)
+(3, 1) (1, 3)
+14
+[[1 2 3]
+ [2 4 6]
+ [3 6 9]]
+```
+
+Most of the time 1-D arrays are what you want, and `@` treats them sensibly: for `A` of shape `(m, n)` and `v` of shape `(n,)`, `A @ v` has shape `(m,)`. But when you need an explicit row or column, reshape deliberately, and check the shape.
+:::
+
+:::check
+What is `np.arange(24).reshape(2, -1, 4).shape[1]`?
+?num 3
+---
+$24 = 2\cdot 3\cdot 4$, so the `-1` becomes 3: the shape is `(2, 3, 4)`.
+:::
+
+### 5.1.3 Indexing, slicing, masks and views
+Multi-dimensional arrays take one index per axis, separated by commas. Slices follow the Python rules from §2.4.
+
+```python
+A = np.arange(12).reshape(3, 4)
+print(A)
+print(A[1, 2], A[-1, -1])
+print(A[0], A[0].shape)                # first row
+print(A[:, 1], A[:, 1].shape)          # second column: the axis is DROPPED
+print(A[:, 1:2], A[:, 1:2].shape)      # second column as a column: axis kept
+print(A[1:, ::2])                      # rows 1 onward, every other column
+```
+```output
+[[ 0  1  2  3]
+ [ 4  5  6  7]
+ [ 8  9 10 11]]
+6 11
+[0 1 2 3] (4,)
+[1 5 9] (3,)
+[[1]
+ [5]
+ [9]] (3, 1)
+[[ 4  6]
+ [ 8 10]]
+```
+
+An integer index removes that axis, while a slice (even one of length 1) keeps it. This is a frequent source of shape surprises.
+
+Type any indexing expression into the explorer below and see which entries it selects and the shape of the result. Every entry of $A$ is its own position number, so the result tells you exactly what was picked.
+
+```widget slicer
+{"rows": 3, "cols": 4,
+ "caption": "Indexing explorer, evaluated by NumPy. Try A[:, 1] against A[:, 1:2], and a mask such as A[A % 3 == 0]."}
+```
+
+**Boolean masks.** A comparison produces an array of booleans, which can then select entries.
+
+```python
+x = np.array([3, -1, 4, -1, 5, -9])
+print(x > 0)
+print(x[x > 0])                  # keep only the positive entries
+print(np.where(x > 0, x, 0))     # elementwise "if": this is ReLU
+x[x < 0] = 0                     # assign through a mask
+print(x)
+```
+```output
+[ True False  True False  True False]
+[3 4 5]
+[3 0 4 0 5 0]
+[3 0 4 0 5 0]
+```
+
+Combine conditions with `&` (and), `|` (or) and `~` (not), with parentheses around each condition: `x[(x > 0) & (x < 5)]`. The Python words `and`/`or` do not work on arrays.
+
+**Fancy indexing.** Indexing with a list (or array) of integers picks out those positions. With one list per axis, the lists are paired up entry by entry.
+
+```python
+A = np.arange(12).reshape(3, 4)
+print(A[[0, 2]])                      # rows 0 and 2
+print(A[[0, 1, 2], [3, 2, 1]])        # the entries (0,3), (1,2), (2,1)
+```
+```output
+[[ 0  1  2  3]
+ [ 8  9 10 11]]
+[3 6 9]
+```
+
+Fancy indexing of this kind is how you pick out each example's score for its correct class when computing a classification loss (Problem 5.4).
+
+:::pitfall Views versus copies
+Basic slicing returns a **view**: a new array object that shares memory with the original. Writing into a view changes the original.
+
+```python
+A = np.zeros((2, 3))
+row = A[0]       # a VIEW of row 0
+row[:] = 7       # writes into A!
+print(A)
+B = A[1].copy()  # an independent copy
+B[:] = -1        # A is unaffected
+print(A)
+```
+```output
+[[7. 7. 7.]
+ [0. 0. 0.]]
+[[7. 7. 7.]
+ [0. 0. 0.]]
+```
+
+Boolean and fancy indexing return copies, not views. When a function should not modify its input, call `.copy()` first, as our Gram–Schmidt implementation does in §5.2.3.
+:::
+
+:::check
+For `A = np.arange(12).reshape(3, 4)`, what is `A[1:, [0, 3]].sum()`?
+?num 30
+---
+Rows 1 and 2, columns 0 and 3: `A[1:, [0, 3]]` is `[[4, 7], [8, 11]]`, and $4 + 7 + 8 + 11 = 30$. Check it in the explorer.
+:::
+
+### 5.1.4 Elementwise operations and matrix products
+Arithmetic operators act elementwise: `A + B`, `A - B`, `A * B`, `A / B` and `A ** 2` operate entry by entry. The same is true of NumPy's mathematical functions (called *ufuncs*, for "universal functions"): `np.exp`, `np.log`, `np.sqrt`, `np.abs`, `np.sin`, and so on. Matrix multiplication is the separate operator `@`.
+
+```python
+A = np.array([[1, 2], [3, 4]])
+B = np.array([[5, 6], [7, 8]])
+print(A * B)                 # Hadamard (elementwise) product
+print(A @ B)                 # matrix product
+print(np.maximum(A, 2.5))    # elementwise max against a number
+```
+```output
+[[ 5 12]
+ [21 32]]
+[[19 22]
+ [43 50]]
+[[2.5 2.5]
+ [3.  4. ]]
+```
+
+:::pitfall * is not matrix multiplication
+For square matrices, `A * B` and `A @ B` have the same shape, so using the wrong one raises no error; you simply get wrong numbers. Read every `*` between two arrays and ask: did I mean $A \odot B$ or $AB$? Also note that `np.max(A)` is the single largest entry, while `np.maximum(A, B)` compares two arrays entry by entry.
+:::
+
+You may also see `np.dot(A, B)` and `np.matmul(A, B)`. For 1-D and 2-D arrays both agree with `@`; prefer `@`, which reads like the mathematics.
+
+### 5.1.5 Aggregations and axes
+Reductions such as `sum`, `mean`, `std`, `var`, `min`, `max`, `argmin` and `argmax` can act on the whole array or along one axis.
+
+:::definition 5.2 The axis rule
+A reduction with `axis=k` *collapses* axis $k$: it combines entries that differ only in their index along axis $k$, and the result has that axis removed. For a matrix, `axis=0` collapses the rows and gives one result per column; `axis=1` collapses the columns and gives one result per row. With `keepdims=True`, the collapsed axis is kept with length 1.
+:::
+
+```python
+X = np.array([[1, 2, 3], [4, 5, 6]])
+print(X.sum(), X.sum(axis=0), X.sum(axis=1))
+print(X.mean(axis=0), X.mean(axis=1, keepdims=True).shape)
+print(X.max(axis=1), X.argmax(axis=0))
+```
+```output
+21 [5 7 9] [ 6 15]
+[2.5 3.5 4.5] (2, 1)
+[3 6] [1 1 1]
+```
+
+Each colour below is one group of entries that the reduction combines into one result:
+
+```widget axis
+{"X": [[1, 2, 3], [4, 5, 6]],
+ "caption": "The axis rule: axis=0 combines down each column, axis=1 along each row."}
+```
+
+For a data matrix $X \in \mathbb{R}^{n\times d}$ (rows are examples, Remark 3.32), `X.mean(axis=0)` is the vector of $d$ feature means.
+
+:::pitfall Population versus sample standard deviation
+`np.std` divides by $n$ by default. Passing `ddof=1` divides by $n - 1$ instead, which gives the *sample* standard deviation:
+
+```python
+d = np.array([2, 4, 4, 4, 5, 5, 7, 9])
+print(np.std(d), np.std(d, ddof=1))
+```
+```output
+2.0 2.138089935299395
+```
+
+pandas uses `ddof=1` by default, so the "same" standard deviation can differ between NumPy and pandas. We explain the $n - 1$ in Chapter 8.
+:::
+
+:::check
+`X` has shape `(50, 8)`. How many numbers does `X.argmax(axis=0)` contain?
+?num 8
+---
+`axis=0` collapses the 50 rows and leaves one result per column: 8 numbers, each a row index between 0 and 49.
+:::
+
+### 5.1.6 Broadcasting
+What should `X - mu` mean when `X` has shape `(4, 3)` and `mu` has shape `(3,)`? NumPy's answer is to subtract `mu` from every row. This automatic stretching of arrays to compatible shapes is called **broadcasting**, and it is what makes most vectorized code possible.
+
+:::definition 5.3 Broadcasting rules
+To combine two arrays elementwise, NumPy compares their shapes starting from the *last* axis and working left.
+
+1. If one array has fewer axes, its shape is padded with 1s on the left.
+2. Two sizes are compatible if they are equal or if one of them is 1.
+3. A size-1 axis is stretched (without copying memory) to match the other size.
+
+If any pair of sizes is incompatible, NumPy raises a `ValueError`.
+:::
+
+```widget broadcast
+{"caption": "Figure 5.1: Broadcasting a + b with a of shape (3,1) and b of shape (4,). The shape of b is padded to (1,4); then each size-1 axis is stretched (faded cells) so both become (3,4), and the result has entries aᵢ + bⱼ. Type other shapes, or pick a row of the table below."}
+```
+
+| Shapes | Aligned from the right | Result |
+|---|---|---|
+| `(3,4)` and `(4,)` | `(3,4)` vs `(1,4)` | `(3,4)` |
+| `(3,1)` and `(1,4)` | `(3,1)` vs `(1,4)` | `(3,4)` |
+| `(3,4)` and `(3,1)` | `(3,4)` vs `(3,1)` | `(3,4)` |
+| `(3,4)` and `(3,)` | `(3,4)` vs `(1,3)` | error: $4 \ne 3$ |
+| `(2,1,4)` and `(3,1)` | `(2,1,4)` vs `(1,3,1)` | `(2,3,4)` |
+
+:::example 5.4 Standardizing features
+Standardize each column of a data matrix to mean 0 and standard deviation 1.
+--- solution
+It is one line:
+
+```python
+X = np.arange(1., 13.).reshape(4, 3)   # rows (1,2,3), ..., (10,11,12)
+mu = X.mean(axis=0)            # (3,) one mean per feature
+sigma = X.std(axis=0)          # (3,)
+Z = (X - mu) / sigma           # (4,3) op (3,) -> (4,3): row-wise
+print(mu, sigma)
+print(np.allclose(Z.mean(axis=0), 0), np.allclose(Z.std(axis=0), 1))
+```
+```output
+[5.5 6.5 7.5] [3.35410197 3.35410197 3.35410197]
+True True
+```
+
+We test with `np.allclose` because the computed means are tiny numbers like $10^{-17}$ rather than exact zeros.
+:::
+
+Broadcasting also builds outer products and "all pairs" tables without loops: `u[:, None] * w[None, :]` has entries $u_iw_j$, the same as `np.outer(u, w)`. We use this idea for pairwise distances in §5.2.1.
+
+:::pitfall The silent broadcasting bug
+Broadcasting never complains when shapes are compatible, even if the result is not what you meant. Here is the classic bug in a loss computation:
+
+```python
+y = np.array([1.0, 2.0, 3.0])                   # shape (3,)
+y_pred = np.array([[1.1], [1.9], [3.2]])        # shape (3, 1), e.g. X @ w with w of shape (d, 1)
+diff = y - y_pred
+print(diff.shape)                               # (3, 3), not (3,)!
+print(np.mean(diff ** 2))                       # silently WRONG mean squared error
+print(np.mean((y - y_pred.ravel()) ** 2))       # correct
+```
+```output
+(3, 3)
+1.4200000000000004
+0.020000000000000035
+```
+
+`(3,)` and `(3, 1)` broadcast to `(3, 3)`: every target was compared with every prediction. The "loss" is a plausible-looking number, so nothing alerts you. The defence is to keep track of shapes, by writing them in comments as above and by adding `assert y.shape == y_pred.shape` before the subtraction.
+:::
+
+:::check
+What is the shape of `np.ones((6, 1, 5)) * np.ones((4, 1))`? Give the product of its sizes.
+?num 120
+---
+Pad `(4, 1)` to `(1, 4, 1)`; aligned with `(6, 1, 5)` the result is `(6, 4, 5)`, with $6\cdot 4\cdot 5 = 120$ entries.
+:::
+
+### 5.1.7 Linear algebra with np.linalg
+Let us check the hand computations of Chapter 4. The system and determinant come from Examples 4.8 and 4.29.
+
+```python nocheck
+A = np.array([[1., 2., 1.], [2., 5., 3.], [1., 3., 4.]])
+b = np.array([2., 6., 10.])
+x = np.linalg.solve(A, b)
+print(x, np.allclose(A @ x, b))
+print(np.linalg.det(A), np.linalg.matrix_rank(A))
+print(np.linalg.inv(A))
+```
+```output
+[ 1. -1.  3.] True
+2.0 3
+[[ 5.5 -2.5  0.5]
+ [-2.5  1.5 -0.5]
+ [ 0.5 -0.5  0.5]]
+```
+
+The determinant may print as something like `1.9999999999999996` on your machine: that is rounding, and the next pitfall is about exactly this.
+
+| Function | Computes |
+|---|---|
+| `A @ B`, `A.T` | matrix product, transpose |
+| `np.linalg.norm(v, ord)` | $\|\mathbf{v}\|_2$ by default; `ord=1` or `ord=np.inf` for other norms; `axis=1` for one norm per row |
+| `np.linalg.solve(A, b)` | the solution of $A\mathbf{x} = \mathbf{b}$ for square, invertible $A$ |
+| `np.linalg.inv(A)` | $A^{-1}$ (rarely needed) |
+| `np.linalg.det(A)` | $\det A$ |
+| `np.linalg.matrix_rank(A)` | $\operatorname{rank}A$, computed with a tolerance |
+| `np.linalg.lstsq(A, b, rcond=None)` | the least-squares solution of $A\mathbf{x} \approx \mathbf{b}$ |
+| `np.linalg.qr(A)` | a QR decomposition |
+| `np.trace(A)`, `np.outer(u, v)` | $\operatorname{tr}A$, the outer product $\mathbf{u}\mathbf{v}^\top$ |
+
+The least-squares line of Example 4.39, computed two ways:
+
+```python
+t = np.array([0., 1., 2.])
+y = np.array([1., 1., 3.])
+A = np.column_stack([np.ones_like(t), t])         # bias trick: column of ones
+coef_ne = np.linalg.solve(A.T @ A, A.T @ y)       # normal equations
+coef_ls, *_ = np.linalg.lstsq(A, y, rcond=None)   # library least squares
+print(coef_ne, coef_ls)
+```
+```output
+[0.66666667 1.        ] [0.66666667 1.        ]
+```
+
+(`lstsq` returns four things; `coef_ls, *_ = ...` keeps the first and discards the rest.)
+
+:::pitfall Numerical linear algebra is approximate
+Computers round every result, so keep three habits.
+
+- Use `np.linalg.solve(A, b)`, not `np.linalg.inv(A) @ b`. Solving directly takes fewer operations and loses less accuracy to rounding.
+- A singular matrix may have a computed determinant such as `6.66e-16` rather than exactly 0, depending on the machine. Never test singularity with `det(A) == 0`. `matrix_rank` uses a sensible tolerance; for `np.array([[1,2,3],[4,5,6],[7,8,9]])` it correctly returns 2.
+- Compare floating-point results with `np.allclose(a, b)`, never with `==`.
+:::
+
+```python
+S = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+print(np.linalg.det(S), np.linalg.matrix_rank(S))
+```
+
+Depending on the machine, the determinant prints as exactly 0 or as a tiny number such as `6.66e-16`; the rank is 2 either way.
+
+### 5.1.8 Random numbers and reproducibility
+Create a random generator with a fixed seed, so that your results can be reproduced exactly:
+
+```python
+rng = np.random.default_rng(0)
+print(rng.normal(size=3))             # standard normal samples
+print(rng.integers(0, 10, size=5))    # integers in [0, 10)
+print(rng.uniform(size=2))            # uniform on [0, 1)
+```
+
+Run the cell twice: the numbers repeat, because each run creates the generator again from the same seed.
+
+Two other methods are used all the time in machine learning: `rng.permutation(n)` returns a random ordering of $0, \ldots, n-1$, which is how you shuffle a dataset before splitting it into training and test sets, and `rng.choice(n, size=k, replace=False)` samples $k$ distinct indices. Older code uses `np.random.seed(0)` followed by functions such as `np.random.randn`; it works, but the generator style is now recommended.
+
+```python
+rng = np.random.default_rng(42)
+idx = rng.permutation(10)
+train, test = idx[:8], idx[8:]
+print(sorted(train), sorted(test), len(set(train) & set(test)))
+```
+
+@sec 5.2 Vectorization Lab
+This lab turns the mathematics of Chapters 3 and 4 into NumPy code. Run each function, and then change it: break it on purpose and read the error, or test it on your own inputs. These functions will be reused in later weeks.
+
+```python
+import numpy as np
+```
+
+### 5.2.1 Pairwise distances
+Given points $\mathbf{x}_1, \ldots, \mathbf{x}_n$ (the rows of $X \in \mathbb{R}^{n\times d}$) and $\mathbf{y}_1, \ldots, \mathbf{y}_m$ (the rows of $Y \in \mathbb{R}^{m\times d}$), we want the $n\times m$ matrix $D_{ij} = \|\mathbf{x}_i - \mathbf{y}_j\|^2$. This is the core computation of $k$-nearest neighbours (Chapter 11) and $k$-means clustering (Chapter 14). We write it three ways.
+
+The expansion identity (3.1) gives the fastest version:
+$$D_{ij} = \|\mathbf{x}_i\|^2 + \|\mathbf{y}_j\|^2 - 2\,\mathbf{x}_i\cdot\mathbf{y}_j.$$
+The first term depends only on $i$ (a column of length $n$), the second only on $j$ (a row of length $m$), and the cross terms $\mathbf{x}_i\cdot\mathbf{y}_j$ are exactly the entries of $XY^\top$. Broadcasting assembles the three pieces.
+
+```python
+def pairwise_sq_dists_loops(X, Y):
+    n, m = X.shape[0], Y.shape[0]
+    D = np.zeros((n, m))
+    for i in range(n):
+        for j in range(m):
+            D[i, j] = np.sum((X[i] - Y[j]) ** 2)
+    return D
+
+def pairwise_sq_dists_broadcast(X, Y):
+    diff = X[:, None, :] - Y[None, :, :]        # (n,1,d) - (1,m,d) -> (n,m,d)
+    return np.sum(diff ** 2, axis=-1)           # (n,m)
+
+def pairwise_sq_dists(X, Y):
+    X_sq = np.sum(X ** 2, axis=1)[:, None]      # (n,1)
+    Y_sq = np.sum(Y ** 2, axis=1)[None, :]      # (1,m)
+    D = X_sq + Y_sq - 2 * X @ Y.T               # (n,m)
+    return np.maximum(D, 0.0)                   # clip tiny negatives (round-off)
+
+rng = np.random.default_rng(42)
+X = rng.normal(size=(5, 3))
+Y = rng.normal(size=(4, 3))
+D1 = pairwise_sq_dists_loops(X, Y)
+D2 = pairwise_sq_dists_broadcast(X, Y)
+D3 = pairwise_sq_dists(X, Y)
+print(D3.shape, np.allclose(D1, D2), np.allclose(D1, D3))
+```
+```output
+(5, 4) True True
+```
+
+The broadcasting version builds an $(n, m, d)$ array, which can exhaust memory; the expansion version needs only $O(nm)$ memory and one matrix product. The `np.maximum(D, 0.0)` guards against tiny negative values from rounding.
+
+Compare the speeds on a bigger problem (the loop version is left out: it would take a while):
+
+```python nocheck
+import time
+X = rng.normal(size=(1000, 50)); Y = rng.normal(size=(800, 50))
+for f in (pairwise_sq_dists_broadcast, pairwise_sq_dists):
+    t0 = time.perf_counter(); f(X, Y); print(f.__name__, f"{time.perf_counter() - t0:.3f} s")
+```
+
+### 5.2.2 Projection and least squares
+Theorem 4.37 translates directly into code:
+
+```python
+def project(A, b):
+    """Orthogonal projection of b onto col(A). Columns of A must be independent."""
+    x_hat = np.linalg.solve(A.T @ A, A.T @ b)   # normal equations
+    return A @ x_hat, x_hat
+
+A = np.array([[1., 0.], [1., 1.], [1., 2.]])
+b = np.array([1., 1., 3.])
+p, x_hat = project(A, b)
+print(x_hat, p)
+print(np.allclose(A.T @ (b - p), 0))   # residual is orthogonal to col(A)
+```
+```output
+[0.66666667 1.        ] [0.66666667 1.66666667 2.66666667]
+True
+```
+
+These are the coefficients, predictions and orthogonal residual of Example 4.39.
+
+### 5.2.3 Gram–Schmidt and QR from scratch
+Our implementation uses the *modified* Gram–Schmidt process and records the coefficients in an upper-triangular $R$, so that it returns the QR decomposition $A = QR$. At step $k$, column $k$ of $Q$ has already had the components along $\mathbf{q}_1, \ldots, \mathbf{q}_{k-1}$ removed; we normalize it, then remove its component from all later columns at once, using a matrix–vector product and an outer product.
+
+```python
+def gram_schmidt(A, tol=1e-12):
+    """Modified Gram-Schmidt: returns Q (orthonormal columns) and
+    upper-triangular R with A = Q @ R."""
+    A = np.asarray(A, dtype=float)
+    m, n = A.shape
+    Q = A.copy()                     # never modify the caller's array
+    R = np.zeros((n, n))
+    for k in range(n):
+        R[k, k] = np.linalg.norm(Q[:, k])
+        if R[k, k] < tol:
+            raise ValueError("columns are (numerically) dependent")
+        Q[:, k] /= R[k, k]
+        # subtract the q_k-component from ALL later columns at once
+        R[k, k+1:] = Q[:, k] @ Q[:, k+1:]
+        Q[:, k+1:] -= np.outer(Q[:, k], R[k, k+1:])
+    return Q, R
+
+A = np.column_stack([[1., 1., 0.], [1., 0., 1.], [0., 1., 1.]])
+Q, R = gram_schmidt(A)
+print(np.round(Q, 4))
+print(np.round(R, 4))
+print(np.allclose(Q.T @ Q, np.eye(3)), np.allclose(Q @ R, A))
+```
+```output
+[[ 0.7071  0.4082 -0.5774]
+ [ 0.7071 -0.4082  0.5774]
+ [ 0.      0.8165  0.5774]]
+[[1.4142 0.7071 0.7071]
+ [0.     1.2247 0.4082]
+ [0.     0.     1.1547]]
+True True
+```
+
+Compare with Example 4.45: $\frac{1}{\sqrt2} \approx 0.7071$, $\frac{1}{\sqrt6} \approx 0.4082$, $\frac{2}{\sqrt6} \approx 0.8165$, $\frac{1}{\sqrt3} \approx 0.5774$; and the diagonal of $R$ is $\sqrt2 \approx 1.4142$, $\sqrt{3/2} \approx 1.2247$, $\frac{2}{\sqrt3} \approx 1.1547$.
+
+`np.linalg.qr(A)` returns the same factorization up to the signs of the columns of $Q$ (and rows of $R$), since $\mathbf{q}$ and $-\mathbf{q}$ are equally valid. Try it in the cell above.
+
+### 5.2.4 Transforming point clouds
+Store $N$ points in $\mathbb{R}^2$ as the rows of an $N\times 2$ array $P$, following the data matrix convention. To apply $f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$ to every point at once, transpose the formula: each row $\mathbf{x}^\top$ must become $(A\mathbf{x} + \mathbf{b})^\top = \mathbf{x}^\top A^\top + \mathbf{b}^\top$. Stacking the rows,
+$$f(P) = PA^\top + \mathbf{b}^\top,$$
+where broadcasting adds $\mathbf{b}$ to every row. We package affine maps as a class, combining Chapter 2 and Chapter 3. The `compose` method implements Proposition 3.52, and the last line checks Corollary 3.53 numerically: two affine layers equal one.
+
+```python
+class AffineMap:
+    """The map x -> A x + b, applied to a batch of points stored as rows."""
+
+    def __init__(self, A, b):
+        self.A = np.asarray(A, dtype=float)
+        self.b = np.asarray(b, dtype=float)
+        assert self.A.shape[0] == self.b.shape[0], "A and b disagree"
+
+    def __call__(self, X):
+        X = np.atleast_2d(X)
+        return X @ self.A.T + self.b
+
+    def compose(self, other):
+        """Return the single affine map x -> self(other(x))."""
+        return AffineMap(self.A @ other.A, self.A @ other.b + self.b)
+
+    def __repr__(self):
+        return f"AffineMap(in={self.A.shape[1]}, out={self.A.shape[0]})"
+
+rng = np.random.default_rng(1)
+f = AffineMap(rng.normal(size=(4, 3)), rng.normal(size=4))    # R^3 -> R^4
+g = AffineMap(rng.normal(size=(2, 4)), rng.normal(size=2))    # R^4 -> R^2
+X = rng.normal(size=(10, 3))                                  # 10 points in R^3
+h = g.compose(f)
+print(h, h(X).shape, np.allclose(h(X), g(f(X))))
+```
+```output
+AffineMap(in=3, out=2) (10, 2) True
+```
+
+Use it on Example 3.51, the rotation by $90^\circ$ about $(1, 1)$: the centre stays put and the corners of the unit square move.
+
+```python
+R = AffineMap([[0, -1], [1, 0]], [2, 0])
+square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+print(R(square))
+print(R([1, 1]))
+```
+```output
+[[2. 0.]
+ [2. 1.]
+ [1. 1.]
+ [1. 0.]]
+[[1. 1.]]
+```
+
+:::bigidea
+Look at what `AffineMap` is: parameters stored as attributes, a computation run by calling the object, and inputs arriving as a batch of rows. That is a neural-network layer. PyTorch's `nn.Linear` computes exactly `X @ W.T + b` on a batch. In Chapter 15 we will place a nonlinearity between two of these layers, which is the step that Corollary 3.53 says we cannot skip, and then train them.
+:::
+
+@sec 5.3 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Always know your shapes: `(n,)` is neither a row nor a column, and an integer index removes an axis.
+- The operator `*` multiplies elementwise, while `@` is matrix multiplication.
+- A reduction with `axis=k` collapses axis $k$; `keepdims=True` keeps it with length 1 so that the result broadcasts.
+- Broadcasting aligns shapes from the right, and shapes `(n,)` and `(n, 1)` silently combine into `(n, n)`.
+- Solve systems with `np.linalg.solve` rather than the inverse, and compare results with `np.allclose`.
+- Vectorized code replaces loops by array operations; for example, all pairwise squared distances come from one matrix product.
+:::
+
+@sec 5.4 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 5.1
+What is the shape of `np.ones(5) - np.ones((5, 1))`?
+- [ ] `(5,)`
+- [ ] `(5, 1)`
+- [x] `(5, 5)`
+- [ ] an error
+---
+`(5,)` pads to `(1, 5)`, which broadcasts with `(5, 1)` to `(5, 5)`.
+:::
+
+:::quiz 5.2
+For `A` of shape `(3, 4)`, the shape of `A[:, 1]` is:
+- [ ] `(3, 1)`
+- [x] `(3,)`
+- [ ] `(1, 3)`
+- [ ] `(4,)`
+---
+An integer index drops that axis; use `A[:, 1:2]` to keep it.
+:::
+
+:::quiz 5.3
+For two $2\times 2$ arrays, `A * B` computes:
+- [ ] the matrix product
+- [x] the elementwise product
+- [ ] the dot product of the flattened arrays
+- [ ] an error
+---
+Use `A @ B` for the matrix product.
+:::
+
+:::quiz 5.4
+For a data matrix `X` of shape `(n, d)`, `X.mean(axis=0)` has shape:
+- [ ] `(n,)`
+- [x] `(d,)`
+- [ ] `(n, d)`
+- [ ] `()`
+---
+`axis=0` collapses the rows, giving one mean per feature.
+:::
+
+:::quiz 5.5
+`np.std(x)` with default arguments divides by:
+- [x] $n$
+- [ ] $n - 1$
+- [ ] $n + 1$
+- [ ] $\sqrt n$
+---
+The default is `ddof=0`; pass `ddof=1` for the sample standard deviation.
+:::
+
+:::quiz 5.6
+The basic slice `row = A[0]` returns:
+- [ ] an independent copy
+- [x] a view that shares memory with `A`
+- [ ] a Python list
+- [ ] a tuple
+---
+Writing into `row` changes `A`; call `.copy()` if you need independence.
+:::
+
+:::quiz 5.7
+The preferred way to solve a square system $A\mathbf{x} = \mathbf{b}$ in NumPy is:
+- [ ] `np.linalg.inv(A) @ b`
+- [x] `np.linalg.solve(A, b)`
+- [ ] `b / A`
+- [ ] `A.T @ b`
+---
+Solving directly is faster and more accurate than forming the inverse.
+:::
+
+:::quiz 5.8
+To check that two floating-point arrays agree, use:
+- [ ] `a == b`
+- [x] `np.allclose(a, b)`
+- [ ] `a is b`
+- [ ] `np.array_equal(a, b)`
+---
+Rounding makes exact equality unreliable.
+:::
+
+@sec 5.5 Problems
+Avoid Python loops over individual entries unless a problem says otherwise, and test every function you write. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+```
+
+:::problem 5.1 1 Shape predictions
+Let `A = np.ones((5, 3))`, `b = np.ones(3)`, `c = np.ones(5)`, `d = np.ones((5, 1))` and `e = np.ones((4, 1, 3))`. For each expression, give the shape of the result or say that it raises an error.
+
+| | | |
+|---|---|---|
+| (1) `A @ b` | (7) `A[:, 0]` | (12) `A @ A` |
+| (2) `A + b` | (8) `A[:, [0]]` | (13) `b[:, None] * b` |
+| (3) `A + c` | (9) `A.sum(axis=0)` | (14) `np.stack([b, b, b])` |
+| (4) `A + d` | (10) `A.mean(axis=1, keepdims=True)` | (15) `np.concatenate([A, A])` |
+| (5) `c + d` | (11) `e + A` | (16) `A[A > 0]` |
+| (6) `A.T @ c` | | |
+
+Write down all sixteen answers first. Then check them here, one expression at a time:
+
+```python
+A = np.ones((5, 3)); b = np.ones(3); c = np.ones(5); d = np.ones((5, 1)); e = np.ones((4, 1, 3))
+(A @ b).shape
+```
+--- hint
+Align shapes from the right; sizes must match or be 1. An integer index drops an axis; a slice or a list keeps it.
+--- solution
+| Expression | Shape | Expression | Shape |
+|---|---|---|---|
+| (1) `A @ b` | `(5,)` | (9) `A.sum(axis=0)` | `(3,)` |
+| (2) `A + b` | `(5, 3)` | (10) `A.mean(axis=1, keepdims=True)` | `(5, 1)` |
+| (3) `A + c` | error | (11) `e + A` | `(4, 5, 3)` |
+| (4) `A + d` | `(5, 3)` | (12) `A @ A` | error |
+| (5) `c + d` | `(5, 5)` | (13) `b[:, None] * b` | `(3, 3)` |
+| (6) `A.T @ c` | `(3,)` | (14) `np.stack([b, b, b])` | `(3, 3)` |
+| (7) `A[:, 0]` | `(5,)` | (15) `np.concatenate([A, A])` | `(10, 3)` |
+| (8) `A[:, [0]]` | `(5, 1)` | (16) `A[A > 0]` | `(15,)` |
+
+Explanations of the less obvious ones: (3) aligns `(5,3)` with `(1,5)`, and $3 \ne 5$. (5) is the silent outer-sum bug of §5.1.6. (11) pads `(5,3)` to `(1,5,3)` and stretches both arrays. (12) needs inner dimensions 3 and 5 to match. (16) is boolean indexing, which always returns a flat 1-D array of the selected entries, here all 15 of them.
+:::
+
+:::problem 5.2 2 The covariance matrix
+For a data matrix $X \in \mathbb{R}^{n\times d}$ with column means $\bar{\mathbf{x}} \in \mathbb{R}^d$, let $X_c = X - \mathbf{1}\bar{\mathbf{x}}^\top$ be the centred data (subtract each column's mean), and define the *sample covariance matrix* $C = \frac{1}{n-1}X_c^\top X_c \in \mathbb{R}^{d\times d}$.
+
+(a) Show that $C_{jk} = \frac{1}{n-1}\sum_{i=1}^n (x_{ij} - \bar x_j)(x_{ik} - \bar x_k)$. What are the diagonal entries?
+
+(b) Write `covariance(X)` without loops and check it against `np.cov(X, rowvar=False)`.
+
+(c) Prove that $C$ is symmetric and that $\mathbf{w}^\top C\mathbf{w} \ge 0$ for every $\mathbf{w} \in \mathbb{R}^d$.
+
+```python
+def covariance(X):
+    ...
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(100, 3))
+print(covariance(X))
+```
+--- hint
+(a) Use the entry view of $X_c^\top X_c$. (c) Write $\mathbf{w}^\top C\mathbf{w}$ as a squared norm.
+--- solution
+(a) By the entry view, $(X_c^\top X_c)_{jk} = \sum_i (X_c)_{ij}(X_c)_{ik} = \sum_i (x_{ij} - \bar x_j)(x_{ik} - \bar x_k)$; divide by $n - 1$. The diagonal entries $C_{jj} = \frac{1}{n-1}\sum_i (x_{ij} - \bar x_j)^2$ are the sample variances of the features; the off-diagonal entries are the covariances between pairs of features.
+
+(b)
+
+```python static
+def covariance(X):
+    """Sample covariance matrix of the columns (features) of X, shape (d, d)."""
+    X = np.asarray(X, dtype=float)
+    n = X.shape[0]
+    Xc = X - X.mean(axis=0)              # centre each feature: (n,d) - (d,)
+    return Xc.T @ Xc / (n - 1)           # (d,n) @ (n,d) -> (d,d)
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(100, 3)) @ np.array([[1., 0., 0.], [0.5, 1., 0.], [0., 0., 2.]])
+C = covariance(X)
+print(np.allclose(C, np.cov(X, rowvar=False)), np.allclose(C, C.T))
+print(np.allclose(np.diag(C), X.var(axis=0, ddof=1)))
+```
+```output
+True True
+True
+```
+
+`np.cov` treats rows as variables by default, so `rowvar=False` is needed for a data matrix whose rows are examples.
+
+(c) $C^\top = \frac{1}{n-1}(X_c^\top X_c)^\top = \frac{1}{n-1}X_c^\top X_c = C$, and $\mathbf{w}^\top C\mathbf{w} = \frac{1}{n-1}(X_c\mathbf{w})^\top(X_c\mathbf{w}) = \frac{1}{n-1}\|X_c\mathbf{w}\|^2 \ge 0$. The vector $X_c\mathbf{w}$ holds the centred data projected onto the direction $\mathbf{w}$, so $\mathbf{w}^\top C\mathbf{w}$ is the sample variance of the data in direction $\mathbf{w}$, and variances cannot be negative. Finding the direction $\mathbf{w}$ that maximizes this variance is exactly the PCA problem (Chapter 14).
+:::
+
+:::problem 5.3 2 Cosine similarity
+Write `cosine_similarity_matrix(X, Y)`, which returns the matrix whose $(i, j)$ entry is the cosine of the angle between row $i$ of `X` and row $j$ of `Y`, without loops. Rows of length zero should get similarity 0 instead of causing a division by zero. Test it on vectors from Example 3.21.
+--- hint
+Divide each row by its length first (with `keepdims=True`); then one matrix product gives every cosine.
+--- solution
+Normalize every row to unit length; then all the cosines are entries of a single matrix product.
+
+```python static
+def cosine_similarity_matrix(X, Y, eps=1e-12):
+    """Entry (i, j) is the cosine of the angle between row i of X and row j of Y.
+    Rows of length zero get similarity 0."""
+    Xn = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), eps)   # (n,d)
+    Yn = Y / np.maximum(np.linalg.norm(Y, axis=1, keepdims=True), eps)   # (m,d)
+    return Xn @ Yn.T                                                     # (n,m)
+
+X = np.array([[1., 2., 2.], [2., 1., -2.], [0., 0., 0.]])
+Y = np.array([[2., -1., 2.], [1., 2., 2.]])
+print(np.round(cosine_similarity_matrix(X, Y), 4))
+```
+```output
+[[ 0.4444  1.    ]
+ [-0.1111  0.    ]
+ [ 0.      0.    ]]
+```
+
+These match Example 3.21: $\cos\theta = \frac49$ between $\mathbf{u}$ and $\mathbf{w}$, and 0 between the perpendicular vectors $\mathbf{u}$ and $\mathbf{v}$. `keepdims=True` keeps the norms as a column of shape `(n, 1)`, so that the division broadcasts across each row. A zero row stays zero after dividing by `eps`, so its similarities are 0, as required.
+:::
+
+:::problem 5.4 3 One-hot encoding and fancy indexing
+Class labels are often stored as integers $y_i \in \{0, \ldots, k-1\}$.
+
+(a) Write `one_hot(y, k)`, which returns the $n\times k$ matrix with a 1 in row $i$, column $y_i$, and 0 elsewhere, using fancy indexing and no loops.
+
+(b) Given a score matrix `S` of shape `(n, k)`, extract the vector of scores of the correct classes, $(S_{i,y_i})_{i=1}^n$, in two different ways: with fancy indexing, and with `one_hot`.
+
+(c) Compute the classification accuracy: the fraction of rows in which the largest score is at the correct class.
+
+```python
+y = np.array([2, 0, 1, 2])
+S = np.array([[0.1, 0.2, 0.7],
+              [0.5, 0.3, 0.2],
+              [0.2, 0.2, 0.6],
+              [0.3, 0.3, 0.4]])
+
+def one_hot(y, k):
+    ...
+```
+--- hint
+`Y[np.arange(n), y] = 1` sets exactly one entry in each row.
+--- solution
+```python static
+def one_hot(y, k):
+    """(n,) integer labels in {0,...,k-1} -> (n, k) matrix of 0s and 1s."""
+    Y = np.zeros((len(y), k))
+    Y[np.arange(len(y)), y] = 1.0          # row i gets a 1 in column y[i]
+    return Y
+
+y = np.array([2, 0, 1, 2])
+S = np.array([[0.1, 0.2, 0.7],
+              [0.5, 0.3, 0.2],
+              [0.2, 0.2, 0.6],
+              [0.3, 0.3, 0.4]])
+print(one_hot(y, 3))
+print(S[np.arange(len(y)), y])                            # (b), fancy indexing
+print((S * one_hot(y, 3)).sum(axis=1))                    # (b), with one_hot
+print(S.argmax(axis=1), np.mean(S.argmax(axis=1) == y))   # (c)
+```
+```output
+[[0. 0. 1.]
+ [1. 0. 0.]
+ [0. 1. 0.]
+ [0. 0. 1.]]
+[0.7 0.5 0.2 0.4]
+[0.7 0.5 0.2 0.4]
+[2 0 2 2] 0.75
+```
+
+The pair of index arrays `(np.arange(n), y)` selects the entries $(0, y_0), (1, y_1), \ldots$, one per row. In the one-hot version, multiplying elementwise by the one-hot matrix zeroes every entry except the correct class, and summing each row recovers it. The fancy-indexing version is faster, but the one-hot version is how the cross-entropy loss is usually written mathematically (Chapter 11). For (c), `S.argmax(axis=1) == y` is a boolean array, and the mean of booleans is the fraction of `True`s: here 3 of 4 rows are correct (row 2 predicts class 2 instead of 1).
+:::
+
+:::problem 5.5 3 Rank by elimination
+Write `rank_via_elimination(A, tol=1e-10)`, which reduces a copy of `A` to echelon form and counts the pivots. Use *partial pivoting*: in each column, choose as pivot the available row whose entry has the largest absolute value, and treat entries smaller than `tol` as zero. Vectorize the elimination step for each pivot. Compare with `np.linalg.matrix_rank` on the matrix with rows $(1, 2, 3)$, $(4, 5, 6)$, $(7, 8, 9)$; on a random $5\times 3$ matrix; on an outer product; and on a zero matrix.
+--- hint
+Keep a counter for the next pivot row, and skip a column whose largest available entry is below `tol`.
+--- solution
+```python static
+def rank_via_elimination(A, tol=1e-10):
+    """Number of pivots found by Gaussian elimination with partial pivoting."""
+    R = np.array(A, dtype=float)            # work on a copy
+    m, n = R.shape
+    rank = 0                                # also the index of the next pivot row
+    for col in range(n):
+        if rank == m:
+            break
+        # partial pivoting: the row (at or below `rank`) with the largest entry
+        p = rank + np.argmax(np.abs(R[rank:, col]))
+        if abs(R[p, col]) < tol:            # no usable pivot in this column
+            continue
+        R[[rank, p]] = R[[p, rank]]         # swap rows
+        # eliminate below the pivot, all rows at once (an outer product)
+        factors = R[rank+1:, col] / R[rank, col]
+        R[rank+1:] -= np.outer(factors, R[rank])
+        rank += 1
+    return rank
+
+tests = [np.array([[1., 2, 3], [4, 5, 6], [7, 8, 9]]),
+         np.random.default_rng(0).normal(size=(5, 3)),
+         np.outer([1., 2, 3], [4., 5, 6, 7]),
+         np.zeros((2, 2)),
+         np.array([[1., 2, 1, 4], [2, 4, 3, 9]])]   # augmented matrix from the elimination section
+for T in tests:
+    print(rank_via_elimination(T), np.linalg.matrix_rank(T))
+```
+```output
+2 2
+3 3
+1 1
+0 0
+2 2
+```
+
+The line `R[rank+1:] -= np.outer(factors, R[rank])` performs "row $i$ minus (factor$_i$) times the pivot row" for every row below the pivot at once. When a column has no usable pivot we move to the next column without advancing `rank`, which is how echelon forms skip columns. The tolerance matters: in floating point, an entry that "should" be zero is often something like $10^{-16}$.
+:::
+
+:::problem 5.6 4 A linear solver from scratch
+(a) Write `gaussian_solve(A, b)` for square invertible $A$, using elimination with partial pivoting followed by back substitution. Use at most one Python loop for elimination and one for back substitution. Test it against `np.linalg.solve` on a random $50\times 50$ system.
+
+(b) Run your solver without pivoting on $A = \begin{bmatrix} 10^{-20} & 1 \\ 1 & 1 \end{bmatrix}$, $\mathbf{b} = (1, 2)$, whose exact solution is very close to $(1, 1)$. Explain what goes wrong, and why pivoting fixes it.
+--- hint
+Eliminate with outer-product updates, then back-substitute from the last row up. In (b), what is $1 - 10^{20}$ in 64-bit floating point?
+--- solution
+(a)
+
+```python static
+def gaussian_solve(A, b, pivot=True):
+    """Solve A x = b for square invertible A by elimination + back substitution."""
+    M = np.array(A, dtype=float)
+    x = np.array(b, dtype=float)
+    n = M.shape[0]
+    for k in range(n - 1):                          # elimination
+        if pivot:
+            p = k + np.argmax(np.abs(M[k:, k]))
+            M[[k, p]] = M[[p, k]]
+            x[[k, p]] = x[[p, k]]
+        factors = M[k+1:, k] / M[k, k]              # one multiplier per row below
+        M[k+1:, k:] -= np.outer(factors, M[k, k:])
+        x[k+1:] -= factors * x[k]
+    for k in range(n - 1, -1, -1):                  # back substitution
+        x[k] = (x[k] - M[k, k+1:] @ x[k+1:]) / M[k, k]
+    return x
+
+rng = np.random.default_rng(7)
+A = rng.normal(size=(50, 50)); b = rng.normal(size=50)
+print(np.allclose(gaussian_solve(A, b), np.linalg.solve(A, b)))
+print(gaussian_solve(np.array([[1., 2, 1], [2, 5, 3], [1, 3, 4]]), np.array([2., 6, 10])))
+```
+```output
+True
+[ 1. -1.  3.]
+```
+
+The second test reproduces Example 4.8. In back substitution, `M[k, k+1:] @ x[k+1:]` is the sum of the already-known terms in equation $k$. The cost is about $\frac23n^3$ operations, dominated by the outer-product updates.
+
+(b)
+
+```python static
+A2 = np.array([[1e-20, 1.0], [1.0, 1.0]]); b2 = np.array([1.0, 2.0])
+print(gaussian_solve(A2, b2, pivot=False), gaussian_solve(A2, b2))
+```
+```output
+[0. 1.] [1. 1.]
+```
+
+Without pivoting, the multiplier is $1/10^{-20} = 10^{20}$. Row 2 becomes $(0, 1 - 10^{20})$ with right-hand side $2 - 10^{20}$. In 64-bit floating point (about 16 significant digits), both $1 - 10^{20}$ and $2 - 10^{20}$ round to $-10^{20}$, so the information carried by the "1" and the "2" is destroyed. Back substitution then gives $x_2 = 1$ and $x_1 = (1 - 1)/10^{-20} = 0$, which is completely wrong. With pivoting, the rows are swapped first, the multiplier is $10^{-20}$, nothing important is lost to rounding, and the answer $(1, 1)$ is correct. The rule of thumb: *never divide by a small pivot when a larger one is available*, because dividing by a small number magnifies rounding errors. This is one reason to trust library routines such as `np.linalg.solve`, which pivot automatically.
+:::

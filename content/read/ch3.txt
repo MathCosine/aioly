@@ -1,0 +1,900 @@
+@intro
+:::start
+**Before you start.** High-school algebra. If $\sum$ notation is new, read §A.2 first.
+
+**In this chapter you will**
+- work with vectors, span, linear independence, dot products and norms;
+- multiply matrices in four different ways, and use transposes and traces;
+- understand linear and affine maps, and why neural networks need nonlinear activations.
+:::
+
+The figures in this chapter move: drag the round handles to change the vectors and matrices, and watch every number update.
+
+@sec 3.1 Vectors
+Linear algebra is the language of machine learning. A dataset is a matrix, a data point is a vector, a model's parameters are vectors and matrices, and training a neural network is mostly a long sequence of matrix multiplications. In this part we build the subject from its foundations and prove what we claim, because the contest asks for proofs and because understanding *why* is what lets you handle problems you have never seen.
+
+### 3.1.1 What is a vector?
+:::definition 3.1 Vector
+A **vector** in $\mathbb{R}^n$ is an ordered list of $n$ real numbers, its *components*. We write vectors in bold and arrange their components in a column:
+$$\mathbf{v} = \begin{bmatrix} v_1 \\ v_2 \\ \vdots \\ v_n \end{bmatrix} \in \mathbb{R}^n.$$
+To save space in running text we also write $\mathbf{v} = (v_1, \ldots, v_n)$; this always means the column. The **zero vector** $\mathbf{0}$ has every component equal to 0.
+:::
+
+There are three complementary ways to think about a vector, and fluency means moving between them freely.
+
+1. **A list of measurements.** A house with 1500 square feet, 3 bedrooms, and an age of 20 years is the vector $(1500, 3, 20) \in \mathbb{R}^3$. In machine learning, a data point described by $d$ features is a vector in $\mathbb{R}^d$, called a *feature vector*.
+2. **An arrow, or a point, in space.** In $\mathbb{R}^2$ or $\mathbb{R}^3$, $\mathbf{v}$ is the arrow from the origin to the point with coordinates $(v_1, \ldots, v_n)$. Geometric intuition (length, angle, perpendicularity) carries over to any dimension, even ones we cannot picture.
+3. **An element of a vector space.** Abstractly, a vector is anything that can be added to another vector and multiplied by a number, following the rules in Theorem 3.3.
+
+### 3.1.2 Addition, scaling, and linear combinations
+:::definition 3.2 Vector operations
+For $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$ and a scalar $c \in \mathbb{R}$, addition and scalar multiplication work componentwise:
+$$\mathbf{u} + \mathbf{v} = \begin{bmatrix} u_1 + v_1 \\ \vdots \\ u_n + v_n \end{bmatrix}, \qquad c\mathbf{v} = \begin{bmatrix} cv_1 \\ \vdots \\ cv_n \end{bmatrix}.$$
+Vectors of different lengths cannot be added.
+:::
+
+Geometrically, $\mathbf{u} + \mathbf{v}$ is found by placing the tail of $\mathbf{v}$ at the head of $\mathbf{u}$ (the parallelogram rule, Figure 3.1), and $c\mathbf{v}$ stretches $\mathbf{v}$ by a factor $|c|$, reversing its direction if $c < 0$.
+
+```widget lincomb
+{"u": [3, 1], "v": [1, 2], "c": [1, 1], "grid": false,
+ "caption": "Figure 3.1: The parallelogram rule. Following u and then v reaches the same point as following v and then u; that point is u + v. Drag u and v, and use the sliders to scale them."}
+```
+
+:::theorem 3.3 The vector space rules
+For all $\mathbf{u}, \mathbf{v}, \mathbf{w} \in \mathbb{R}^n$ and $a, b \in \mathbb{R}$:
+
+- (i) $\mathbf{u} + \mathbf{v} = \mathbf{v} + \mathbf{u}$ and $(\mathbf{u} + \mathbf{v}) + \mathbf{w} = \mathbf{u} + (\mathbf{v} + \mathbf{w})$;
+- (ii) $\mathbf{v} + \mathbf{0} = \mathbf{v}$, and $\mathbf{v} + (-\mathbf{v}) = \mathbf{0}$ where $-\mathbf{v} = (-1)\mathbf{v}$;
+- (iii) $a(\mathbf{u} + \mathbf{v}) = a\mathbf{u} + a\mathbf{v}$ and $(a + b)\mathbf{v} = a\mathbf{v} + b\mathbf{v}$;
+- (iv) $a(b\mathbf{v}) = (ab)\mathbf{v}$ and $1\mathbf{v} = \mathbf{v}$.
+:::
+
+:::proof
+Each rule holds componentwise because it holds for real numbers. For example, the $i$-th component of $a(\mathbf{u} + \mathbf{v})$ is $a(u_i + v_i) = au_i + av_i$, which is the $i$-th component of $a\mathbf{u} + a\mathbf{v}$.
+:::
+
+:::remark 3.4
+Any set equipped with an addition and a scalar multiplication obeying these rules is called a **vector space**, and everything in this part applies to it. Examples include $\mathbb{R}^{m\times n}$ (matrices of a fixed shape), polynomials, and real-valued functions on a set, which are added and scaled pointwise. That last example matters later: in kernel methods (Chapter 12) the "vectors" are functions.
+:::
+
+:::definition 3.5 Linear combination
+A **linear combination** of vectors $\mathbf{v}_1, \ldots, \mathbf{v}_k$ is any vector of the form
+$$c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + \cdots + c_k\mathbf{v}_k, \qquad c_1, \ldots, c_k \in \mathbb{R}.$$
+The numbers $c_i$ are its *coefficients* (or *weights*).
+:::
+
+Linear combinations are the central operation of linear algebra. A linear model's prediction $w_1x_1 + \cdots + w_dx_d$ is a linear combination of features, and, as we will see in §3.2.2, every matrix–vector product is a linear combination of the matrix's columns.
+
+### 3.1.3 Span, subspaces, independence, and bases
+:::definition 3.6 Span
+The **span** of $\mathbf{v}_1, \ldots, \mathbf{v}_k$ is the set of all their linear combinations:
+$$\operatorname{span}\{\mathbf{v}_1, \ldots, \mathbf{v}_k\} = \{c_1\mathbf{v}_1 + \cdots + c_k\mathbf{v}_k : c_1, \ldots, c_k \in \mathbb{R}\}.$$
+:::
+
+:::example 3.7
+In $\mathbb{R}^2$, $\operatorname{span}\{(1, 0), (0, 1)\}$ is all of $\mathbb{R}^2$, since $(a, b) = a(1, 0) + b(0, 1)$. In contrast, $\operatorname{span}\{(1, 2), (2, 4)\}$ is only the line through the origin in the direction $(1, 2)$, because $(2, 4) = 2(1, 2)$ adds no new direction: every combination $c_1(1, 2) + c_2(2, 4)$ equals $(c_1 + 2c_2)(1, 2)$.
+:::
+
+In the figure below, the faint grid shows every combination with whole-number coefficients. Drag $\mathbf{v}$ onto the line through $\mathbf{u}$ (try $\mathbf{u} = (1, 2)$, $\mathbf{v} = (2, 4)$) and the grid collapses to that line.
+
+```widget lincomb
+{"u": [1, 2], "v": [2, 1], "c": [1.5, -0.5],
+ "caption": "Span and coordinates. When u and v are independent, the grid of combinations covers the plane and each point has one pair of coordinates (c₁, c₂)."}
+```
+
+:::definition 3.8 Subspace
+A set $V \subseteq \mathbb{R}^n$ is a **subspace** if it contains $\mathbf{0}$ and is closed under addition and scalar multiplication: whenever $\mathbf{u}, \mathbf{v} \in V$ and $c \in \mathbb{R}$, also $\mathbf{u} + \mathbf{v} \in V$ and $c\mathbf{u} \in V$.
+:::
+
+:::proposition 3.9
+The span of any finite set of vectors is a subspace.
+:::
+
+:::proof
+Taking all coefficients zero shows $\mathbf{0}$ is in the span. If $\mathbf{u} = \sum_i a_i\mathbf{v}_i$ and $\mathbf{w} = \sum_i b_i\mathbf{v}_i$, then $\mathbf{u} + \mathbf{w} = \sum_i (a_i + b_i)\mathbf{v}_i$ and $c\mathbf{u} = \sum_i (ca_i)\mathbf{v}_i$ are again linear combinations of the $\mathbf{v}_i$.
+:::
+
+In $\mathbb{R}^3$ the subspaces are exactly: $\{\mathbf{0}\}$, lines through the origin, planes through the origin, and $\mathbb{R}^3$ itself. The line $\{(t, 2t + 1) : t \in \mathbb{R}\}$ in $\mathbb{R}^2$ is *not* a subspace, because it does not contain $\mathbf{0}$. It is a shifted copy of a subspace, called an *affine subspace*, and it will reappear in §3.3.3 and §4.1.
+
+:::definition 3.10 Linear independence
+Vectors $\mathbf{v}_1, \ldots, \mathbf{v}_k$ are **linearly independent** if the only way to combine them into the zero vector is with all coefficients zero:
+$$c_1\mathbf{v}_1 + \cdots + c_k\mathbf{v}_k = \mathbf{0} \implies c_1 = c_2 = \cdots = c_k = 0.$$
+Otherwise they are **linearly dependent**: some combination with at least one nonzero coefficient equals $\mathbf{0}$.
+:::
+
+:::proposition 3.11
+Vectors $\mathbf{v}_1, \ldots, \mathbf{v}_k$ (with $k \ge 2$) are linearly dependent if and only if at least one of them is a linear combination of the others.
+:::
+
+:::proof
+($\Rightarrow$) Suppose $\sum_i c_i\mathbf{v}_i = \mathbf{0}$ with some $c_j \ne 0$. Dividing by $c_j$ and rearranging gives $\mathbf{v}_j = -\sum_{i\ne j} (c_i/c_j)\mathbf{v}_i$.
+
+($\Leftarrow$) If $\mathbf{v}_j = \sum_{i\ne j} a_i\mathbf{v}_i$, then $\sum_{i\ne j} a_i\mathbf{v}_i - 1\cdot\mathbf{v}_j = \mathbf{0}$ is a combination equal to $\mathbf{0}$ whose coefficient on $\mathbf{v}_j$ is $-1 \ne 0$.
+:::
+
+So independent vectors are ones in which nobody is redundant: each one contributes a genuinely new direction to the span.
+
+:::example 3.12
+(a) Are $\mathbf{a} = (1, 2, 3)$, $\mathbf{b} = (4, 5, 6)$, $\mathbf{c} = (7, 8, 9)$ independent?
+
+(b) Are $(1, 0, 0)$, $(1, 1, 0)$, $(1, 1, 1)$ independent?
+--- solution
+(a) We look for $c_1, c_2, c_3$ with $c_1\mathbf{a} + c_2\mathbf{b} + c_3\mathbf{c} = \mathbf{0}$. Notice that the differences $\mathbf{b} - \mathbf{a} = (3, 3, 3)$ and $\mathbf{c} - \mathbf{b} = (3, 3, 3)$ are equal, so $\mathbf{c} - \mathbf{b} = \mathbf{b} - \mathbf{a}$, which rearranges to
+$$1\cdot\mathbf{a} - 2\cdot\mathbf{b} + 1\cdot\mathbf{c} = \mathbf{0}.$$
+The coefficients $(1, -2, 1)$ are not all zero, so the vectors are dependent; for instance $\mathbf{c} = 2\mathbf{b} - \mathbf{a}$.
+
+(b) Setting $c_1(1, 0, 0) + c_2(1, 1, 0) + c_3(1, 1, 1) = \mathbf{0}$ gives three equations: $c_1 + c_2 + c_3 = 0$, $c_2 + c_3 = 0$, $c_3 = 0$. Solving from the bottom up gives $c_3 = 0$, then $c_2 = 0$, then $c_1 = 0$. So they are independent.
+:::
+
+:::definition 3.13 Basis and dimension
+A **basis** of a subspace $V$ is a set of linearly independent vectors whose span is $V$. The number of vectors in a basis is the **dimension** of $V$, written $\dim V$.
+:::
+
+The *standard basis* of $\mathbb{R}^n$ consists of $\mathbf{e}_1 = (1, 0, \ldots, 0)$, $\mathbf{e}_2 = (0, 1, 0, \ldots, 0)$, …, $\mathbf{e}_n = (0, \ldots, 0, 1)$, and every vector decomposes as $\mathbf{v} = v_1\mathbf{e}_1 + \cdots + v_n\mathbf{e}_n$. So $\dim \mathbb{R}^n = n$.
+
+:::theorem 3.14 Coordinates are unique
+If $\mathbf{b}_1, \ldots, \mathbf{b}_k$ is a basis of $V$, then every $\mathbf{v} \in V$ can be written as $\mathbf{v} = c_1\mathbf{b}_1 + \cdots + c_k\mathbf{b}_k$ in exactly one way.
+:::
+
+:::proof
+Such an expression exists because the basis spans $V$. If $\mathbf{v} = \sum_i c_i\mathbf{b}_i = \sum_i d_i\mathbf{b}_i$, subtracting gives $\sum_i (c_i - d_i)\mathbf{b}_i = \mathbf{0}$. By independence, every $c_i - d_i = 0$, so the two expressions are the same.
+:::
+
+:::theorem 3.15 Facts about dimension
+Let $V$ be a subspace of $\mathbb{R}^n$.
+
+- (a) Every basis of $V$ has the same number of vectors, so $\dim V$ is well defined, and $\dim V \le n$.
+- (b) Any set of more than $n$ vectors in $\mathbb{R}^n$ is linearly dependent.
+- (c) If $\dim V = k$, then any $k$ independent vectors in $V$ form a basis of $V$, and so does any $k$ vectors that span $V$.
+:::
+
+We will prove part (b) in §4.1.3: it follows from the fact that a system of linear equations with more unknowns than equations always has a nonzero solution. Parts (a) and (c) follow from (b) with a little more work; we accept them here.
+
+:::check
+For which value of $t$ are $(2, 3)$ and $(4, t)$ linearly dependent?
+?num 6
+---
+Two vectors are dependent exactly when one is a multiple of the other. $(4, t) = 2(2, 3)$ forces $t = 6$.
+:::
+
+### 3.1.4 The dot product, length, and angle
+:::definition 3.16 Dot product
+The **dot product** (or *inner product*) of $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$ is the scalar
+$$\mathbf{u}\cdot\mathbf{v} = \mathbf{u}^\top\mathbf{v} = \sum_{i=1}^n u_iv_i = u_1v_1 + u_2v_2 + \cdots + u_nv_n.$$
+:::
+
+:::proposition 3.17 Properties of the dot product
+For all $\mathbf{u}, \mathbf{v}, \mathbf{w} \in \mathbb{R}^n$ and $c \in \mathbb{R}$:
+
+- (i) *symmetry*: $\mathbf{u}\cdot\mathbf{v} = \mathbf{v}\cdot\mathbf{u}$;
+- (ii) *linearity*: $(\mathbf{u} + \mathbf{w})\cdot\mathbf{v} = \mathbf{u}\cdot\mathbf{v} + \mathbf{w}\cdot\mathbf{v}$ and $(c\mathbf{u})\cdot\mathbf{v} = c(\mathbf{u}\cdot\mathbf{v})$;
+- (iii) *positivity*: $\mathbf{v}\cdot\mathbf{v} = \sum_i v_i^2 \ge 0$, with equality only when $\mathbf{v} = \mathbf{0}$.
+:::
+
+:::proof
+Each follows directly from the formula: (i) because $u_iv_i = v_iu_i$; (ii) because $\sum_i (u_i + w_i)v_i = \sum_i u_iv_i + \sum_i w_iv_i$ and $\sum_i cu_iv_i = c\sum_i u_iv_i$; (iii) because a sum of squares is nonnegative and is zero only if every term is zero.
+:::
+
+:::definition 3.18 Euclidean norm
+The **length** or **Euclidean norm** of $\mathbf{v}$ is
+$$\|\mathbf{v}\| = \sqrt{\mathbf{v}\cdot\mathbf{v}} = \sqrt{v_1^2 + \cdots + v_n^2}.$$
+In $\mathbb{R}^2$ this is the Pythagorean theorem. In $\mathbb{R}^n$ it is the definition.
+:::
+
+Expanding with linearity and symmetry gives an identity you will use constantly:
+$$\|\mathbf{u} \pm \mathbf{v}\|^2 = (\mathbf{u} \pm \mathbf{v})\cdot(\mathbf{u} \pm \mathbf{v}) = \|\mathbf{u}\|^2 \pm 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2. \tag{3.1}$$
+This is the vector version of $(a \pm b)^2 = a^2 \pm 2ab + b^2$.
+
+:::theorem 3.19 Cauchy–Schwarz inequality
+For all $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$,
+$$|\mathbf{u}\cdot\mathbf{v}| \le \|\mathbf{u}\|\,\|\mathbf{v}\|,$$
+with equality if and only if one of the vectors is a scalar multiple of the other.
+:::
+
+:::proof
+If $\mathbf{v} = \mathbf{0}$, both sides are 0, and $\mathbf{v} = 0\cdot\mathbf{u}$. Otherwise consider, for a real number $t$, the squared length of $\mathbf{u} - t\mathbf{v}$, which can never be negative. By (3.1),
+$$0 \le f(t) := \|\mathbf{u} - t\mathbf{v}\|^2 = \|\mathbf{u}\|^2 - 2t(\mathbf{u}\cdot\mathbf{v}) + t^2\|\mathbf{v}\|^2.$$
+This quadratic in $t$ is smallest at $t^* = (\mathbf{u}\cdot\mathbf{v})/\|\mathbf{v}\|^2$ (set $f'(t) = 0$, or complete the square). Substituting $t^*$:
+$$0 \le f(t^*) = \|\mathbf{u}\|^2 - 2\frac{(\mathbf{u}\cdot\mathbf{v})^2}{\|\mathbf{v}\|^2} + \frac{(\mathbf{u}\cdot\mathbf{v})^2}{\|\mathbf{v}\|^2} = \|\mathbf{u}\|^2 - \frac{(\mathbf{u}\cdot\mathbf{v})^2}{\|\mathbf{v}\|^2}.$$
+Multiplying by $\|\mathbf{v}\|^2 > 0$ gives $(\mathbf{u}\cdot\mathbf{v})^2 \le \|\mathbf{u}\|^2\|\mathbf{v}\|^2$, and taking square roots gives the inequality. Equality holds exactly when $f(t^*) = 0$, that is, when $\mathbf{u} = t^*\mathbf{v}$.
+:::
+
+The trick of minimizing a nonnegative quadratic is worth remembering: it is the same idea that projects a vector onto a line (§4.3.2) and that derives the least-squares estimator.
+
+Cauchy–Schwarz says that $(\mathbf{u}\cdot\mathbf{v})/(\|\mathbf{u}\|\,\|\mathbf{v}\|)$ always lies in $[-1, 1]$, which lets us define angles in any dimension.
+
+:::definition 3.20 Angle and orthogonality
+For nonzero $\mathbf{u}, \mathbf{v}$, the **angle** $\theta \in [0, \pi]$ between them is defined by
+$$\cos\theta = \frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}.$$
+Vectors are **orthogonal** (perpendicular), written $\mathbf{u} \perp \mathbf{v}$, if $\mathbf{u}\cdot\mathbf{v} = 0$. By convention, $\mathbf{0}$ is orthogonal to every vector.
+:::
+
+Why is this the right definition? In the plane, the law of cosines for the triangle with sides $\mathbf{u}$, $\mathbf{v}$ and $\mathbf{u} - \mathbf{v}$ says $\|\mathbf{u} - \mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2 - 2\|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta$, where $\theta$ is the geometric angle. Comparing with (3.1), $\|\mathbf{u} - \mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2 - 2\,\mathbf{u}\cdot\mathbf{v}$, we get $\mathbf{u}\cdot\mathbf{v} = \|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta$. So in two and three dimensions the definition agrees with the angle you can measure with a protractor.
+
+Drag the vectors and watch the sign of the dot product follow the angle. The dashed segment drops from $\mathbf{v}$ to its projection onto the line through $\mathbf{u}$; the residual is always perpendicular to $\mathbf{u}$ (§4.3.2).
+
+```widget dot
+{"u": [3, 1], "v": [1, 2],
+ "caption": "The dot product measures alignment: positive for an acute angle, zero at 90°, negative beyond. The handles snap to half-units, so exact right angles are easy to find."}
+```
+
+:::example 3.21
+Let $\mathbf{u} = (1, 2, 2)$, $\mathbf{v} = (2, 1, -2)$, $\mathbf{w} = (2, -1, 2)$. Find the three lengths, $\mathbf{u}\cdot\mathbf{v}$, and the angle between $\mathbf{u}$ and $\mathbf{w}$.
+--- solution
+$\|\mathbf{u}\| = \sqrt{1 + 4 + 4} = 3$ and likewise $\|\mathbf{v}\| = \|\mathbf{w}\| = 3$.
+
+- $\mathbf{u}\cdot\mathbf{v} = 2 + 2 - 4 = 0$, so $\mathbf{u} \perp \mathbf{v}$ (as our `Vector` class found in §2.11).
+- $\mathbf{u}\cdot\mathbf{w} = 2 - 2 + 4 = 4$, so $\cos\theta = 4/9$ and $\theta = \arccos(4/9) \approx 63.6^\circ$.
+:::
+
+```python
+import math
+u, w = [1, 2, 2], [2, -1, 2]
+dot = sum(a * b for a, b in zip(u, w))
+cos = dot / (math.sqrt(sum(a * a for a in u)) * math.sqrt(sum(b * b for b in w)))
+print(dot, round(cos, 4), round(math.degrees(math.acos(cos)), 1))
+```
+```output
+4 0.4444 63.6
+```
+
+:::corollary 3.22 Pythagorean theorem
+If $\mathbf{u} \perp \mathbf{v}$, then $\|\mathbf{u} + \mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2$.
+:::
+
+:::proof
+Set $\mathbf{u}\cdot\mathbf{v} = 0$ in (3.1).
+:::
+
+:::bigidea
+The dot product measures *alignment*. It is large and positive when two vectors point the same way, near zero when they are unrelated (orthogonal), and negative when they point in opposite directions. A single artificial neuron computes $\mathbf{w}\cdot\mathbf{x} + b$, a weighted vote of the input's features. Cosine similarity, $\cos\theta$, is the standard way to compare word embeddings (Chapter 19). The attention mechanism in transformers (Chapter 20) is built from dot products between "query" and "key" vectors.
+:::
+
+:::check
+$\|\mathbf{u}\| = 3$, $\|\mathbf{v}\| = 4$ and $\mathbf{u}\cdot\mathbf{v} = 6$. What is $\|\mathbf{u} - \mathbf{v}\|^2$?
+?num 13
+---
+By (3.1), $\|\mathbf{u} - \mathbf{v}\|^2 = 9 - 2\cdot 6 + 16 = 13$.
+:::
+
+### 3.1.5 Norms: other ways to measure size
+:::definition 3.23 Norm
+A **norm** on $\mathbb{R}^n$ is a function $\mathbf{v} \mapsto \|\mathbf{v}\|$ such that for all $\mathbf{u}, \mathbf{v}$ and scalars $c$:
+
+- (i) $\|\mathbf{v}\| \ge 0$, with equality only if $\mathbf{v} = \mathbf{0}$;
+- (ii) $\|c\mathbf{v}\| = |c|\,\|\mathbf{v}\|$;
+- (iii) $\|\mathbf{u} + \mathbf{v}\| \le \|\mathbf{u}\| + \|\mathbf{v}\|$ (*triangle inequality*).
+:::
+
+:::proposition 3.24
+The Euclidean norm satisfies the triangle inequality.
+:::
+
+:::proof
+Using (3.1) and then Cauchy–Schwarz,
+$$\|\mathbf{u} + \mathbf{v}\|^2 = \|\mathbf{u}\|^2 + 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2 \le \|\mathbf{u}\|^2 + 2\|\mathbf{u}\|\,\|\mathbf{v}\| + \|\mathbf{v}\|^2 = \left(\|\mathbf{u}\| + \|\mathbf{v}\|\right)^2.$$
+Both sides are nonnegative, so taking square roots preserves the inequality. Properties (i) and (ii) are immediate from the formula.
+:::
+
+:::definition 3.25 $\ell_p$ norms
+For $p \ge 1$, the $\ell_p$ norm is $\|\mathbf{v}\|_p = \left(\sum_i |v_i|^p\right)^{1/p}$. The three that matter most are:
+$$\|\mathbf{v}\|_1 = \sum_i |v_i|, \qquad \|\mathbf{v}\|_2 = \sqrt{\textstyle\sum_i v_i^2}, \qquad \|\mathbf{v}\|_\infty = \max_i |v_i|.$$
+The $\ell_1$ norm is the "taxicab" distance, the $\ell_2$ norm is the Euclidean length (the default whenever we write $\|\cdot\|$ without a subscript), and $\ell_\infty$, the limit of $\ell_p$ as $p \to \infty$, is the largest component in absolute value. For $p < 1$ the formula fails the triangle inequality, so it is not a norm.
+:::
+
+:::example 3.26
+For $\mathbf{v} = (3, -4)$: $\|\mathbf{v}\|_1 = 3 + 4 = 7$, $\|\mathbf{v}\|_2 = \sqrt{9 + 16} = 5$, and $\|\mathbf{v}\|_\infty = 4$.
+:::
+
+The *unit ball* of a norm is the set of vectors with norm at most 1, and its shape reveals the norm's personality (Figure 3.2).
+
+```widget norms
+{"v": [1.5, -1],
+ "caption": "Figure 3.2: Unit balls in R²: the ℓ₁ ball is a diamond, the ℓ₂ ball a disc, the ℓ∞ ball a square. They are nested, ℓ₁ ⊆ ℓ₂ ⊆ ℓ∞, which is the picture behind Proposition 3.27. Move p to see the ℓp balls in between."}
+```
+
+:::proposition 3.27 Comparing norms
+For every $\mathbf{v} \in \mathbb{R}^n$,
+$$\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1 \le \sqrt{n}\,\|\mathbf{v}\|_2 \le n\,\|\mathbf{v}\|_\infty.$$
+:::
+
+:::proof
+*First inequality.* If the largest $|v_i|$ is $|v_k|$, then $\|\mathbf{v}\|_\infty^2 = v_k^2 \le \sum_i v_i^2 = \|\mathbf{v}\|_2^2$.
+
+*Second.* Squaring the sum, $\|\mathbf{v}\|_1^2 = \left(\sum_i |v_i|\right)^2 = \sum_i v_i^2 + \sum_{i\ne j} |v_i|\,|v_j| \ge \sum_i v_i^2 = \|\mathbf{v}\|_2^2$, since the cross terms are nonnegative.
+
+*Third.* This is Problem 3.4. (Hint: Cauchy–Schwarz with a cleverly chosen second vector.)
+
+*Fourth.* $\|\mathbf{v}\|_2^2 = \sum_i v_i^2 \le \sum_i \|\mathbf{v}\|_\infty^2 = n\|\mathbf{v}\|_\infty^2$; take square roots and multiply by $\sqrt n$.
+:::
+
+:::definition 3.28 Distance and unit vectors
+The **distance** between $\mathbf{u}$ and $\mathbf{v}$ is $\|\mathbf{u} - \mathbf{v}\|$. A **unit vector** has norm 1. Any nonzero $\mathbf{v}$ can be *normalized* to the unit vector $\hat{\mathbf{v}} = \mathbf{v}/\|\mathbf{v}\|$, which points in the same direction.
+:::
+
+:::remark 3.29
+Why bother with several norms? Each one measures "size" in a way that suits a different task. Penalizing the $\ell_1$ norm of a model's weights tends to make many of them exactly zero, because the corners of the diamond lie on the axes; this is *lasso* regression (Chapter 10). Penalizing the squared $\ell_2$ norm shrinks all weights smoothly; this is *ridge* regression and "weight decay" in neural networks. The $\ell_\infty$ norm bounds the largest single change, which is how small adversarial perturbations to images are usually measured.
+:::
+
+:::pitfall
+Lengths do not add: in general $\|\mathbf{u} + \mathbf{v}\| \ne \|\mathbf{u}\| + \|\mathbf{v}\|$; only the inequality $\le$ holds. Likewise $\|\mathbf{u} + \mathbf{v}\|^2 \ne \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2$ unless $\mathbf{u} \perp \mathbf{v}$. When in doubt, expand using (3.1).
+:::
+
+:::check
+For $\mathbf{v} = (1, -2, 2, 0)$, what is $\|\mathbf{v}\|_1 + \|\mathbf{v}\|_2 + \|\mathbf{v}\|_\infty$?
+?num 10
+---
+$\|\mathbf{v}\|_1 = 5$, $\|\mathbf{v}\|_2 = \sqrt{1 + 4 + 4} = 3$, $\|\mathbf{v}\|_\infty = 2$, so the sum is 10.
+:::
+
+@sec 3.2 Matrices
+### 3.2.1 Definitions and special matrices
+:::definition 3.30 Matrix
+An $m\times n$ **matrix** $A$ is a rectangular array of real numbers with $m$ rows and $n$ columns; we write $A \in \mathbb{R}^{m\times n}$. The entry in row $i$ and column $j$ is $a_{ij}$ (also written $A_{ij}$). We name its columns $\mathbf{a}_1, \ldots, \mathbf{a}_n \in \mathbb{R}^m$, and sometimes its rows $\mathbf{r}_1^\top, \ldots, \mathbf{r}_m^\top$ (each $\mathbf{r}_i \in \mathbb{R}^n$):
+$$A = \begin{bmatrix} a_{11} & \cdots & a_{1n} \\ \vdots & \ddots & \vdots \\ a_{m1} & \cdots & a_{mn} \end{bmatrix} = \begin{bmatrix} | & & | \\ \mathbf{a}_1 & \cdots & \mathbf{a}_n \\ | & & | \end{bmatrix} = \begin{bmatrix} \text{—}\ \mathbf{r}_1^\top\ \text{—} \\ \vdots \\ \text{—}\ \mathbf{r}_m^\top\ \text{—} \end{bmatrix}.$$
+Matrices of the same shape are added, and multiplied by scalars, entry by entry.
+:::
+
+:::definition 3.31 Transpose
+The **transpose** of $A \in \mathbb{R}^{m\times n}$ is the matrix $A^\top \in \mathbb{R}^{n\times m}$ with $(A^\top)_{ij} = a_{ji}$: the rows of $A$ become the columns of $A^\top$. A column vector $\mathbf{v} \in \mathbb{R}^n$ is an $n\times 1$ matrix, and $\mathbf{v}^\top$ is the $1\times n$ row vector with the same entries.
+:::
+
+Some shapes and patterns come up so often that they have names.
+
+- A **square** matrix has $m = n$. Its *diagonal* consists of the entries $a_{11}, a_{22}, \ldots, a_{nn}$.
+- The **identity** matrix $I_n$ has ones on the diagonal and zeros elsewhere. The **zero** matrix has every entry 0.
+- A **diagonal** matrix $\operatorname{diag}(d_1, \ldots, d_n)$ is zero off the diagonal.
+- An **upper triangular** matrix is zero below the diagonal ($a_{ij} = 0$ when $i > j$); **lower triangular** is the reverse.
+- A **symmetric** matrix satisfies $A^\top = A$, that is, $a_{ij} = a_{ji}$. Covariance matrices, Hessians, and kernel matrices are all symmetric, and Chapter 6 is largely about them.
+
+:::remark 3.32 The data matrix convention
+In machine learning we store a dataset of $n$ examples, each with $d$ features, as a **data matrix** $X \in \mathbb{R}^{n\times d}$. Row $i$ is example $i$, written $\mathbf{x}_i^\top$, and column $j$ is feature $j$ across all examples. This is also how pandas, scikit-learn, and PyTorch lay out data, so keep it in mind whenever you see a shape such as `(n, d)`.
+:::
+
+### 3.2.2 Matrix–vector products
+:::definition 3.33 Matrix–vector product
+For $A \in \mathbb{R}^{m\times n}$ and $\mathbf{x} \in \mathbb{R}^n$, the product $A\mathbf{x} \in \mathbb{R}^m$ has components
+$$(A\mathbf{x})_i = \sum_{j=1}^n a_{ij}x_j, \qquad i = 1, \ldots, m.$$
+The number of columns of $A$ must equal the length of $\mathbf{x}$.
+:::
+
+The formula is short, but there are two very different ways to read it, and you should be fluent in both.
+
+:::theorem 3.34 Row view and column view
+Let $A \in \mathbb{R}^{m\times n}$ have rows $\mathbf{r}_1^\top, \ldots, \mathbf{r}_m^\top$ and columns $\mathbf{a}_1, \ldots, \mathbf{a}_n$. Then
+$$A\mathbf{x} = \underbrace{\begin{bmatrix} \mathbf{r}_1\cdot\mathbf{x} \\ \vdots \\ \mathbf{r}_m\cdot\mathbf{x} \end{bmatrix}}_{\text{row view: } m \text{ dot products}} \qquad\text{and}\qquad A\mathbf{x} = \underbrace{x_1\mathbf{a}_1 + x_2\mathbf{a}_2 + \cdots + x_n\mathbf{a}_n}_{\text{column view: a combination of columns}}.$$
+:::
+
+:::proof
+The $i$-th component of $A\mathbf{x}$ is $\sum_j a_{ij}x_j$, which is exactly $\mathbf{r}_i\cdot\mathbf{x}$, since $\mathbf{r}_i = (a_{i1}, \ldots, a_{in})$. For the column view, the $i$-th component of $\sum_j x_j\mathbf{a}_j$ is $\sum_j x_j(\mathbf{a}_j)_i = \sum_j x_ja_{ij}$, the same number.
+:::
+
+:::example 3.35
+Let $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}$ and $\mathbf{x} = \begin{bmatrix} 1 \\ -1 \end{bmatrix}$. Compute $A\mathbf{x}$ both ways.
+--- solution
+- Row view: $A\mathbf{x} = (1 - 2,\ 3 - 4,\ 5 - 6) = (-1, -1, -1)$.
+- Column view: $A\mathbf{x} = 1\cdot(1, 3, 5) + (-1)\cdot(2, 4, 6) = (-1, -1, -1)$.
+
+Both agree with the pure-Python `matvec` of §2.8.
+:::
+
+:::bigidea
+The column view says that $A\mathbf{x}$ is always a linear combination of the columns of $A$, weighted by the entries of $\mathbf{x}$. So the set of all possible outputs $A\mathbf{x}$ is exactly the span of the columns, which is where the theory of linear systems begins (§4.1). The row view is how you compute by hand, and it is the view behind a linear model: if $X$ is a data matrix and $\mathbf{w}$ a weight vector, the prediction for example $i$ is $(X\mathbf{w})_i = \mathbf{x}_i\cdot\mathbf{w}$, so $X\mathbf{w}$ is the vector of all $n$ predictions at once.
+:::
+
+:::check
+$A$ has columns $\mathbf{a}_1 = (1, 0, 2)$, $\mathbf{a}_2 = (0, 1, 1)$, $\mathbf{a}_3 = (3, 1, 0)$. What is the third component of $A\mathbf{x}$ for $\mathbf{x} = (2, -1, 4)$?
+?num 3
+---
+Column view: $A\mathbf{x} = 2\mathbf{a}_1 - \mathbf{a}_2 + 4\mathbf{a}_3$, whose third component is $2\cdot 2 - 1 + 4\cdot 0 = 3$.
+:::
+
+### 3.2.3 Matrix multiplication
+:::definition 3.36 Matrix product
+For $A \in \mathbb{R}^{m\times n}$ and $B \in \mathbb{R}^{n\times p}$, the product $AB \in \mathbb{R}^{m\times p}$ has entries
+$$(AB)_{ij} = \sum_{k=1}^n a_{ik}b_{kj}.$$
+The shape rule: $(m\times n)(n\times p) = m\times p$. The inner dimensions must match, and they disappear.
+:::
+
+:::theorem 3.37 Four views of AB
+Let $A \in \mathbb{R}^{m\times n}$ have rows $\mathbf{r}_i^\top$ and columns $\mathbf{a}_k$, and let $B \in \mathbb{R}^{n\times p}$ have rows $\mathbf{s}_k^\top$ and columns $\mathbf{b}_j$.
+
+1. **Entry view:** $(AB)_{ij} = \mathbf{r}_i\cdot\mathbf{b}_j$, the dot product of row $i$ of $A$ with column $j$ of $B$.
+2. **Column view:** column $j$ of $AB$ is $A\mathbf{b}_j$. So $AB = [\,A\mathbf{b}_1\ \cdots\ A\mathbf{b}_p\,]$: $A$ acts on each column of $B$ separately.
+3. **Row view:** row $i$ of $AB$ is $\mathbf{r}_i^\top B$, a combination of the rows of $B$.
+4. **Outer-product view:** $AB = \sum_{k=1}^n \mathbf{a}_k\mathbf{s}_k^\top$, a sum of $n$ matrices, each formed from a column of $A$ times the matching row of $B$.
+:::
+
+:::proof
+Each view is the defining formula $\sum_k a_{ik}b_{kj}$ grouped differently. (1) is immediate. (2): the $i$-th entry of $A\mathbf{b}_j$ is $\sum_k a_{ik}b_{kj}$. (3): the $j$-th entry of $\mathbf{r}_i^\top B$ is $\sum_k a_{ik}b_{kj}$. (4): the matrix $\mathbf{a}_k\mathbf{s}_k^\top$ has $(i, j)$ entry $a_{ik}b_{kj}$, and summing over $k$ gives $(AB)_{ij}$.
+:::
+
+:::example 3.38
+Let $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 5 & 6 \\ 7 & 8 \end{bmatrix}$. Compute $AB$ and $BA$, and check $AB$ with the outer-product view.
+--- solution
+By the entry view, the top-left entry of $AB$ is $(1, 2)\cdot(5, 7) = 19$, and so on:
+$$AB = \begin{bmatrix} 19 & 22 \\ 43 & 50 \end{bmatrix}, \qquad BA = \begin{bmatrix} 23 & 34 \\ 31 & 46 \end{bmatrix}.$$
+The outer-product view gives the same $AB$ as a sum of two simple matrices:
+$$\begin{bmatrix} 1 \\ 3 \end{bmatrix}\begin{bmatrix} 5 & 6 \end{bmatrix} + \begin{bmatrix} 2 \\ 4 \end{bmatrix}\begin{bmatrix} 7 & 8 \end{bmatrix} = \begin{bmatrix} 5 & 6 \\ 15 & 18 \end{bmatrix} + \begin{bmatrix} 14 & 16 \\ 28 & 32 \end{bmatrix} = \begin{bmatrix} 19 & 22 \\ 43 & 50 \end{bmatrix}.$$
+Notice that $AB \ne BA$.
+:::
+
+Point at an entry of $AB$ to see the row and column that produce it:
+
+```widget matmul
+{"A": [[1, 2], [3, 4]], "B": [[5, 6], [7, 8]],
+ "caption": "The entry view of Example 3.38: entry (i, j) of AB is row i of A dotted with column j of B."}
+```
+
+:::theorem 3.39 Algebra of matrix multiplication
+Whenever the shapes allow the products,
+
+- (i) $(AB)C = A(BC)$ (*associativity*);
+- (ii) $A(B + C) = AB + AC$ and $(A + B)C = AC + BC$ (*distributivity*);
+- (iii) $(cA)B = c(AB) = A(cB)$ for scalars $c$;
+- (iv) $I_mA = A = AI_n$ for $A \in \mathbb{R}^{m\times n}$;
+- (v) $(AB)^\top = B^\top A^\top$ (*the order reverses*).
+:::
+
+:::proof
+(i) Both sides have $(i, j)$ entry $\sum_l\left(\sum_k a_{ik}b_{kl}\right)c_{lj} = \sum_k a_{ik}\left(\sum_l b_{kl}c_{lj}\right) = \sum_{k,l} a_{ik}b_{kl}c_{lj}$: a finite double sum can be added in either order. (ii)–(iv) are similar one-line computations. (v) $\left((AB)^\top\right)_{ij} = (AB)_{ji} = \sum_k a_{jk}b_{ki} = \sum_k (B^\top)_{ik}(A^\top)_{kj} = (B^\top A^\top)_{ij}$.
+:::
+
+:::pitfall Matrix algebra is not number algebra
+Three rules from ordinary algebra fail for matrices.
+
+- **No commutativity:** usually $AB \ne BA$ (Example 3.38), and one of the two products may not even be defined. So $(A + B)^2 = A^2 + AB + BA + B^2$, not $A^2 + 2AB + B^2$.
+- **No cancellation:** $AB = 0$ does not imply $A = 0$ or $B = 0$. For instance $N = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ satisfies $N^2 = 0$. Likewise $AB = AC$ does not imply $B = C$.
+- **The transpose reverses order:** $(AB)^\top = B^\top A^\top$, not $A^\top B^\top$. The latter may not even have compatible shapes.
+:::
+
+**Inner and outer products.** For column vectors $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$, the product $\mathbf{u}^\top\mathbf{v}$ is $1\times 1$: it is the dot product, a number. For $\mathbf{u} \in \mathbb{R}^m$ and $\mathbf{v} \in \mathbb{R}^n$, the **outer product** $\mathbf{u}\mathbf{v}^\top$ is the $m\times n$ matrix with entries $u_iv_j$. Every column of $\mathbf{u}\mathbf{v}^\top$ is a multiple of $\mathbf{u}$, and outer products are the simplest building blocks of matrices, as view (4) of Theorem 3.37 shows.
+
+:::check
+$A$ is $3\times 5$, $B$ is $5\times 2$ and $C$ is $2\times 4$. How many entries does $ABC$ have?
+?num 12
+---
+$(3\times 5)(5\times 2) = 3\times 2$, then $(3\times 2)(2\times 4) = 3\times 4$: 12 entries.
+:::
+
+### 3.2.4 The trace and the Frobenius norm
+:::definition 3.40 Trace
+The **trace** of a square matrix is the sum of its diagonal entries: $\operatorname{tr}(A) = \sum_i a_{ii}$.
+:::
+
+The trace is linear: $\operatorname{tr}(A + B) = \operatorname{tr}(A) + \operatorname{tr}(B)$ and $\operatorname{tr}(cA) = c\operatorname{tr}(A)$. Also $\operatorname{tr}(A^\top) = \operatorname{tr}(A)$. Its most important property is not obvious at all.
+
+:::theorem 3.41 Cyclic property
+For $A \in \mathbb{R}^{m\times n}$ and $B \in \mathbb{R}^{n\times m}$, $\operatorname{tr}(AB) = \operatorname{tr}(BA)$. Consequently, the trace of a product is unchanged by cyclic shifts: $\operatorname{tr}(ABC) = \operatorname{tr}(BCA) = \operatorname{tr}(CAB)$.
+:::
+
+:::proof
+$AB$ is $m\times m$ and $BA$ is $n\times n$, so both traces are defined, and
+$$\operatorname{tr}(AB) = \sum_{i=1}^m (AB)_{ii} = \sum_{i=1}^m\sum_{k=1}^n a_{ik}b_{ki} = \sum_{k=1}^n\sum_{i=1}^m b_{ki}a_{ik} = \sum_{k=1}^n (BA)_{kk} = \operatorname{tr}(BA).$$
+For three factors, apply this with the two factors $A$ and $(BC)$: $\operatorname{tr}(A(BC)) = \operatorname{tr}((BC)A)$; and again with $(AB)$ and $C$.
+:::
+
+A non-cyclic reordering is not allowed: in general $\operatorname{tr}(ABC) \ne \operatorname{tr}(ACB)$.
+
+:::corollary 3.42 The trace trick
+For $\mathbf{x} \in \mathbb{R}^n$ and $A \in \mathbb{R}^{n\times n}$, the scalar $\mathbf{x}^\top A\mathbf{x}$ equals $\operatorname{tr}(A\,\mathbf{x}\mathbf{x}^\top)$.
+:::
+
+:::proof
+A $1\times 1$ matrix equals its own trace, so $\mathbf{x}^\top A\mathbf{x} = \operatorname{tr}(\mathbf{x}^\top(A\mathbf{x})) = \operatorname{tr}((A\mathbf{x})\mathbf{x}^\top) = \operatorname{tr}(A\,\mathbf{x}\mathbf{x}^\top)$ by Theorem 3.41.
+:::
+
+This trick turns a sum of quadratic forms $\sum_i \mathbf{x}_i^\top A\mathbf{x}_i$ into $\operatorname{tr}\left(A\sum_i \mathbf{x}_i\mathbf{x}_i^\top\right)$, which is how the covariance matrix appears in the derivations of PCA and of the Gaussian maximum-likelihood estimate.
+
+:::definition 3.43 Frobenius inner product and norm
+Treating matrices of a fixed shape as long vectors of entries, define $\langle A, B\rangle_F = \sum_{i,j} a_{ij}b_{ij}$ and $\|A\|_F = \sqrt{\sum_{i,j} a_{ij}^2}$.
+:::
+
+:::proposition 3.44
+$\langle A, B\rangle_F = \operatorname{tr}(A^\top B)$, and therefore $\|A\|_F = \sqrt{\operatorname{tr}(A^\top A)}$.
+:::
+
+:::proof
+$\operatorname{tr}(A^\top B) = \sum_j (A^\top B)_{jj} = \sum_j\sum_i (A^\top)_{ji}b_{ij} = \sum_{i,j} a_{ij}b_{ij}$.
+:::
+
+Check the cyclic property numerically, with the plain-Python `matmul` from Problem 2.2. Change the matrices (any shapes that fit) and run again:
+
+```python
+def matmul(A, B):
+    BT = [list(col) for col in zip(*B)]
+    return [[sum(a * b for a, b in zip(row, col)) for col in BT] for row in A]
+
+def trace(M):
+    return sum(M[i][i] for i in range(len(M)))
+
+A = [[1, 2, 0], [0, 1, 3]]          # 2 x 3
+B = [[2, 1], [1, 0], [4, 1]]        # 3 x 2
+print(trace(matmul(A, B)), trace(matmul(B, A)))
+```
+```output
+7 7
+```
+
+### 3.2.5 The elementwise product
+The **Hadamard** (elementwise) product of two matrices of the same shape is $(A \odot B)_{ij} = a_{ij}b_{ij}$. It is a completely different operation from the matrix product. In NumPy, `A * B` is the Hadamard product and `A @ B` is the matrix product, and confusing them is one of the most common bugs (§5.1.4).
+
+:::check
+For $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 5 & 6 \\ 7 & 8 \end{bmatrix}$, what is the sum of the entries of $A \odot B$?
+?num 70
+---
+$5 + 12 + 21 + 32 = 70$. This is also $\langle A, B\rangle_F$. Compare the matrix product, whose entries sum to $19 + 22 + 43 + 50 = 134$.
+:::
+
+@sec 3.3 Linear and Affine Maps
+Matrices are not just tables of numbers: they are functions that transform space. This section makes that precise, and it explains why the layers of a neural network have the form $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$.
+
+### 3.3.1 Linear maps are matrices
+:::definition 3.45 Linear map
+A function $T : \mathbb{R}^n \to \mathbb{R}^m$ is **linear** if for all $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$ and $c \in \mathbb{R}$,
+$$T(\mathbf{u} + \mathbf{v}) = T(\mathbf{u}) + T(\mathbf{v}) \qquad\text{and}\qquad T(c\mathbf{u}) = c\,T(\mathbf{u}).$$
+Equivalently, $T$ preserves linear combinations: $T\left(\sum_i c_i\mathbf{v}_i\right) = \sum_i c_iT(\mathbf{v}_i)$.
+:::
+
+Taking $c = 0$ shows that every linear map sends $\mathbf{0}$ to $\mathbf{0}$. For any matrix $A$, the map $\mathbf{x} \mapsto A\mathbf{x}$ is linear by Theorem 3.39. The converse is the key fact of this section.
+
+:::theorem 3.46 Every linear map is a matrix
+Let $T : \mathbb{R}^n \to \mathbb{R}^m$ be linear, and let $A$ be the $m\times n$ matrix whose $j$-th column is $T(\mathbf{e}_j)$:
+$$A = \begin{bmatrix} T(\mathbf{e}_1) & T(\mathbf{e}_2) & \cdots & T(\mathbf{e}_n) \end{bmatrix}.$$
+Then $T(\mathbf{x}) = A\mathbf{x}$ for every $\mathbf{x} \in \mathbb{R}^n$, and $A$ is the only matrix with this property.
+:::
+
+:::proof
+Write $\mathbf{x} = \sum_j x_j\mathbf{e}_j$. By linearity and then the column view (Theorem 3.34),
+$$T(\mathbf{x}) = \sum_j x_jT(\mathbf{e}_j) = \sum_j x_j\mathbf{a}_j = A\mathbf{x}.$$
+If $B\mathbf{x} = T(\mathbf{x})$ for all $\mathbf{x}$, then in particular $B\mathbf{e}_j = T(\mathbf{e}_j)$; but $B\mathbf{e}_j$ is the $j$-th column of $B$, so $B = A$.
+:::
+
+:::tip
+To find the matrix of a geometric transformation, do not guess: ask *where does each standard basis vector go?* Those images, written as columns, are the matrix.
+:::
+
+:::example 3.47 Rotation
+Let $R_\theta$ rotate the plane counterclockwise by angle $\theta$ about the origin. Find its matrix.
+--- solution
+Rotation preserves addition and scaling (rotate a parallelogram and you get a parallelogram), so it is linear. It sends $\mathbf{e}_1 = (1, 0)$ to $(\cos\theta, \sin\theta)$, and $\mathbf{e}_2 = (0, 1)$, which sits at angle $90^\circ$, to $(\cos(\theta + 90^\circ), \sin(\theta + 90^\circ)) = (-\sin\theta, \cos\theta)$. Hence
+$$R_\theta = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}.$$
+:::
+
+| Transformation of $\mathbb{R}^2$ | Matrix | Where $\mathbf{e}_1, \mathbf{e}_2$ go |
+|---|---|---|
+| scale axes by $s_1, s_2$ | $\begin{bmatrix} s_1 & 0 \\ 0 & s_2 \end{bmatrix}$ | $(s_1, 0)$, $(0, s_2)$ |
+| rotate by $\theta$ | $\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$ | $(\cos\theta, \sin\theta)$, $(-\sin\theta, \cos\theta)$ |
+| reflect across the $x_1$-axis | $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ | $(1, 0)$, $(0, -1)$ |
+| reflect across the line $x_2 = x_1$ | $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ | $(0, 1)$, $(1, 0)$ |
+| horizontal shear by $k$ | $\begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}$ | $(1, 0)$, $(k, 1)$ |
+| project onto the $x_1$-axis | $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ | $(1, 0)$, $(0, 0)$ |
+
+Figure 3.3 shows a general linear map acting on the unit square. Because the map is linear, the whole picture is determined by where $\mathbf{e}_1$ and $\mathbf{e}_2$ go: the square becomes the parallelogram spanned by the two columns, and every grid line becomes a straight line. Drag the two column vectors, or pick a transformation from the table.
+
+```widget linmap
+{"A": [[2, 1], [1, 2]],
+ "caption": "Figure 3.3: The linear map with matrix A = [2 1; 1 2] sends the unit square to the parallelogram spanned by the columns of A. Areas are multiplied by 3 = det A (§4.2.2). The F shows orientation: a reflection mirrors it."}
+```
+
+:::check
+A linear map $T$ of the plane sends $\mathbf{e}_1 \mapsto (2, 1)$ and $\mathbf{e}_2 \mapsto (-1, 3)$. What is the second component of $T(4, 2)$?
+?num 10
+---
+$T(4, 2) = 4T(\mathbf{e}_1) + 2T(\mathbf{e}_2) = (8, 4) + (-2, 6) = (6, 10)$.
+:::
+
+### 3.3.2 Composition is multiplication
+:::theorem 3.48
+If $T(\mathbf{x}) = A\mathbf{x}$ and $S(\mathbf{y}) = B\mathbf{y}$, then the composition $S\circ T$ (first $T$, then $S$) is linear, with matrix $BA$:
+$$(S\circ T)(\mathbf{x}) = S(T(\mathbf{x})) = B(A\mathbf{x}) = (BA)\mathbf{x}.$$
+:::
+
+:::proof
+This is associativity of matrix multiplication (Theorem 3.39).
+:::
+
+This is the real reason matrix multiplication is defined the way it is: it is the rule for composing linear maps. Notice the order: in $BA\mathbf{x}$, the matrix nearest to $\mathbf{x}$ acts first. Since composing transformations in a different order usually gives a different result, it is no surprise that matrix multiplication does not commute.
+
+:::example 3.49
+Let $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ (rotate by $90^\circ$) and $F = \begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ (reflect across the $x_1$-axis). Compute $FR$ and $RF$ and identify them.
+--- solution
+$$FR = \begin{bmatrix} 0 & -1 \\ -1 & 0 \end{bmatrix} \ \text{(rotate, then reflect)}, \qquad RF = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix} \ \text{(reflect, then rotate)}.$$
+Comparing with the table, $RF$ is the reflection across the line $x_2 = x_1$, while $FR$ is the reflection across the line $x_2 = -x_1$. You can check this by following $\mathbf{e}_1$ through each composition with your finger.
+:::
+
+```widget compose
+{"first": "R90", "second": "F",
+ "caption": "Example 3.49 with an F-shaped figure: the left panel applies A then B, the right panel B then A. Pick other pairs: which ones commute?"}
+```
+
+### 3.3.3 Affine maps
+:::definition 3.50 Affine map
+A function $f : \mathbb{R}^n \to \mathbb{R}^m$ is **affine** if it has the form
+$$f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$$
+for some matrix $A \in \mathbb{R}^{m\times n}$ and vector $\mathbf{b} \in \mathbb{R}^m$. Geometrically, an affine map is a linear map followed by a translation by $\mathbf{b}$.
+:::
+
+An affine map is linear only if $\mathbf{b} = \mathbf{0}$, because $f(\mathbf{0}) = \mathbf{b}$ while linear maps fix the origin (Problem 3.7). Even so, the word "linear" is often used loosely for affine maps: PyTorch's `nn.Linear` layer computes $W\mathbf{x} + \mathbf{b}$, and "linear regression" fits an intercept. On the contest, be precise.
+
+:::example 3.51 Rotating about a point
+Find the map that rotates the plane by $90^\circ$ about the point $\mathbf{p} = (1, 1)$.
+--- solution
+To rotate by $\theta$ about a point $\mathbf{p}$ instead of the origin: translate $\mathbf{p}$ to the origin, rotate, and translate back. That is, $f(\mathbf{x}) = R_\theta(\mathbf{x} - \mathbf{p}) + \mathbf{p} = R_\theta\mathbf{x} + (\mathbf{p} - R_\theta\mathbf{p})$, an affine map. For a $90^\circ$ rotation about $\mathbf{p} = (1, 1)$: $R\mathbf{p} = (-1, 1)$, so $f(\mathbf{x}) = R\mathbf{x} + (2, 0)$. Check: $f(\mathbf{p}) = (-1, 1) + (2, 0) = (1, 1) = \mathbf{p}$, so the centre of rotation stays put, as it should.
+:::
+
+:::proposition 3.52 Affine maps compose to affine maps
+If $f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$ and $g(\mathbf{y}) = C\mathbf{y} + \mathbf{d}$, then
+$$g(f(\mathbf{x})) = (CA)\mathbf{x} + (C\mathbf{b} + \mathbf{d}),$$
+which is again affine.
+:::
+
+:::proof
+$g(f(\mathbf{x})) = C(A\mathbf{x} + \mathbf{b}) + \mathbf{d} = CA\mathbf{x} + C\mathbf{b} + \mathbf{d}$ by distributivity.
+:::
+
+:::corollary 3.53 Stacked affine layers collapse
+Any composition of affine maps $\mathbf{x} \mapsto W_L(\cdots W_2(W_1\mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2 \cdots) + \mathbf{b}_L$ equals a single affine map $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$, where $W = W_LW_{L-1}\cdots W_1$.
+:::
+
+:::proof
+Induction on $L$, using Proposition 3.52 at each step.
+:::
+
+:::bigidea Why neural networks need nonlinearities
+Corollary 3.53 has a striking consequence. A "deep" network built only from affine layers, however many layers it has and however wide they are, can represent nothing more than a single affine layer: depth adds nothing. This is why every neural network places a nonlinear function, such as $\operatorname{ReLU}(z) = \max(z, 0)$, between its affine layers (Chapter 15). The nonlinearity breaks the collapse and is what lets a network represent complicated functions.
+:::
+
+See the collapse happen in plain Python: three affine layers, and the single layer that Proposition 3.52 predicts.
+
+```python
+def affine(W, b):
+    return lambda x: [sum(w * xi for w, xi in zip(row, x)) + bi for row, bi in zip(W, b)]
+
+f1 = affine([[1, 2], [0, 1]], [1, 0])
+f2 = affine([[2, 0], [1, -1]], [0, 3])
+f3 = affine([[1, 1]], [-2])
+x = [3, -1]
+print(f3(f2(f1(x))))
+# by Proposition 3.52: W = W3 W2 W1 = [[3, 3]], b = W3 (W2 b1 + b2) + b3 = 2
+print([3 * x[0] + 3 * x[1] + 2])
+```
+```output
+[8]
+[8]
+```
+
+### 3.3.4 Homogeneous coordinates and the bias trick
+Multiplying block matrices like ordinary ones, an affine map becomes a linear one, at the cost of one extra dimension:
+$$\begin{bmatrix} f(\mathbf{x}) \\ 1 \end{bmatrix} = \begin{bmatrix} A & \mathbf{b} \\ \mathbf{0}^\top & 1 \end{bmatrix}\begin{bmatrix} \mathbf{x} \\ 1 \end{bmatrix}.$$
+Appending a 1 to every vector is called using **homogeneous coordinates**. In this representation, composing affine maps becomes ordinary matrix multiplication of $(n+1)\times(n+1)$ matrices, which is how computer graphics handles rotations and translations together.
+
+:::example 3.54
+Write the rotation about $(1, 1)$ from Example 3.51 as a single $3\times 3$ matrix.
+--- solution
+$$M = \begin{bmatrix} 0 & -1 & 2 \\ 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}, \qquad M\begin{bmatrix} 1 \\ 1 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 \\ 1 \\ 1 \end{bmatrix}.$$
+The `AffineMap` class of §5.2.4 applies such maps to whole datasets.
+:::
+
+:::remark 3.55 The bias trick in machine learning
+The same idea appears in linear models. If you append a constant feature 1 to every input, $\tilde{\mathbf{x}} = (\mathbf{x}, 1)$, and append the bias to the weights, $\tilde{\mathbf{w}} = (\mathbf{w}, b)$, then $\mathbf{w}\cdot\mathbf{x} + b = \tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}}$. For a data matrix this means adding a column of ones: $\tilde X = [\,X\ \ \mathbf{1}\,]$. The affine model in $d$ dimensions becomes a linear model in $d + 1$ dimensions, which simplifies derivations such as the least-squares estimator (§4.3.3 and Chapter 10).
+:::
+
+:::check
+In homogeneous coordinates, a translation by $(3, -1)$ followed by a translation by $(2, 5)$ is one translation. What is the sum of the two entries of its translation vector?
+?num 9
+---
+Translations add: $(3, -1) + (2, 5) = (5, 4)$, and $5 + 4 = 9$. In matrix form, the product of the two $3\times 3$ translation matrices has $(5, 4)$ in its last column.
+:::
+
+@sec 3.4 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- The product $A\mathbf{x}$ is a linear combination of the columns of $A$, weighted by the entries of $\mathbf{x}$.
+- Matrix multiplication is associative but not commutative, $(AB)^\top = B^\top A^\top$, and $\operatorname{tr}(AB) = \operatorname{tr}(BA)$.
+- Cauchy–Schwarz says $|\mathbf{u}\cdot\mathbf{v}| \le \|\mathbf{u}\|\,\|\mathbf{v}\|$, which makes $\cos\theta = \mathbf{u}\cdot\mathbf{v}/(\|\mathbf{u}\|\,\|\mathbf{v}\|)$ a valid definition of angle.
+- The norms satisfy $\|\mathbf{v}\|_\infty \le \|\mathbf{v}\|_2 \le \|\mathbf{v}\|_1 \le \sqrt n\,\|\mathbf{v}\|_2$.
+- The columns of the matrix of a linear map are the images of the standard basis vectors, and composing maps multiplies their matrices.
+- Affine maps compose to affine maps, so a network without nonlinear activations is just one affine map.
+:::
+
+@sec 3.5 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 3.1
+For $\mathbf{v} = (3, -4)$, what are $\|\mathbf{v}\|_1, \|\mathbf{v}\|_2, \|\mathbf{v}\|_\infty$?
+- [x] 7, 5, 4
+- [ ] 5, 5, 5
+- [ ] 7, 25, 4
+- [ ] 1, 5, 3
+---
+$3 + 4 = 7$, $\sqrt{9 + 16} = 5$, and $\max(3, 4) = 4$.
+:::
+
+:::quiz 3.2
+The vectors $(1, 2, 2)$ and $(2, 1, -2)$ are:
+- [ ] parallel
+- [x] orthogonal
+- [ ] at a $45^\circ$ angle
+- [ ] linearly dependent
+---
+Their dot product is $2 + 2 - 4 = 0$.
+:::
+
+:::quiz 3.3
+If $A \in \mathbb{R}^{2\times 3}$ and $B \in \mathbb{R}^{3\times 4}$, the shape of $AB$ is:
+- [ ] $3\times 3$
+- [x] $2\times 4$
+- [ ] $4\times 2$
+- [ ] undefined
+---
+$(m\times n)(n\times p) = m\times p$.
+:::
+
+:::quiz 3.4
+$(AB)^\top$ equals:
+- [ ] $A^\top B^\top$
+- [x] $B^\top A^\top$
+- [ ] $AB$
+- [ ] $BA$
+---
+The order reverses.
+:::
+
+:::quiz 3.5
+For $A \in \mathbb{R}^{m\times n}$ and $B \in \mathbb{R}^{n\times m}$, which is always true?
+- [ ] $AB = BA$
+- [x] $\operatorname{tr}(AB) = \operatorname{tr}(BA)$
+- [ ] $\det(AB) = \det(BA)$ even when $m \ne n$
+- [ ] $\operatorname{rank}(AB) = \operatorname{rank}(A) + \operatorname{rank}(B)$
+---
+The cyclic property of the trace holds even though $AB$ and $BA$ have different sizes.
+:::
+
+:::quiz 3.6
+The $j$-th column of the matrix of a linear map $T$ is:
+- [x] $T(\mathbf{e}_j)$
+- [ ] $T^{-1}(\mathbf{e}_j)$
+- [ ] the $j$-th row of $T$
+- [ ] $\mathbf{e}_j^\top T$
+---
+Columns are the images of the standard basis vectors.
+:::
+
+:::quiz 3.7
+Ten affine layers $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$ stacked with no activation functions can represent:
+- [ ] any continuous function
+- [x] exactly the functions a single affine layer can
+- [ ] polynomials of degree 10
+- [ ] only maps with $\mathbf{b} = \mathbf{0}$
+---
+Affine maps compose to affine maps: $C(A\mathbf{x} + \mathbf{b}) + \mathbf{d} = (CA)\mathbf{x} + (C\mathbf{b} + \mathbf{d})$.
+:::
+
+:::quiz 3.8
+Equality holds in Cauchy–Schwarz, $|\mathbf{u}\cdot\mathbf{v}| = \|\mathbf{u}\|\,\|\mathbf{v}\|$, exactly when:
+- [ ] $\mathbf{u} \perp \mathbf{v}$
+- [x] one vector is a multiple of the other
+- [ ] $\|\mathbf{u}\| = \|\mathbf{v}\|$
+- [ ] never
+---
+The minimized quadratic $\|\mathbf{u} - t\mathbf{v}\|^2$ reaches 0 only when $\mathbf{u} = t\mathbf{v}$.
+:::
+
+@sec 3.6 Problems
+Write every proof as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+:::problem 3.1 1 Computing with vectors
+Let $\mathbf{u} = (1, -2, 2, -4)$ and $\mathbf{v} = (2, 0, 1, 2)$. Compute $\|\mathbf{u}\|_1$, $\|\mathbf{u}\|_2$, $\|\mathbf{u}\|_\infty$, the unit vector in the direction of $\mathbf{u}$, the distance $\|\mathbf{u} - \mathbf{v}\|$, and the angle between $\mathbf{u}$ and $\mathbf{v}$.
+--- hint
+Use $\cos\theta = \mathbf{u}\cdot\mathbf{v}/(\|\mathbf{u}\|\,\|\mathbf{v}\|)$.
+--- solution
+$\|\mathbf{u}\|_1 = 1 + 2 + 2 + 4 = 9$, $\|\mathbf{u}\|_2 = \sqrt{1 + 4 + 4 + 16} = 5$, $\|\mathbf{u}\|_\infty = 4$. The unit vector is $\mathbf{u}/5 = (0.2, -0.4, 0.4, -0.8)$. Next, $\mathbf{u} - \mathbf{v} = (-1, -2, 1, -6)$, so $\|\mathbf{u} - \mathbf{v}\| = \sqrt{1 + 4 + 1 + 36} = \sqrt{42} \approx 6.48$. Finally $\mathbf{u}\cdot\mathbf{v} = 2 + 0 + 2 - 8 = -4$ and $\|\mathbf{v}\| = \sqrt{4 + 0 + 1 + 4} = 3$, so $\cos\theta = -\frac{4}{15}$ and $\theta \approx 105.5^\circ$. The angle is obtuse, as the negative dot product predicts.
+:::
+
+:::problem 3.2 1 Independence
+(a) Are $(1, 2, 0)$, $(0, 1, 1)$, $(1, 0, -2)$ linearly independent? If not, find an explicit dependency.
+
+(b) For which real $t$ are $(1, t)$ and $(t, 4)$ linearly independent?
+
+(c) Without computing anything, explain why $(1, 2, 3)$, $(4, 5, 6)$, $(7, 8, 10)$, $(0, 1, 1)$ must be dependent.
+--- hint
+(a) Solve $c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + c_3\mathbf{v}_3 = \mathbf{0}$. (b) Two vectors are dependent exactly when one is a multiple of the other. (c) Count the vectors.
+--- solution
+(a) $c_1(1, 2, 0) + c_2(0, 1, 1) + c_3(1, 0, -2) = \mathbf{0}$ means $c_1 + c_3 = 0$, $2c_1 + c_2 = 0$, $c_2 - 2c_3 = 0$. The first two give $c_3 = -c_1$ and $c_2 = -2c_1$, and then the third reads $-2c_1 + 2c_1 = 0$, which always holds. So $c_1 = 1$, $c_2 = -2$, $c_3 = -1$ works: $(1, 2, 0) - 2(0, 1, 1) - (1, 0, -2) = \mathbf{0}$. The vectors are dependent.
+
+(b) Two vectors are dependent exactly when one is a multiple of the other. Since $(1, t) \ne \mathbf{0}$, dependence means $(t, 4) = s(1, t)$ for some $s$, so $s = t$ and $4 = st = t^2$. Hence the vectors are independent exactly when $t \ne \pm 2$. (Equivalently, $\det\begin{bmatrix} 1 & t \\ t & 4 \end{bmatrix} = 4 - t^2 \ne 0$, by Theorem 4.26.)
+
+(c) Four vectors in $\mathbb{R}^3$ are always dependent, by Corollary 4.12.
+:::
+
+:::problem 3.3 2 Parallelogram law
+(a) Prove that $\|\mathbf{u} + \mathbf{v}\|^2 + \|\mathbf{u} - \mathbf{v}\|^2 = 2\|\mathbf{u}\|^2 + 2\|\mathbf{v}\|^2$ for the Euclidean norm, and interpret it geometrically.
+
+(b) Prove the *polarization identity* $\mathbf{u}\cdot\mathbf{v} = \frac14\left(\|\mathbf{u} + \mathbf{v}\|^2 - \|\mathbf{u} - \mathbf{v}\|^2\right)$.
+
+(c) Show that the $\ell_1$ norm does *not* satisfy the parallelogram law. (This shows that $\ell_1$ distance cannot come from any dot product.)
+
+Write your proof of (a) here:
+
+```markdown
+**Claim.** $\|\mathbf{u} + \mathbf{v}\|^2 + \|\mathbf{u} - \mathbf{v}\|^2 = 2\|\mathbf{u}\|^2 + 2\|\mathbf{v}\|^2$.
+
+**Proof.**
+```
+--- hint
+Expand with $\|\mathbf{u} \pm \mathbf{v}\|^2 = \|\mathbf{u}\|^2 \pm 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2$. For (c), try $\mathbf{u} = \mathbf{e}_1$, $\mathbf{v} = \mathbf{e}_2$.
+--- solution
+(a) By (3.1), $\|\mathbf{u} \pm \mathbf{v}\|^2 = \|\mathbf{u}\|^2 \pm 2\,\mathbf{u}\cdot\mathbf{v} + \|\mathbf{v}\|^2$. Adding the two versions cancels the cross terms and gives $2\|\mathbf{u}\|^2 + 2\|\mathbf{v}\|^2$. Geometrically: in a parallelogram with sides $\mathbf{u}$ and $\mathbf{v}$, the diagonals are $\mathbf{u} + \mathbf{v}$ and $\mathbf{u} - \mathbf{v}$, so the sum of the squares of the two diagonals equals the sum of the squares of the four sides.
+
+(b) Subtracting instead of adding gives $\|\mathbf{u} + \mathbf{v}\|^2 - \|\mathbf{u} - \mathbf{v}\|^2 = 4\,\mathbf{u}\cdot\mathbf{v}$.
+
+(c) Take $\mathbf{u} = \mathbf{e}_1$, $\mathbf{v} = \mathbf{e}_2$ in $\mathbb{R}^2$. Then $\|\mathbf{u} + \mathbf{v}\|_1^2 + \|\mathbf{u} - \mathbf{v}\|_1^2 = 2^2 + 2^2 = 8$, while $2\|\mathbf{u}\|_1^2 + 2\|\mathbf{v}\|_1^2 = 4$. The proof of (a) used only symmetry and linearity of the dot product, so it works for any norm of the form $\sqrt{\langle\mathbf{v}, \mathbf{v}\rangle}$ with $\langle\cdot,\cdot\rangle$ having the properties of Proposition 3.17. Hence $\ell_1$ is not of that form.
+:::
+
+:::problem 3.4 2 A norm inequality
+Prove that $\|\mathbf{v}\|_1 \le \sqrt n\,\|\mathbf{v}\|_2$ for all $\mathbf{v} \in \mathbb{R}^n$, and determine exactly when equality holds.
+--- hint
+Write $\|\mathbf{v}\|_1 = \mathbf{s}\cdot\mathbf{v}$ for a vector $\mathbf{s}$ of $\pm 1$ entries, then apply Cauchy–Schwarz.
+--- solution
+Let $s_i = 1$ if $v_i \ge 0$ and $s_i = -1$ otherwise, so that $s_iv_i = |v_i|$, and let $\mathbf{s} = (s_1, \ldots, s_n)$, which has $\|\mathbf{s}\|_2 = \sqrt n$. By Cauchy–Schwarz,
+$$\|\mathbf{v}\|_1 = \sum_i |v_i| = \mathbf{s}\cdot\mathbf{v} \le \|\mathbf{s}\|_2\,\|\mathbf{v}\|_2 = \sqrt n\,\|\mathbf{v}\|_2.$$
+Equality in Cauchy–Schwarz requires $\mathbf{v} = c\,\mathbf{s}$ for some $c$, and then $c \ge 0$ because $\mathbf{s}\cdot\mathbf{v} \ge 0$; so equality holds exactly when all the $|v_i|$ are equal. For example $(3, -3, 3)$ gives $9 = \sqrt3\cdot\sqrt{27}$, while $(1, 0)$ gives the strict inequality $1 < \sqrt2$.
+:::
+
+:::problem 3.5 2 No commutator equals the identity
+(a) Prove that there are no matrices $A, B \in \mathbb{R}^{n\times n}$ with $AB - BA = I_n$.
+
+(b) Find $2\times 2$ matrices $A, B$ with $AB \ne BA$ but $\operatorname{tr}(AB) = \operatorname{tr}(BA)$, and verify both claims.
+--- hint
+Take the trace of both sides.
+--- solution
+(a) By linearity and the cyclic property (Theorem 3.41), $\operatorname{tr}(AB - BA) = \operatorname{tr}(AB) - \operatorname{tr}(BA) = 0$. But $\operatorname{tr}(I_n) = n \ne 0$. So $AB - BA$ can never equal $I_n$.
+
+(b) Example 3.38 works: $AB = \begin{bmatrix} 19 & 22 \\ 43 & 50 \end{bmatrix} \ne BA = \begin{bmatrix} 23 & 34 \\ 31 & 46 \end{bmatrix}$, yet both traces are 69. (In quantum mechanics, the identity $XP - PX = i\hbar I$ is possible only because those operators act on an infinite-dimensional space, where the trace argument breaks down.)
+:::
+
+:::problem 3.6 2 Rotations and reflections
+Let $R_\theta$ be the rotation matrix of Example 3.47.
+
+(a) Prove that $R_\alpha R_\beta = R_{\alpha+\beta}$. What does this say geometrically, and why does it imply that rotations of the plane commute?
+
+(b) Deduce that $R_\theta^{-1} = R_{-\theta} = R_\theta^\top$.
+
+(c) Let $F_\varphi$ be the reflection across the line through the origin at angle $\varphi$. By writing $F_\varphi$ as "rotate by $-\varphi$, reflect across the $x_1$-axis, rotate by $\varphi$", show that $F_\varphi = \begin{bmatrix} \cos 2\varphi & \sin 2\varphi \\ \sin 2\varphi & -\cos 2\varphi \end{bmatrix}$.
+--- hint
+Multiply and use the angle-addition formulas. For (c), compute $R_\varphi \operatorname{diag}(1, -1) R_{-\varphi}$.
+--- solution
+(a) Write $c_\alpha = \cos\alpha$, $s_\alpha = \sin\alpha$, and so on. Then
+$$R_\alpha R_\beta = \begin{bmatrix} c_\alpha c_\beta - s_\alpha s_\beta & -(c_\alpha s_\beta + s_\alpha c_\beta) \\ s_\alpha c_\beta + c_\alpha s_\beta & c_\alpha c_\beta - s_\alpha s_\beta \end{bmatrix} = \begin{bmatrix} \cos(\alpha+\beta) & -\sin(\alpha+\beta) \\ \sin(\alpha+\beta) & \cos(\alpha+\beta) \end{bmatrix} = R_{\alpha+\beta},$$
+by the angle-addition formulas. Geometrically, rotating by $\beta$ and then by $\alpha$ is rotating by $\alpha + \beta$. Since $\alpha + \beta = \beta + \alpha$, we get $R_\alpha R_\beta = R_\beta R_\alpha$: plane rotations commute, even though matrices in general do not. (In fact the multiplication formula for $R_\alpha R_\beta$ proves the angle-addition formulas, given Example 3.47.)
+
+(b) $R_\theta R_{-\theta} = R_0 = I$, so $R_\theta^{-1} = R_{-\theta}$ by Theorem 4.22. And since cosine is even and sine is odd, $R_{-\theta} = \begin{bmatrix} \cos\theta & \sin\theta \\ -\sin\theta & \cos\theta \end{bmatrix} = R_\theta^\top$.
+
+(c) Rotating by $-\varphi$ moves the mirror line onto the $x_1$-axis; we reflect there with $F_0 = \operatorname{diag}(1, -1)$, then rotate back. So $F_\varphi = R_\varphi F_0 R_{-\varphi}$, the rightmost factor acting first. With $c = \cos\varphi$ and $s = \sin\varphi$, we have $R_\varphi F_0 = \begin{bmatrix} c & s \\ s & -c \end{bmatrix}$ (negate the second column of $R_\varphi$), so
+$$F_\varphi = \begin{bmatrix} c & s \\ s & -c \end{bmatrix}\begin{bmatrix} c & s \\ -s & c \end{bmatrix} = \begin{bmatrix} c^2 - s^2 & 2sc \\ 2sc & s^2 - c^2 \end{bmatrix} = \begin{bmatrix} \cos 2\varphi & \sin 2\varphi \\ \sin 2\varphi & -\cos 2\varphi \end{bmatrix},$$
+using the double-angle formulas. As a check, $\varphi = 45^\circ$ gives $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$, the reflection across $x_2 = x_1$ from the table in §3.3.
+:::
+
+:::problem 3.7 2 Affine maps
+Let $f(\mathbf{x}) = A\mathbf{x} + \mathbf{b}$.
+
+(a) Prove that $f$ is linear if and only if $\mathbf{b} = \mathbf{0}$.
+
+(b) Prove that if $A$ is square and invertible, then $f$ has an inverse function, and that $f^{-1}$ is affine. Give a formula for it.
+
+(c) Find $f^{-1}$ for the rotation about $(1, 1)$ in Example 3.51, and describe it geometrically.
+--- hint
+(a) Where does every linear map send $\mathbf{0}$? (b) Solve $\mathbf{y} = A\mathbf{x} + \mathbf{b}$ for $\mathbf{x}$.
+--- solution
+(a) If $\mathbf{b} = \mathbf{0}$, then $f(\mathbf{x}) = A\mathbf{x}$ is linear. Conversely, every linear map sends $\mathbf{0}$ to $\mathbf{0}$, and $f(\mathbf{0}) = \mathbf{b}$, so a linear $f$ has $\mathbf{b} = \mathbf{0}$.
+
+(b) For any $\mathbf{y}$, the equation $f(\mathbf{x}) = \mathbf{y}$ means $A\mathbf{x} = \mathbf{y} - \mathbf{b}$, which has exactly one solution, $\mathbf{x} = A^{-1}(\mathbf{y} - \mathbf{b})$. So $f$ is a bijection, with
+$$f^{-1}(\mathbf{y}) = A^{-1}\mathbf{y} - A^{-1}\mathbf{b},$$
+which is affine, with matrix $A^{-1}$ and offset $-A^{-1}\mathbf{b}$.
+
+(c) Here $A = R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ and $\mathbf{b} = (2, 0)$. Since $R^{-1} = R^\top = \begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$, we get $R^{-1}\mathbf{b} = (0, -2)$ and
+$$f^{-1}(\mathbf{y}) = \begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}\mathbf{y} + \begin{bmatrix} 0 \\ 2 \end{bmatrix}.$$
+This is the rotation by $-90^\circ$ about the same point $(1, 1)$: indeed $f^{-1}(1, 1) = (1, -1) + (0, 2) = (1, 1)$.
+:::

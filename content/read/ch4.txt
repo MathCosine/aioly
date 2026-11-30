@@ -1,0 +1,910 @@
+@intro
+:::start
+**Before you start.** Chapter 3.
+
+**In this chapter you will**
+- solve linear systems by Gaussian elimination and describe all solutions;
+- compute ranks, inverses and determinants, and know what they mean;
+- derive orthogonal projection and least squares, and build orthonormal bases with Gram–Schmidt.
+:::
+
+This chapter solves linear systems, measures invertibility with the determinant, and derives orthogonal projection, which turns out to be linear regression in disguise.
+
+A few cells use NumPy to check hand computations; Chapter 5 teaches NumPy properly, so for now just read them as a calculator.
+
+@sec 4.1 Linear Systems and Rank
+### 4.1.1 Three pictures of Ax = b
+A system of $m$ linear equations in $n$ unknowns can be written compactly as $A\mathbf{x} = \mathbf{b}$, with $A \in \mathbb{R}^{m\times n}$, unknown $\mathbf{x} \in \mathbb{R}^n$, and $\mathbf{b} \in \mathbb{R}^m$. Take the small system
+$$\begin{aligned} x_1 + x_2 &= 3 \\ x_1 - x_2 &= 1 \end{aligned} \qquad\iff\qquad \begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 3 \\ 1 \end{bmatrix}.$$
+There are three ways to see it.
+
+1. **Row picture.** Each equation is a line (in general, a hyperplane), and a solution is a point lying on all of them. Here the two lines cross at $(2, 1)$.
+2. **Column picture.** By the column view, the system asks: which combination of the columns produces $\mathbf{b}$? Here $2\cdot(1, 1) + 1\cdot(1, -1) = (3, 1)$.
+3. **Map picture.** Is $\mathbf{b}$ in the range of the map $\mathbf{x} \mapsto A\mathbf{x}$, and if so, which inputs land on it?
+
+The row picture is the one you learned in school, but the column picture generalizes far better, and it leads directly to the two most important subspaces attached to a matrix.
+
+```widget system2
+{"A": [[1, 1], [1, -1]], "b": [3, 1],
+ "caption": "Figure 4.1: The same system seen two ways. Left: the solution is where the lines meet. Right: the solution gives the weights that combine the columns a₁ = (1, 1) and a₂ = (1, −1) into b. Make the columns parallel to see the two ways a system can fail to have exactly one solution."}
+```
+
+### 4.1.2 Column space and null space
+:::definition 4.1 Column space and null space
+For $A \in \mathbb{R}^{m\times n}$:
+
+- the **column space** (or *range*) is $\operatorname{col}(A) = \{A\mathbf{x} : \mathbf{x} \in \mathbb{R}^n\} = \operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_n\} \subseteq \mathbb{R}^m$;
+- the **null space** (or *kernel*) is $\operatorname{null}(A) = \{\mathbf{x} \in \mathbb{R}^n : A\mathbf{x} = \mathbf{0}\} \subseteq \mathbb{R}^n$.
+:::
+
+:::proposition 4.2
+$\operatorname{col}(A)$ is a subspace of $\mathbb{R}^m$ and $\operatorname{null}(A)$ is a subspace of $\mathbb{R}^n$. The system $A\mathbf{x} = \mathbf{b}$ has a solution if and only if $\mathbf{b} \in \operatorname{col}(A)$.
+:::
+
+:::proof
+$\operatorname{col}(A)$ is a span, so it is a subspace by Proposition 3.9. For the null space: $A\mathbf{0} = \mathbf{0}$; if $A\mathbf{x} = A\mathbf{y} = \mathbf{0}$ then $A(\mathbf{x} + \mathbf{y}) = \mathbf{0}$ and $A(c\mathbf{x}) = cA\mathbf{x} = \mathbf{0}$. The last statement is the definition of $\operatorname{col}(A)$.
+:::
+
+:::theorem 4.3 Structure of the solution set
+Suppose $\mathbf{x}_p$ is one solution of $A\mathbf{x} = \mathbf{b}$ (a *particular solution*). Then the set of all solutions is
+$$\{\mathbf{x}_p + \mathbf{z} : \mathbf{z} \in \operatorname{null}(A)\}.$$
+:::
+
+:::proof
+If $\mathbf{z} \in \operatorname{null}(A)$, then $A(\mathbf{x}_p + \mathbf{z}) = \mathbf{b} + \mathbf{0} = \mathbf{b}$, so $\mathbf{x}_p + \mathbf{z}$ is a solution. Conversely, if $A\mathbf{x} = \mathbf{b}$, then $A(\mathbf{x} - \mathbf{x}_p) = \mathbf{b} - \mathbf{b} = \mathbf{0}$, so $\mathbf{z} := \mathbf{x} - \mathbf{x}_p \in \operatorname{null}(A)$ and $\mathbf{x} = \mathbf{x}_p + \mathbf{z}$.
+:::
+
+So the solution set, when it is not empty, is a copy of the null space shifted by $\mathbf{x}_p$: an affine subspace, just like the line $x_2 = 2x_1 + 1$ in §3.1.
+
+:::corollary 4.4
+A solvable system $A\mathbf{x} = \mathbf{b}$ has exactly one solution if and only if $\operatorname{null}(A) = \{\mathbf{0}\}$, which holds if and only if the columns of $A$ are linearly independent.
+:::
+
+:::proof
+The first equivalence is immediate from Theorem 4.3. For the second: $A\mathbf{x} = x_1\mathbf{a}_1 + \cdots + x_n\mathbf{a}_n$, so "the only $\mathbf{x}$ with $A\mathbf{x} = \mathbf{0}$ is $\mathbf{0}$" is precisely the definition of independence of the columns.
+:::
+
+### 4.1.3 Gaussian elimination
+To actually solve a system, we simplify it with operations that do not change its solutions.
+
+:::definition 4.5 Elementary row operations
+The three **elementary row operations** on a system (or on its *augmented matrix* $[\,A \mid \mathbf{b}\,]$) are:
+
+1. swap two rows;
+2. multiply a row by a nonzero scalar;
+3. add a multiple of one row to a different row.
+:::
+
+:::proposition 4.6
+Elementary row operations do not change the set of solutions.
+:::
+
+:::proof
+Any solution of the old system satisfies every new equation, because each new equation is a combination of old ones. Each operation can be undone by another elementary operation (swap back; multiply by $1/c$; subtract the multiple that was added), so by the same argument, every solution of the new system also solves the old one.
+:::
+
+Gaussian elimination uses these operations to reach a staircase shape.
+
+:::definition 4.7 Row echelon form
+A matrix is in **row echelon form** if (i) all zero rows are at the bottom, and (ii) the first nonzero entry of each nonzero row, called its **pivot**, lies strictly to the right of the pivot in the row above. It follows that every entry below a pivot is zero. It is in **reduced row echelon form** if, in addition, every pivot is 1 and is the only nonzero entry in its column. Columns containing a pivot are *pivot columns*; the corresponding unknowns are *pivot variables*, and the remaining unknowns are **free variables**.
+:::
+
+The algorithm: work column by column from the left; choose a row with a nonzero entry in the current column (swap it up if needed); use operation (3) to create zeros below that pivot; move down one row and right one column, and repeat. Then solve by back substitution, from the last pivot upward.
+
+:::example 4.8 A unique solution
+Solve
+$$\begin{aligned} x + 2y + z &= 2 \\ 2x + 5y + 3z &= 6 \\ x + 3y + 4z &= 10 \end{aligned} \qquad \left[\begin{array}{ccc|c} 1 & 2 & 1 & 2 \\ 2 & 5 & 3 & 6 \\ 1 & 3 & 4 & 10 \end{array}\right].$$
+--- solution
+Subtract $2\times$ row 1 from row 2, and row 1 from row 3; then subtract the new row 2 from row 3:
+$$\left[\begin{array}{ccc|c} 1 & 2 & 1 & 2 \\ 0 & 1 & 1 & 2 \\ 0 & 1 & 3 & 8 \end{array}\right] \longrightarrow \left[\begin{array}{ccc|c} 1 & 2 & 1 & 2 \\ 0 & 1 & 1 & 2 \\ 0 & 0 & 2 & 6 \end{array}\right].$$
+Back substitution: $2z = 6$ gives $z = 3$; then $y + z = 2$ gives $y = -1$; then $x + 2y + z = 2$ gives $x = 2 + 2 - 3 = 1$. The unique solution is $(x, y, z) = (1, -1, 3)$. Every column has a pivot and there are no free variables, which is why the solution is unique.
+:::
+
+Step through the same elimination, then carry on to reduced row echelon form. Pick other systems from the menu, or type your own; the arithmetic is exact, in fractions.
+
+```widget gauss
+{"presets": [
+  {"name": "Example 4.8: a unique solution", "M": ["1 2 1 | 2", "2 5 3 | 6", "1 3 4 | 10"]},
+  {"name": "Example 4.10: infinitely many solutions", "M": ["1 2 1 | 4", "2 4 3 | 9"]},
+  {"name": "A system with no solution", "M": ["1 1 2 | 3", "2 3 5 | 7", "1 2 3 | 5"]},
+  {"name": "A row swap is needed", "M": ["0 2 4 | 2", "3 1 -1 | 4", "1 1 1 | 2"]},
+  {"name": "Rank of a 3 x 4 matrix", "M": ["1 2 0 3", "2 4 1 7", "3 6 1 10"]}
+ ],
+ "caption": "Gaussian elimination one row operation at a time. Highlighted: the pivot in use and the row that just changed."}
+```
+
+:::remark 4.9 The LU decomposition
+Elimination secretly factors the matrix. Record each multiplier $\ell_{ij}$ used to subtract a multiple of row $j$ from row $i$ in a lower triangular matrix $L$ with ones on the diagonal; then $A = LU$, where $U$ is the upper triangular result of elimination. In Example 4.8 the multipliers were $\ell_{21} = 2$, $\ell_{31} = 1$, $\ell_{32} = 1$, so
+$$\begin{bmatrix} 1 & 2 & 1 \\ 2 & 5 & 3 \\ 1 & 3 & 4 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 2 & 1 & 0 \\ 1 & 1 & 1 \end{bmatrix}\begin{bmatrix} 1 & 2 & 1 \\ 0 & 1 & 1 \\ 0 & 0 & 2 \end{bmatrix}.$$
+(If rows must be swapped, the factorization becomes $PA = LU$ with a permutation matrix $P$.) Once $A$ is factored, each new system $A\mathbf{x} = \mathbf{b}$ is solved by two quick triangular solves, $L\mathbf{y} = \mathbf{b}$ and then $U\mathbf{x} = \mathbf{y}$, which is how libraries solve linear systems. Together with QR (§4.3.5), the eigendecomposition and the SVD (Chapter 6), and the Cholesky factorization of positive definite matrices, this completes the standard matrix decompositions.
+:::
+
+```python
+import numpy as np
+L = np.array([[1, 0, 0], [2, 1, 0], [1, 1, 1]])
+U = np.array([[1, 2, 1], [0, 1, 1], [0, 0, 2]])
+print(L @ U)
+print(np.linalg.solve(L @ U, [2, 6, 10]))
+```
+```output
+[[1 2 1]
+ [2 5 3]
+ [1 3 4]]
+[ 1. -1.  3.]
+```
+
+:::example 4.10 Infinitely many solutions
+Solve $x_1 + 2x_2 + x_3 = 4$, $2x_1 + 4x_2 + 3x_3 = 9$.
+--- solution
+Subtracting $2\times$ row 1 from row 2:
+$$\left[\begin{array}{ccc|c} 1 & 2 & 1 & 4 \\ 2 & 4 & 3 & 9 \end{array}\right] \longrightarrow \left[\begin{array}{ccc|c} 1 & 2 & 1 & 4 \\ 0 & 0 & 1 & 1 \end{array}\right].$$
+The pivots are in columns 1 and 3, so $x_2$ is free; call it $t$. Then $x_3 = 1$, and $x_1 = 4 - 2t - 1 = 3 - 2t$. Hence
+$$\mathbf{x} = \begin{bmatrix} 3 - 2t \\ t \\ 1 \end{bmatrix} = \underbrace{\begin{bmatrix} 3 \\ 0 \\ 1 \end{bmatrix}}_{\mathbf{x}_p} + t\underbrace{\begin{bmatrix} -2 \\ 1 \\ 0 \end{bmatrix}}_{\in\,\operatorname{null}(A)}, \qquad t \in \mathbb{R}.$$
+This is exactly the structure promised by Theorem 4.3. You can check $A(-2, 1, 0) = (-2 + 2, -4 + 4) = \mathbf{0}$.
+:::
+
+:::theorem 4.11 More unknowns than equations
+If $A \in \mathbb{R}^{m\times n}$ with $n > m$, then $A\mathbf{x} = \mathbf{0}$ has a nonzero solution.
+:::
+
+:::proof
+Reduce $A$ to echelon form; this does not change the solutions (Proposition 4.6). Each pivot occupies its own row, so there are at most $m < n$ pivots, and at least one variable is free. Set that free variable to 1 and any other free variables to 0, and solve for the pivot variables by back substitution. (A homogeneous system can never be inconsistent, since $\mathbf{x} = \mathbf{0}$ always works.) The result is a solution with a component equal to 1, so it is nonzero.
+:::
+
+:::corollary 4.12 Theorem 3.15(b)
+Any $k > n$ vectors in $\mathbb{R}^n$ are linearly dependent.
+:::
+
+:::proof
+Place them as the columns of an $n\times k$ matrix. By Theorem 4.11 there is $\mathbf{c} \ne \mathbf{0}$ with $\sum_j c_j\mathbf{v}_j = \mathbf{0}$, which is a nontrivial dependency.
+:::
+
+### 4.1.4 Rank
+:::definition 4.13 Rank
+The **rank** of a matrix is the dimension of its column space: $\operatorname{rank}(A) = \dim\operatorname{col}(A)$, the largest number of linearly independent columns.
+:::
+
+:::theorem 4.14 Rank and pivots
+$\operatorname{rank}(A)$ equals the number of pivots in any row echelon form of $A$. In fact, the pivot columns of $A$ itself form a basis of $\operatorname{col}(A)$.
+:::
+
+:::proof
+Each elementary row operation is multiplication on the left by an invertible matrix (this is Problem 4.1(c)), so an echelon form is $R = EA$ with $E$ invertible. For any coefficients $\mathbf{c}$, $A\mathbf{c} = \mathbf{0}$ if and only if $EA\mathbf{c} = \mathbf{0}$. In words: the columns of $A$ and the columns of $R$ satisfy exactly the same linear relations. In $R$ the pivot columns are independent (each has a nonzero entry, its pivot, in a row where the earlier pivot columns are zero), and each non-pivot column is a combination of the pivot columns to its left (solve for it by back substitution). Since the same relations hold in $A$, the pivot columns of $A$ are independent and span $\operatorname{col}(A)$.
+:::
+
+:::theorem 4.15 Row rank equals column rank
+$\operatorname{rank}(A) = \operatorname{rank}(A^\top)$. That is, the maximum number of independent rows equals the maximum number of independent columns.
+:::
+
+:::proof
+The *row space* of $A$ (the span of its rows, which is $\operatorname{col}(A^\top)$) is unchanged by row operations, because each new row is a combination of old rows and, since the operations are reversible, vice versa. In an echelon form, the nonzero rows are independent: look at the column of the first pivot, where only the first row is nonzero, to see that its coefficient in any vanishing combination must be 0; then repeat for the next row. So $\dim(\text{row space})$ = the number of nonzero rows = the number of pivots = $\operatorname{rank}(A)$ by Theorem 4.14.
+:::
+
+Consequently $\operatorname{rank}(A) \le \min(m, n)$. We say $A$ has **full column rank** if $\operatorname{rank}(A) = n$ (independent columns) and **full row rank** if $\operatorname{rank}(A) = m$.
+
+:::theorem 4.16 Rank–nullity
+For $A \in \mathbb{R}^{m\times n}$, $\qquad\operatorname{rank}(A) + \dim\operatorname{null}(A) = n.$
+:::
+
+:::proof
+In echelon form there are $r = \operatorname{rank}(A)$ pivot variables and $n - r$ free variables. For each free variable, set it to 1 and the other free variables to 0, and back-substitute; this gives $n - r$ *special solutions* $\mathbf{s}_1, \ldots, \mathbf{s}_{n-r} \in \operatorname{null}(A)$. They are independent: in the coordinate of the $j$-th free variable, $\mathbf{s}_j$ has a 1 and all the other special solutions have a 0. They span $\operatorname{null}(A)$: if $A\mathbf{z} = \mathbf{0}$, then $\mathbf{z} - \sum_j z_{f_j}\mathbf{s}_j$ (where $z_{f_j}$ is the value of the $j$-th free variable in $\mathbf{z}$) is a null vector whose free variables are all 0, and back substitution then forces its pivot variables to be 0 too. So $\dim\operatorname{null}(A) = n - r$.
+:::
+
+:::example 4.17
+In Example 4.10, $A$ is $2\times 3$ with 2 pivots, so $\operatorname{rank}(A) = 2$ and $\dim\operatorname{null}(A) = 3 - 2 = 1$, matching the single direction $(-2, 1, 0)$ that we found.
+:::
+
+Rank–nullity is a conservation law: of the $n$ input dimensions, $\operatorname{rank}(A)$ survive into the output and $\dim\operatorname{null}(A)$ are crushed to zero.
+
+:::proposition 4.18 Rank of a product
+$\operatorname{rank}(AB) \le \min\left(\operatorname{rank}(A), \operatorname{rank}(B)\right)$.
+:::
+
+:::proof
+Every column of $AB$ has the form $A\mathbf{b}_j$, so it lies in $\operatorname{col}(A)$; hence $\operatorname{col}(AB) \subseteq \operatorname{col}(A)$ and $\operatorname{rank}(AB) \le \operatorname{rank}(A)$. For the other bound, if $B\mathbf{x} = \mathbf{0}$ then $AB\mathbf{x} = \mathbf{0}$, so $\operatorname{null}(B) \subseteq \operatorname{null}(AB)$. Both $B$ and $AB$ have the same number of columns $p$, so by rank–nullity, $\operatorname{rank}(AB) = p - \dim\operatorname{null}(AB) \le p - \dim\operatorname{null}(B) = \operatorname{rank}(B)$.
+:::
+
+:::proposition 4.19 Rank-one matrices
+If $\mathbf{u} \ne \mathbf{0}$ and $\mathbf{v} \ne \mathbf{0}$, then $\operatorname{rank}(\mathbf{u}\mathbf{v}^\top) = 1$. Conversely, every matrix of rank 1 can be written as $\mathbf{u}\mathbf{v}^\top$.
+:::
+
+:::proof
+Column $j$ of $\mathbf{u}\mathbf{v}^\top$ is $v_j\mathbf{u}$, so every column is a multiple of $\mathbf{u}$, and at least one is nonzero because some $v_j \ne 0$; hence the column space is the line $\operatorname{span}\{\mathbf{u}\}$. Conversely, if $\operatorname{rank}(A) = 1$, then $\operatorname{col}(A) = \operatorname{span}\{\mathbf{u}\}$ for some $\mathbf{u} \ne \mathbf{0}$, so column $j$ is $v_j\mathbf{u}$ for some number $v_j$, and $A = \mathbf{u}\mathbf{v}^\top$ with $\mathbf{v} = (v_1, \ldots, v_n)$.
+:::
+
+By the outer-product view of multiplication, a product $UV^\top$ with $U \in \mathbb{R}^{m\times k}$ and $V \in \mathbb{R}^{n\times k}$ is a sum of $k$ rank-one matrices, so it has rank at most $k$. Low-rank structure like this is everywhere: in PCA, in the singular value decomposition (Chapter 6), and in LoRA, a popular way to fine-tune large language models cheaply (Chapter 21).
+
+| Rank of $A \in \mathbb{R}^{m\times n}$ | Solutions of $A\mathbf{x} = \mathbf{b}$ | Shape |
+|---|---|---|
+| $r = m = n$ | exactly one, for every $\mathbf{b}$ | square, invertible |
+| $r = n < m$ | none or exactly one | tall, independent columns |
+| $r = m < n$ | infinitely many, for every $\mathbf{b}$ | wide, independent rows |
+| $r < m$, $r < n$ | none or infinitely many | rank-deficient |
+
+```python
+import numpy as np
+A = np.array([[1, 2, 0, 3], [2, 4, 1, 7], [3, 6, 1, 10]])
+r = np.linalg.matrix_rank(A)
+print(r, A.shape[1] - r)     # rank and nullity
+```
+```output
+2 2
+```
+
+:::check
+$A$ is $5\times 8$ and $A\mathbf{x} = \mathbf{0}$ has a 4-dimensional solution space. What is $\operatorname{rank}(A^\top)$?
+?num 4
+---
+Rank–nullity: $\operatorname{rank}(A) = 8 - 4 = 4$, and row rank equals column rank, so $\operatorname{rank}(A^\top) = 4$.
+:::
+
+@sec 4.2 Inverses and Determinants
+### 4.2.1 The inverse of a matrix
+:::definition 4.20 Inverse
+A square matrix $A \in \mathbb{R}^{n\times n}$ is **invertible** (or *nonsingular*) if there is a matrix $A^{-1}$ with
+$$AA^{-1} = A^{-1}A = I_n.$$
+A square matrix that is not invertible is **singular**. Only square matrices have two-sided inverses.
+:::
+
+:::proposition 4.21
+A matrix has at most one inverse.
+:::
+
+:::proof
+If $B$ and $C$ are both inverses of $A$, then $B = BI = B(AC) = (BA)C = IC = C$.
+:::
+
+:::theorem 4.22 A one-sided inverse is enough
+If $A, B \in \mathbb{R}^{n\times n}$ and $AB = I$, then also $BA = I$, so $B = A^{-1}$.
+:::
+
+:::proof
+If $B\mathbf{x} = \mathbf{0}$ then $\mathbf{x} = AB\mathbf{x} = \mathbf{0}$, so $\operatorname{null}(B) = \{\mathbf{0}\}$ and, by rank–nullity, $\operatorname{rank}(B) = n$. Then $\operatorname{col}(B)$ is an $n$-dimensional subspace of $\mathbb{R}^n$, so it is all of $\mathbb{R}^n$ (Theorem 3.15(c)). So for any $\mathbf{y}$ we can write $\mathbf{y} = B\mathbf{x}$, and then $BA\mathbf{y} = BAB\mathbf{x} = B(AB)\mathbf{x} = B\mathbf{x} = \mathbf{y}$. Since $BA\mathbf{y} = \mathbf{y}$ for every $\mathbf{y}$, applying this to each $\mathbf{e}_j$ shows that every column of $BA$ is the corresponding column of $I$, that is, $BA = I$.
+:::
+
+:::proposition 4.23 Algebra of inverses
+If $A$ and $B$ are invertible $n\times n$ matrices and $c \ne 0$, then
+$$(AB)^{-1} = B^{-1}A^{-1}, \qquad (A^\top)^{-1} = (A^{-1})^\top, \qquad (cA)^{-1} = c^{-1}A^{-1}, \qquad (A^{-1})^{-1} = A.$$
+:::
+
+:::proof
+By Theorem 4.22 it is enough to check one product in each case. $(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AA^{-1} = I$. $A^\top(A^{-1})^\top = (A^{-1}A)^\top = I^\top = I$, using $(XY)^\top = Y^\top X^\top$. The last two are immediate.
+:::
+
+Like transposes, inverses reverse the order of a product. This makes sense: to undo "put on socks, then shoes", you take off the shoes first.
+
+:::proposition 4.24 The 2 × 2 inverse
+$\begin{bmatrix} a & b \\ c & d \end{bmatrix}$ is invertible if and only if $ad - bc \ne 0$, and then
+$$\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}.$$
+:::
+
+:::proof
+Multiplying, $\begin{bmatrix} a & b \\ c & d \end{bmatrix}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix} = (ad - bc)I$. If $ad - bc \ne 0$, divide by it. If $ad - bc = 0$, this product shows that $A$ times a matrix $M$ is zero. If $M \ne 0$, some nonzero column of $M$ lies in $\operatorname{null}(A)$, so $A$ is singular (Theorem 4.26 below); if $M = 0$ then $a = b = c = d = 0$ and $A = 0$ is singular too.
+:::
+
+:::example 4.25
+Invert $A = \begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}$ and check the answer.
+--- solution
+$ad - bc = 6 - 5 = 1$, so $A^{-1} = \begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix}$. Check:
+$$\begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}\begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix} = \begin{bmatrix} 6 - 5 & -2 + 2 \\ 15 - 15 & -5 + 6 \end{bmatrix} = I.$$
+:::
+
+In practice, an inverse is computed by row-reducing $[\,A \mid I\,]$ to $[\,I \mid A^{-1}\,]$ (*Gauss–Jordan elimination*): the row operations amount to multiplying by some $E$ with $EA = I$, so they turn $I$ into $E = A^{-1}$.
+
+```widget gauss
+{"presets": [
+  {"name": "Gauss–Jordan on [A | I] for Example 4.25", "M": ["2 1 1 0", "5 3 0 1"]},
+  {"name": "Gauss–Jordan on a 3 x 3 matrix", "M": ["1 2 1 1 0 0", "2 5 3 0 1 0", "1 3 4 0 0 1"]}
+ ],
+ "caption": "Row-reducing [A | I]: when the left block becomes I, the right block is A⁻¹."}
+```
+
+:::theorem 4.26 The Invertible Matrix Theorem
+For a square matrix $A \in \mathbb{R}^{n\times n}$, the following are all equivalent:
+
+- (a) $A$ is invertible;
+- (b) $A\mathbf{x} = \mathbf{b}$ has a unique solution for every $\mathbf{b}$;
+- (c) $\operatorname{null}(A) = \{\mathbf{0}\}$;
+- (d) the columns of $A$ are independent;
+- (e) the columns of $A$ span $\mathbb{R}^n$;
+- (f) $\operatorname{rank}(A) = n$;
+- (g) $\det(A) \ne 0$ (§4.2.2);
+- (h) $A^\top$ is invertible.
+:::
+
+:::proof
+*Sketch.* (c)$\Leftrightarrow$(d) is Corollary 4.4. (d)$\Leftrightarrow$(f) is the definition of rank, and (f)$\Leftrightarrow$(e) holds because an $n$-dimensional subspace of $\mathbb{R}^n$ is all of $\mathbb{R}^n$ (Theorem 3.15). (a)$\Rightarrow$(b): $\mathbf{x} = A^{-1}\mathbf{b}$ is a solution, and it is the only one, because $A\mathbf{x} = \mathbf{b}$ implies $\mathbf{x} = A^{-1}A\mathbf{x} = A^{-1}\mathbf{b}$. (b)$\Rightarrow$(c): take $\mathbf{b} = \mathbf{0}$. (e)$\Rightarrow$(a): solve $A\mathbf{b}_j = \mathbf{e}_j$ for each $j$ and let $B = [\mathbf{b}_1 \cdots \mathbf{b}_n]$; then $AB = I$, so $B = A^{-1}$ by Theorem 4.22. (a)$\Leftrightarrow$(h) is Proposition 4.23, and (g) is Theorem 4.30 below.
+:::
+
+When you meet an eigenvalue in Chapter 6, you will add one more equivalent condition to this list: 0 is not an eigenvalue of $A$.
+
+:::pitfall
+Inverses invite three common mistakes.
+
+- $(A + B)^{-1} \ne A^{-1} + B^{-1}$ in general. Even for $1\times 1$ matrices, $\frac{1}{2+1} \ne \frac12 + \frac11$.
+- Do not cancel matrices you cannot invert: from $AB = AC$ you may conclude $B = C$ only if $A$ is invertible.
+- In code, never solve $A\mathbf{x} = \mathbf{b}$ by computing `np.linalg.inv(A) @ b`. Use `np.linalg.solve(A, b)`, which is faster and more accurate (§5.1.7).
+:::
+
+:::check
+$A$ and $B$ are invertible, with $A^{-1} = \begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}$ and $B^{-1} = \begin{bmatrix} 3 & 0 \\ 1 & 1 \end{bmatrix}$. What is the top-left entry of $(AB)^{-1}$?
+?num 3
+---
+$(AB)^{-1} = B^{-1}A^{-1} = \begin{bmatrix} 3 & 0 \\ 1 & 1 \end{bmatrix}\begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 3 & 6 \\ 1 & 3 \end{bmatrix}$. The order reverses; $A^{-1}B^{-1}$ would give 5.
+:::
+
+### 4.2.2 Determinants
+The determinant is a single number that measures how a square matrix scales volume, and it is zero exactly when the matrix is singular.
+
+**The $2\times 2$ case.** $\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = \begin{vmatrix} a & b \\ c & d \end{vmatrix} = ad - bc$.
+
+:::proposition 4.27 Area
+$|ad - bc|$ is the area of the parallelogram spanned by the columns $\mathbf{a}_1 = (a, c)$ and $\mathbf{a}_2 = (b, d)$.
+:::
+
+(The proof writes the area as base times height, $\|\mathbf{a}_1\|\,\|\mathbf{a}_2\|\,|\sin\theta|$, and uses the identity $\|\mathbf{a}_1\|^2\|\mathbf{a}_2\|^2 - (\mathbf{a}_1\cdot\mathbf{a}_2)^2 = (ad - bc)^2$.)
+
+In Figure 3.3, $\det\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} = 4 - 1 = 3$, the area of the image of the unit square. The sign of the determinant records orientation: it is negative when the map flips the plane over, as a reflection does. Drag the columns below until the determinant reaches 0: the parallelogram flattens and the whole plane collapses onto a line.
+
+```widget linmap
+{"A": [[2, 1], [1, 2]], "presets": ["Ex", "S", "H", "R", "F", "D", "Pj"],
+ "caption": "det A is the signed area of the image of the unit square. Red means negative: the map reverses orientation."}
+```
+
+**The general case.** For $A \in \mathbb{R}^{n\times n}$, let $M_{ij}$ be the $(n-1)\times(n-1)$ matrix obtained by deleting row $i$ and column $j$ (a *minor*). The determinant can be defined recursively by **cofactor expansion** along the first row:
+$$\det A = \sum_{j=1}^n (-1)^{1+j}a_{1j}\det M_{1j},$$
+starting from $\det[a] = a$ for $1\times 1$ matrices. The signs $(-1)^{i+j}$ follow a checkerboard pattern $\begin{smallmatrix} + & - & + \\ - & + & - \\ + & - & + \end{smallmatrix}$, and one can show that expanding along any row or column gives the same answer. For $3\times 3$ matrices:
+$$\begin{vmatrix} a & b & c \\ d & e & f \\ g & h & i \end{vmatrix} = a(ei - fh) - b(di - fg) + c(dh - eg).$$
+
+:::theorem 4.28 Properties of the determinant
+For $A, B \in \mathbb{R}^{n\times n}$:
+
+1. $\det I = 1$.
+2. Swapping two rows changes the sign of the determinant.
+3. The determinant is linear in each row separately (when the other rows are held fixed).
+4. If two rows are equal, $\det A = 0$.
+5. Adding a multiple of one row to another row does not change $\det A$.
+6. If $A$ is triangular, $\det A = a_{11}a_{22}\cdots a_{nn}$.
+7. $\det(AB) = \det(A)\det(B)$.
+8. $\det(A^\top) = \det(A)$. So every statement about rows also holds for columns.
+9. If $A$ is invertible, $\det(A^{-1}) = 1/\det(A)$.
+10. $\det(cA) = c^n\det(A)$.
+:::
+
+:::proof
+*Of selected parts.* Properties (1)–(3) can be checked from the cofactor formula (by induction on $n$), and they are in fact enough to determine the determinant completely; (6)–(8) take more work, and we accept them. (4) from (2): swapping the two equal rows leaves $A$ unchanged but flips the sign, so $\det A = -\det A$, hence $\det A = 0$. (5) from (3) and (4): replacing row $i$ by $\mathbf{r}_i + c\mathbf{r}_j$ gives, by linearity in row $i$, $\det A + c\det A'$, where $A'$ has row $j$ in both positions $i$ and $j$; so $\det A' = 0$. (9) from (7): $\det(A)\det(A^{-1}) = \det(AA^{-1}) = \det I = 1$. (10) from (3): multiplying all $n$ rows by $c$ multiplies the determinant by $c$ once per row.
+:::
+
+Properties (2), (3) and (5) tell you exactly how each row operation affects the determinant, which gives the practical way to compute it: *eliminate to triangular form, keeping track of swaps and scalings, then multiply the diagonal*.
+
+:::example 4.29
+Compute the determinant of the matrix of Example 4.8.
+--- solution
+Elimination used only operation (3), which does not change the determinant, and ended at a triangular matrix:
+$$\det\begin{bmatrix} 1 & 2 & 1 \\ 2 & 5 & 3 \\ 1 & 3 & 4 \end{bmatrix} = \det\begin{bmatrix} 1 & 2 & 1 \\ 0 & 1 & 1 \\ 0 & 0 & 2 \end{bmatrix} = 1\cdot 1\cdot 2 = 2.$$
+Check by cofactor expansion: $1(5\cdot 4 - 3\cdot 3) - 2(2\cdot 4 - 3\cdot 1) + 1(2\cdot 3 - 5\cdot 1) = 11 - 10 + 1 = 2$.
+:::
+
+:::theorem 4.30
+A square matrix $A$ is invertible if and only if $\det A \ne 0$.
+:::
+
+:::proof
+Reduce $A$ to an echelon form $R$, which is upper triangular. Each row operation multiplies the determinant by a nonzero number ($-1$, $c \ne 0$, or 1), so $\det A \ne 0$ if and only if $\det R \ne 0$. By property (6), $\det R$ is the product of the diagonal of $R$, which is nonzero exactly when all $n$ diagonal entries are pivots, that is, when $\operatorname{rank}(A) = n$, which by Theorem 4.26 means $A$ is invertible.
+:::
+
+:::bigidea What the determinant means
+For $A \in \mathbb{R}^{n\times n}$, the map $\mathbf{x} \mapsto A\mathbf{x}$ multiplies every volume by $|\det A|$: the unit cube becomes a parallelepiped of volume $|\det A|$. With that picture, the properties become obvious. $\det(AB) = \det A\det B$ because scaling factors multiply when you compose maps. $\det A = 0$ exactly when $A$ squashes space into a lower-dimensional set, which destroys information and so cannot be undone. Volume scaling is also the reason determinants appear in the change-of-variables formula for probability densities (Chapter 8) and in some generative models.
+:::
+
+:::pitfall
+Determinants invite three common mistakes.
+
+- $\det(A + B) \ne \det A + \det B$ in general.
+- $\det(cA) = c^n\det A$, not $c\det A$: scaling a $3\times 3$ matrix by 2 multiplies its determinant by 8.
+- Cofactor expansion of an $n\times n$ matrix takes roughly $n!$ operations, which is useless for large $n$ ($20! \approx 2.4\times 10^{18}$). Elimination takes about $n^3$. Use cofactors only for small matrices or matrices with many zeros.
+:::
+
+```python
+import numpy as np
+A = np.array([[1, 2, 1], [2, 5, 3], [1, 3, 4]])
+B = np.array([[2, 0, 1], [1, 1, 0], [0, 3, 1]])
+print(round(np.linalg.det(A), 6), round(np.linalg.det(B), 6))
+print(round(np.linalg.det(A @ B), 6), round(np.linalg.det(2 * A), 6))
+```
+```output
+2.0 5.0
+10.0 16.0
+```
+
+:::check
+$A$ is $4\times 4$ with $\det A = 3$. What is $\det(-2A^{-1})$?
+?num 5.33 0.01
+---
+$\det(cB) = c^n\det B$ with $n = 4$ and $\det A^{-1} = 1/3$: $(-2)^4\cdot\frac13 = \frac{16}{3} \approx 5.33$.
+:::
+
+@sec 4.3 Orthogonality and Projections
+This section answers one question that turns out to be everywhere in machine learning: *what is the closest point to $\mathbf{b}$ among all the points of some subspace?* The answer is an orthogonal projection, and the formula we derive for it is the least-squares estimator of linear regression.
+
+### 4.3.1 Orthogonal and orthonormal sets
+:::definition 4.31 Orthogonal and orthonormal sets
+Vectors $\mathbf{q}_1, \ldots, \mathbf{q}_k$ are **orthogonal** if $\mathbf{q}_i\cdot\mathbf{q}_j = 0$ whenever $i \ne j$. They are **orthonormal** if, in addition, each has length 1; compactly, $\mathbf{q}_i\cdot\mathbf{q}_j = \delta_{ij}$, where the *Kronecker delta* $\delta_{ij}$ is 1 if $i = j$ and 0 otherwise.
+:::
+
+:::proposition 4.32
+Nonzero orthogonal vectors are linearly independent.
+:::
+
+:::proof
+Suppose $\sum_j c_j\mathbf{q}_j = \mathbf{0}$. Take the dot product of both sides with $\mathbf{q}_i$. Every term with $j \ne i$ vanishes, leaving $c_i\|\mathbf{q}_i\|^2 = 0$. Since $\mathbf{q}_i \ne \mathbf{0}$, $c_i = 0$. This holds for every $i$.
+:::
+
+The same trick, "dot both sides with $\mathbf{q}_i$ to isolate the $i$-th coefficient", gives the main reason orthonormal bases are so convenient.
+
+:::theorem 4.33 Coordinates in an orthonormal basis
+If $\mathbf{q}_1, \ldots, \mathbf{q}_n$ is an orthonormal basis of $\mathbb{R}^n$, then for every $\mathbf{x}$,
+$$\mathbf{x} = \sum_{i=1}^n (\mathbf{q}_i\cdot\mathbf{x})\,\mathbf{q}_i \qquad\text{and}\qquad \|\mathbf{x}\|^2 = \sum_{i=1}^n (\mathbf{q}_i\cdot\mathbf{x})^2.$$
+:::
+
+:::proof
+Write $\mathbf{x} = \sum_j c_j\mathbf{q}_j$ (possible since we have a basis) and dot with $\mathbf{q}_i$: $\mathbf{q}_i\cdot\mathbf{x} = \sum_j c_j\delta_{ij} = c_i$. For the length, $\|\mathbf{x}\|^2 = \left(\sum_i c_i\mathbf{q}_i\right)\cdot\left(\sum_j c_j\mathbf{q}_j\right) = \sum_{i,j} c_ic_j\delta_{ij} = \sum_i c_i^2$.
+:::
+
+With a general basis, finding coordinates means solving a linear system. With an orthonormal basis, each coordinate is a single dot product.
+
+### 4.3.2 Projection onto a line
+Let $\mathbf{a} \ne \mathbf{0}$ span a line through the origin, and let $\mathbf{b}$ be any vector. We want the point $\mathbf{p} = t\mathbf{a}$ on the line that is closest to $\mathbf{b}$. We minimize the squared distance, using (3.1):
+$$f(t) = \|\mathbf{b} - t\mathbf{a}\|^2 = \|\mathbf{b}\|^2 - 2t(\mathbf{a}\cdot\mathbf{b}) + t^2\|\mathbf{a}\|^2.$$
+This is an upward parabola in $t$, minimized where $f'(t) = -2\,\mathbf{a}\cdot\mathbf{b} + 2t\|\mathbf{a}\|^2 = 0$, that is, at $t^* = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}$.
+
+:::theorem 4.34 Projection onto a line
+The point of $\operatorname{span}\{\mathbf{a}\}$ closest to $\mathbf{b}$ is
+$$\operatorname{proj}_{\mathbf{a}}(\mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a} = \underbrace{\frac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}}}_{P}\,\mathbf{b},$$
+and the residual $\mathbf{e} = \mathbf{b} - \operatorname{proj}_{\mathbf{a}}(\mathbf{b})$ is orthogonal to $\mathbf{a}$.
+:::
+
+:::proof
+The minimization was done above. For orthogonality, $\mathbf{a}\cdot\mathbf{e} = \mathbf{a}\cdot\mathbf{b} - \frac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}(\mathbf{a}\cdot\mathbf{a}) = 0$. For the matrix form, $\frac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\mathbf{a} = \mathbf{a}\frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}} = \frac{\mathbf{a}\mathbf{a}^\top}{\mathbf{a}^\top\mathbf{a}}\mathbf{b}$, because the scalar $\mathbf{a}^\top\mathbf{b}$ can be moved past $\mathbf{a}$.
+:::
+
+```widget dot
+{"u": [3, 1], "v": [1, 2.5], "names": ["a", "b"],
+ "caption": "Figure 4.2: Projecting b onto the line spanned by a. The closest point p is the one where the error e = b − p (dashed) meets the line at a right angle."}
+```
+
+:::example 4.35
+Project $\mathbf{b} = (3, 0, 3)$ onto the line spanned by $\mathbf{a} = (1, 2, 2)$, and find the distance from $\mathbf{b}$ to the line.
+--- solution
+We have $\mathbf{a}\cdot\mathbf{b} = 3 + 0 + 6 = 9$ and $\mathbf{a}\cdot\mathbf{a} = 9$, so $\mathbf{p} = \frac99\mathbf{a} = (1, 2, 2)$ and $\mathbf{e} = \mathbf{b} - \mathbf{p} = (2, -2, 1)$. Check: $\mathbf{a}\cdot\mathbf{e} = 2 - 4 + 2 = 0$. The distance from $\mathbf{b}$ to the line is $\|\mathbf{e}\| = 3$.
+:::
+
+The projection matrix $P = \mathbf{a}\mathbf{a}^\top/(\mathbf{a}^\top\mathbf{a})$ has rank one (Proposition 4.19), is symmetric, and satisfies $P^2 = P$: projecting twice is the same as projecting once, because a point already on the line stays where it is.
+
+### 4.3.3 Projection onto a subspace: least squares
+Now replace the line by the column space of a matrix $A \in \mathbb{R}^{m\times n}$ with independent columns. Points of $\operatorname{col}(A)$ have the form $A\mathbf{x}$, so we seek
+$$\hat{\mathbf{x}} = \arg\min_{\mathbf{x}\in\mathbb{R}^n} \|\mathbf{b} - A\mathbf{x}\|^2.$$
+Guided by the picture for a line, we guess that at the best point the residual $\mathbf{e} = \mathbf{b} - A\hat{\mathbf{x}}$ is orthogonal to the whole subspace, that is, to every column of $A$:
+$$\mathbf{a}_j\cdot(\mathbf{b} - A\hat{\mathbf{x}}) = 0 \text{ for all } j \iff A^\top(\mathbf{b} - A\hat{\mathbf{x}}) = \mathbf{0} \iff A^\top A\,\hat{\mathbf{x}} = A^\top\mathbf{b}.$$
+These are the **normal equations** ("normal" is an old word for "perpendicular"). To solve them we need $A^\top A$ to be invertible.
+
+:::lemma 4.36
+$A^\top A$ is invertible if and only if the columns of $A$ are linearly independent.
+:::
+
+:::proof
+$A^\top A$ is square ($n\times n$), so by Theorem 4.26 it suffices to show $\operatorname{null}(A^\top A) = \operatorname{null}(A)$, since then one null space is $\{\mathbf{0}\}$ exactly when the other is. If $A\mathbf{x} = \mathbf{0}$ then clearly $A^\top A\mathbf{x} = \mathbf{0}$. Conversely, if $A^\top A\mathbf{x} = \mathbf{0}$, then
+$$0 = \mathbf{x}^\top A^\top A\mathbf{x} = (A\mathbf{x})^\top(A\mathbf{x}) = \|A\mathbf{x}\|^2,$$
+so $A\mathbf{x} = \mathbf{0}$.
+:::
+
+The trick "multiply by $\mathbf{x}^\top$ on the left to turn $A^\top A\mathbf{x}$ into $\|A\mathbf{x}\|^2$" is worth remembering; it reappears whenever positive definite matrices do (Chapter 6).
+
+:::theorem 4.37 Orthogonal projection and least squares
+Let $A \in \mathbb{R}^{m\times n}$ have independent columns and let $\mathbf{b} \in \mathbb{R}^m$. Then:
+
+- (a) the normal equations have the unique solution $\hat{\mathbf{x}} = (A^\top A)^{-1}A^\top\mathbf{b}$;
+- (b) $\mathbf{p} = A\hat{\mathbf{x}}$ is the unique point of $\operatorname{col}(A)$ closest to $\mathbf{b}$, and $\hat{\mathbf{x}}$ is the unique minimizer of $\|\mathbf{b} - A\mathbf{x}\|^2$;
+- (c) the residual $\mathbf{e} = \mathbf{b} - \mathbf{p}$ is orthogonal to every vector in $\operatorname{col}(A)$.
+
+The matrix $P = A(A^\top A)^{-1}A^\top$, which sends $\mathbf{b}$ to $\mathbf{p}$, is the **projection matrix** onto $\operatorname{col}(A)$.
+:::
+
+:::proof
+(a) follows from Lemma 4.36. (c) The normal equations say $A^\top\mathbf{e} = \mathbf{0}$, that is, $\mathbf{e}$ is orthogonal to every column of $A$, and hence to every combination $A\mathbf{y}$ of the columns: $(A\mathbf{y})\cdot\mathbf{e} = \mathbf{y}^\top A^\top\mathbf{e} = 0$. (b) For any $\mathbf{x}$, split the error as
+$$\mathbf{b} - A\mathbf{x} = \underbrace{(\mathbf{b} - A\hat{\mathbf{x}})}_{\mathbf{e}} + \underbrace{A(\hat{\mathbf{x}} - \mathbf{x})}_{\in\,\operatorname{col}(A)}.$$
+The two pieces are orthogonal by (c), so the Pythagorean theorem (Corollary 3.22) gives
+$$\|\mathbf{b} - A\mathbf{x}\|^2 = \|\mathbf{e}\|^2 + \|A(\hat{\mathbf{x}} - \mathbf{x})\|^2 \ge \|\mathbf{e}\|^2.$$
+Equality holds if and only if $A(\hat{\mathbf{x}} - \mathbf{x}) = \mathbf{0}$, which (independent columns) means $\mathbf{x} = \hat{\mathbf{x}}$.
+:::
+
+:::proposition 4.38
+The projection matrix $P = A(A^\top A)^{-1}A^\top$ satisfies $P^\top = P$ and $P^2 = P$.
+:::
+
+:::proof
+$P^\top = (A^\top)^\top\left((A^\top A)^{-1}\right)^\top A^\top = A\left((A^\top A)^\top\right)^{-1}A^\top = A(A^\top A)^{-1}A^\top = P$, using Proposition 4.23 and the symmetry of $A^\top A$. And $P^2 = A(A^\top A)^{-1}(A^\top A)(A^\top A)^{-1}A^\top = A(A^\top A)^{-1}A^\top = P$.
+:::
+
+:::example 4.39 Fitting a line
+Find the line $y = c_0 + c_1t$ that best fits the points $(t, y) = (0, 1), (1, 1), (2, 3)$ in the least-squares sense.
+--- solution
+We want $c_0 + c_1t_i \approx y_i$ for each $i$, which is $A\mathbf{c} \approx \mathbf{y}$ with
+$$A = \begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \end{bmatrix}, \qquad \mathbf{c} = \begin{bmatrix} c_0 \\ c_1 \end{bmatrix}, \qquad \mathbf{y} = \begin{bmatrix} 1 \\ 1 \\ 3 \end{bmatrix}.$$
+The column of ones carries the intercept; this is the bias trick of Remark 3.55. There are three equations and only two unknowns, so there is no exact solution; we solve the normal equations instead:
+$$A^\top A = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}, \quad A^\top\mathbf{y} = \begin{bmatrix} 5 \\ 7 \end{bmatrix}, \quad \hat{\mathbf{c}} = \frac16\begin{bmatrix} 5 & -3 \\ -3 & 3 \end{bmatrix}\begin{bmatrix} 5 \\ 7 \end{bmatrix} = \begin{bmatrix} 2/3 \\ 1 \end{bmatrix}.$$
+The best line is $y = \frac23 + t$. Its predictions are $\mathbf{p} = (\frac23, \frac53, \frac83)$, and the residuals are $\mathbf{e} = (\frac13, -\frac23, \frac13)$. Check that $A^\top\mathbf{e} = \left(\frac13 - \frac23 + \frac13,\ 0 - \frac23 + \frac23\right) = \mathbf{0}$. Notice what the first component of $A^\top\mathbf{e} = \mathbf{0}$ says: because $A$ has a column of ones, the residuals of a least-squares fit with an intercept always sum to zero.
+:::
+
+Drag the three points of Example 4.39, or add more. The red dashes are the residuals; switch on "Try your own line" and see that no other line has a smaller sum of squared errors.
+
+```widget lsq
+{"pts": [[0, 1], [1, 1], [2, 3]],
+ "caption": "Least squares in action: the green line minimizes the sum of the squared lengths of the red residuals."}
+```
+
+```python
+import numpy as np
+A = np.array([[1, 0], [1, 1], [1, 2]], dtype=float)
+y = np.array([1, 1, 3], dtype=float)
+c = np.linalg.solve(A.T @ A, A.T @ y)      # the normal equations
+e = y - A @ c
+print(c, e, np.allclose(A.T @ e, 0))
+```
+```output
+[0.66666667 1.        ] [ 0.33333333 -0.66666667  0.33333333] True
+```
+
+:::bigidea You have just derived linear regression
+Linear regression with data matrix $X$ and targets $\mathbf{y}$ chooses weights $\hat{\mathbf{w}}$ to minimize the sum of squared errors $\|\mathbf{y} - X\mathbf{w}\|^2$. By Theorem 4.37, the answer is the **ordinary least squares** (OLS) estimator
+$$\hat{\mathbf{w}} = (X^\top X)^{-1}X^\top\mathbf{y},$$
+and the fitted values $X\hat{\mathbf{w}}$ are the orthogonal projection of $\mathbf{y}$ onto the column space of $X$. In Chapter 10 we derive the same formula a second way, with calculus (setting a gradient to zero), and a third way, from probability (maximum likelihood with Gaussian noise). The geometric derivation you have just seen is the one that explains *why* the residual is orthogonal to every feature.
+:::
+
+### 4.3.4 Orthogonal matrices
+:::definition 4.40 Orthogonal matrix
+A square matrix $Q \in \mathbb{R}^{n\times n}$ is **orthogonal** if $Q^\top Q = I$, that is, its columns are orthonormal. (The name is traditional; "orthonormal matrix" would be more accurate.)
+:::
+
+By Theorem 4.22, $Q^\top Q = I$ forces $QQ^\top = I$ as well, so $Q^{-1} = Q^\top$ and the rows of $Q$ are orthonormal too. Inverting an orthogonal matrix costs nothing: just transpose it.
+
+:::theorem 4.41 Orthogonal matrices preserve geometry
+If $Q$ is orthogonal, then for all $\mathbf{x}, \mathbf{y}$:
+$$(Q\mathbf{x})\cdot(Q\mathbf{y}) = \mathbf{x}\cdot\mathbf{y}, \qquad \|Q\mathbf{x}\| = \|\mathbf{x}\|, \qquad \det Q = \pm 1.$$
+Consequently $Q$ preserves lengths, distances and angles.
+:::
+
+:::proof
+$(Q\mathbf{x})^\top(Q\mathbf{y}) = \mathbf{x}^\top Q^\top Q\mathbf{y} = \mathbf{x}^\top\mathbf{y}$. Taking $\mathbf{y} = \mathbf{x}$ gives $\|Q\mathbf{x}\|^2 = \|\mathbf{x}\|^2$. For the determinant, $1 = \det I = \det(Q^\top Q) = \det(Q^\top)\det(Q) = (\det Q)^2$. Distances and angles are built from dot products, so they are preserved too.
+:::
+
+Examples include rotations, such as $R_\theta$ (check that $R_\theta^\top R_\theta = I$ using $\cos^2\theta + \sin^2\theta = 1$), which have $\det = +1$; reflections, which have $\det = -1$; and permutation matrices, which rearrange the coordinates of a vector. A product of orthogonal matrices is orthogonal, since $(Q_1Q_2)^\top(Q_1Q_2) = Q_2^\top Q_1^\top Q_1Q_2 = I$.
+
+:::remark 4.42 Tall matrices with orthonormal columns
+If $Q \in \mathbb{R}^{m\times n}$ with $m > n$ has orthonormal columns, then $Q^\top Q = I_n$ still holds, but $QQ^\top \ne I_m$. Instead, substituting $Q^\top Q = I$ into Theorem 4.37 gives
+$$\hat{\mathbf{x}} = Q^\top\mathbf{b} \qquad\text{and}\qquad P = QQ^\top.$$
+So with orthonormal columns, least squares needs no matrix inverse at all, and $QQ^\top$ is the projection onto $\operatorname{col}(Q)$. This is the main reason we want orthonormal bases, and the next subsection shows how to build them.
+:::
+
+### 4.3.5 The Gram–Schmidt process
+Given independent vectors $\mathbf{a}_1, \ldots, \mathbf{a}_n$, the Gram–Schmidt process produces orthonormal vectors $\mathbf{q}_1, \ldots, \mathbf{q}_n$ with the same span, one at a time. The idea: take each new vector, subtract its projections onto the directions already built, so that what remains is orthogonal to all of them, and normalize what remains.
+
+:::definition 4.43 Gram–Schmidt process
+For $k = 1, 2, \ldots, n$:
+$$\mathbf{u}_k = \mathbf{a}_k - \sum_{j=1}^{k-1} (\mathbf{q}_j\cdot\mathbf{a}_k)\,\mathbf{q}_j, \qquad \mathbf{q}_k = \frac{\mathbf{u}_k}{\|\mathbf{u}_k\|}.$$
+(For $k = 1$ the sum is empty, so $\mathbf{u}_1 = \mathbf{a}_1$.)
+:::
+
+```widget gram
+{"a1": [3, 1], "a2": [1, 2],
+ "caption": "Gram–Schmidt in the plane: q₁ is a₁ normalized; subtracting the projection of a₂ onto q₁ leaves u₂, perpendicular to q₁, and normalizing it gives q₂."}
+```
+
+:::theorem 4.44 Gram–Schmidt works
+If $\mathbf{a}_1, \ldots, \mathbf{a}_n$ are independent, then no $\mathbf{u}_k$ is zero, the vectors $\mathbf{q}_1, \ldots, \mathbf{q}_n$ are orthonormal, and $\operatorname{span}\{\mathbf{q}_1, \ldots, \mathbf{q}_k\} = \operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_k\}$ for every $k$.
+:::
+
+:::proof
+Induction on $k$. For $k = 1$, $\mathbf{u}_1 = \mathbf{a}_1 \ne \mathbf{0}$ by independence. Assume the claim holds for $\mathbf{q}_1, \ldots, \mathbf{q}_{k-1}$. For each $i < k$, using orthonormality,
+$$\mathbf{q}_i\cdot\mathbf{u}_k = \mathbf{q}_i\cdot\mathbf{a}_k - \sum_{j<k}(\mathbf{q}_j\cdot\mathbf{a}_k)\,\delta_{ij} = \mathbf{q}_i\cdot\mathbf{a}_k - \mathbf{q}_i\cdot\mathbf{a}_k = 0.$$
+If $\mathbf{u}_k$ were $\mathbf{0}$, then $\mathbf{a}_k$ would lie in $\operatorname{span}\{\mathbf{q}_1, \ldots, \mathbf{q}_{k-1}\} = \operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_{k-1}\}$, contradicting independence. So $\mathbf{q}_k = \mathbf{u}_k/\|\mathbf{u}_k\|$ is a unit vector orthogonal to $\mathbf{q}_1, \ldots, \mathbf{q}_{k-1}$. Finally, $\mathbf{q}_k$ is a combination of $\mathbf{a}_k$ and earlier $\mathbf{q}$'s, so it lies in $\operatorname{span}\{\mathbf{a}_1, \ldots, \mathbf{a}_k\}$; conversely $\mathbf{a}_k = \|\mathbf{u}_k\|\,\mathbf{q}_k + \sum_{j<k}(\mathbf{q}_j\cdot\mathbf{a}_k)\mathbf{q}_j$ lies in $\operatorname{span}\{\mathbf{q}_1, \ldots, \mathbf{q}_k\}$. So the spans agree.
+:::
+
+:::example 4.45
+Apply Gram–Schmidt to $\mathbf{a}_1 = (1, 1, 0)$, $\mathbf{a}_2 = (1, 0, 1)$, $\mathbf{a}_3 = (0, 1, 1)$.
+--- solution
+*Step 1.* $\|\mathbf{a}_1\| = \sqrt2$, so $\mathbf{q}_1 = \frac{1}{\sqrt2}(1, 1, 0)$.
+
+*Step 2.* $\mathbf{q}_1\cdot\mathbf{a}_2 = \frac{1}{\sqrt2}$, so $\mathbf{u}_2 = (1, 0, 1) - \frac{1}{\sqrt2}\cdot\frac{1}{\sqrt2}(1, 1, 0) = (\frac12, -\frac12, 1)$. Then $\|\mathbf{u}_2\| = \sqrt{\frac14 + \frac14 + 1} = \sqrt{\frac32}$, and $\mathbf{q}_2 = \frac{1}{\sqrt6}(1, -1, 2)$.
+
+*Step 3.* $\mathbf{q}_1\cdot\mathbf{a}_3 = \frac{1}{\sqrt2}$ and $\mathbf{q}_2\cdot\mathbf{a}_3 = \frac{0 - 1 + 2}{\sqrt6} = \frac{1}{\sqrt6}$, so
+$$\mathbf{u}_3 = (0, 1, 1) - \tfrac12(1, 1, 0) - \tfrac16(1, -1, 2) = \left(-\tfrac23, \tfrac23, \tfrac23\right),$$
+with $\|\mathbf{u}_3\| = \frac{2}{\sqrt3}$, giving $\mathbf{q}_3 = \frac{1}{\sqrt3}(-1, 1, 1)$.
+
+Check: $\mathbf{q}_1\cdot\mathbf{q}_2 \propto 1 - 1 + 0 = 0$, $\mathbf{q}_1\cdot\mathbf{q}_3 \propto -1 + 1 + 0 = 0$, and $\mathbf{q}_2\cdot\mathbf{q}_3 \propto -1 - 1 + 2 = 0$.
+:::
+
+**The QR decomposition.** Rearranging the Gram–Schmidt formula gives $\mathbf{a}_k = \sum_{j\le k} r_{jk}\mathbf{q}_j$, where $r_{jk} = \mathbf{q}_j\cdot\mathbf{a}_k$ for $j < k$ and $r_{kk} = \|\mathbf{u}_k\|$. In matrix form this is
+$$A = QR,$$
+where $Q = [\mathbf{q}_1 \cdots \mathbf{q}_n]$ has orthonormal columns and $R$ is upper triangular with positive diagonal entries. For Example 4.45,
+$$R = \begin{bmatrix} \sqrt2 & \frac{1}{\sqrt2} & \frac{1}{\sqrt2} \\ 0 & \sqrt{3/2} & \frac{1}{\sqrt6} \\ 0 & 0 & \frac{2}{\sqrt3} \end{bmatrix}.$$
+The QR decomposition gives a numerically stable way to do least squares: substituting $A = QR$ into the normal equations and using $Q^\top Q = I$ reduces them to the triangular system $R\hat{\mathbf{x}} = Q^\top\mathbf{b}$, solved by back substitution. Chapter 6 continues the story of matrix decompositions with eigendecompositions and the SVD.
+
+Gram–Schmidt in a few lines of NumPy, checked against Example 4.45:
+
+```python
+import numpy as np
+
+def gram_schmidt(A):
+    Q = np.zeros_like(A, dtype=float)
+    for k in range(A.shape[1]):
+        u = A[:, k] - Q[:, :k] @ (Q[:, :k].T @ A[:, k])   # subtract the projections
+        Q[:, k] = u / np.linalg.norm(u)
+    return Q
+
+A = np.array([[1, 1, 0], [1, 0, 1], [0, 1, 1]], dtype=float)   # columns a1, a2, a3
+Q = gram_schmidt(A)
+print(np.round(Q * np.sqrt(6), 4))
+print(np.allclose(Q.T @ Q, np.eye(3)))
+print(np.round(Q.T @ A, 4) + 0.0)      # + 0.0 turns -0.0 into 0.0
+```
+```output
+[[ 1.7321  1.     -1.4142]
+ [ 1.7321 -1.      1.4142]
+ [ 0.      2.      1.4142]]
+True
+[[1.4142 0.7071 0.7071]
+ [0.     1.2247 0.4082]
+ [0.     0.     1.1547]]
+```
+
+The columns are $\sqrt3(1, 1, 0)$, $(1, -1, 2)$ and $\sqrt2(-1, 1, 1)$ divided by $\sqrt6$, as in Example 4.45, and $Q^\top A$ is the upper triangular $R$.
+
+:::check
+Gram–Schmidt on $\mathbf{a}_1 = (3, 4)$ and $\mathbf{a}_2 = (1, 0)$: what is the first component of $\mathbf{u}_2$?
+?num 0.64
+---
+$\mathbf{q}_1 = (0.6, 0.8)$, $\mathbf{q}_1\cdot\mathbf{a}_2 = 0.6$, so $\mathbf{u}_2 = (1, 0) - 0.6(0.6, 0.8) = (0.64, -0.48)$.
+:::
+
+@sec 4.4 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- All solutions of $A\mathbf{x} = \mathbf{b}$ have the form $\mathbf{x}_p + \mathbf{z}$ with $\mathbf{z} \in \operatorname{null}(A)$; the solution is unique exactly when the columns are independent.
+- Rank–nullity states that $\operatorname{rank}(A) + \dim\operatorname{null}(A) = n$, and row rank always equals column rank.
+- A square matrix is invertible exactly when $\det A \ne 0$, when $\operatorname{rank} A = n$, and when $\operatorname{null}(A) = \{\mathbf{0}\}$.
+- Determinants multiply, $\det(AB) = \det A\det B$, scale as $\det(cA) = c^n\det A$, and $|\det A|$ is the factor by which $A$ scales volumes.
+- Least squares solves the normal equations $A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b}$, and the residual is orthogonal to every column of $A$.
+- Gram–Schmidt turns independent vectors into an orthonormal basis and gives $A = QR$; elimination gives $A = LU$.
+:::
+
+@sec 4.5 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 4.1
+$A$ is $4\times 7$ with rank 3. What is $\dim\operatorname{null}(A)$?
+- [ ] 1
+- [ ] 3
+- [x] 4
+- [ ] 7
+---
+Rank–nullity: $3 + \dim\operatorname{null}A = 7$.
+:::
+
+:::quiz 4.2
+$A$ is $3\times 3$ with $\det A = 2$. What is $\det(2A)$?
+- [ ] 4
+- [ ] 6
+- [ ] 8
+- [x] 16
+---
+$\det(cA) = c^n\det A = 8\cdot 2$.
+:::
+
+:::quiz 4.3
+$A \in \mathbb{R}^{5\times 3}$ has independent columns. The system $A\mathbf{x} = \mathbf{b}$ has:
+- [ ] a solution for every $\mathbf{b}$
+- [x] at most one solution
+- [ ] infinitely many solutions
+- [ ] exactly one solution for every $\mathbf{b}$
+---
+The null space is $\{\mathbf{0}\}$, but $\operatorname{col}(A)$ is only 3-dimensional inside $\mathbb{R}^5$, so some $\mathbf{b}$ have no solution.
+:::
+
+:::quiz 4.4
+When $A\mathbf{x} = \mathbf{b}$ is solvable with particular solution $\mathbf{x}_p$, the full solution set is:
+- [ ] $\{\mathbf{x}_p\}$
+- [ ] $\operatorname{null}(A)$
+- [x] $\mathbf{x}_p + \operatorname{null}(A)$
+- [ ] $\operatorname{col}(A)$
+---
+Any two solutions differ by a vector in the null space.
+:::
+
+:::quiz 4.5
+For a least-squares line fit with an intercept, the residuals always:
+- [ ] are all zero
+- [x] sum to zero
+- [ ] are parallel to $\mathbf{y}$
+- [ ] have norm $\|\mathbf{y}\|$
+---
+$A^\top\mathbf{e} = \mathbf{0}$ and the first column of $A$ is all ones.
+:::
+
+:::quiz 4.6
+A projection matrix $P = A(A^\top A)^{-1}A^\top$ satisfies:
+- [x] $P^2 = P$ and $P^\top = P$
+- [ ] $P^2 = I$
+- [ ] $P^\top = -P$
+- [ ] $\det P = 1$
+---
+Projecting twice changes nothing, and $P$ is symmetric.
+:::
+
+:::quiz 4.7
+For an orthogonal matrix $Q$, $Q^{-1}$ equals:
+- [ ] $Q$
+- [x] $Q^\top$
+- [ ] $-Q$
+- [ ] $\det(Q)\,Q$
+---
+$Q^\top Q = I$.
+:::
+
+:::quiz 4.8
+Which row operation does not change the determinant?
+- [ ] Swapping two rows
+- [ ] Multiplying a row by 3
+- [x] Adding a multiple of one row to another
+- [ ] Multiplying every row by $-1$
+---
+Swaps flip the sign and scalings multiply the determinant.
+:::
+
+@sec 4.6 Problems
+Write every proof as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+:::problem 4.1 2 Elimination
+(a) Find all solutions of $x_1 + x_2 + x_3 + x_4 = 4$, $x_1 + 2x_2 + 3x_3 + 4x_4 = 10$, written in the form $\mathbf{x}_p + \operatorname{null}(A)$.
+
+(b) State the rank and nullity of the coefficient matrix, and check rank–nullity.
+
+(c) Show that performing an elementary row operation on any $A \in \mathbb{R}^{m\times n}$ gives the same result as multiplying $A$ on the left by the matrix $E$ obtained by performing that operation on $I_m$, and that $E$ is invertible. (This fact was used in the proof of Theorem 4.14.)
+--- hint
+(c) A row operation acts on each column separately and linearly, so Theorem 3.46 applies to it.
+--- solution
+(a) Subtracting row 1 from row 2 gives $\left[\begin{array}{cccc|c} 1 & 1 & 1 & 1 & 4 \\ 0 & 1 & 2 & 3 & 6 \end{array}\right]$. The pivots are in columns 1 and 2, so $x_3 = s$ and $x_4 = t$ are free. Back substitution: $x_2 = 6 - 2s - 3t$ and $x_1 = 4 - x_2 - s - t = -2 + s + 2t$. Therefore
+$$\mathbf{x} = \begin{bmatrix} -2 \\ 6 \\ 0 \\ 0 \end{bmatrix} + s\begin{bmatrix} 1 \\ -2 \\ 1 \\ 0 \end{bmatrix} + t\begin{bmatrix} 2 \\ -3 \\ 0 \\ 1 \end{bmatrix}, \qquad s, t \in \mathbb{R}.$$
+Checks: $-2 + 6 = 4$ and $-2 + 12 = 10$; for $(1, -2, 1, 0)$: $1 - 2 + 1 = 0$ and $1 - 4 + 3 = 0$; for $(2, -3, 0, 1)$: $2 - 3 + 1 = 0$ and $2 - 6 + 4 = 0$.
+
+(b) Two pivots, so $\operatorname{rank}(A) = 2$; the null space has the two special solutions as a basis, so its dimension is 2; and $2 + 2 = 4 = n$.
+
+(c) Each row operation acts on every column of $A$ separately and in the same way, and it is a linear map $\operatorname{op} : \mathbb{R}^m \to \mathbb{R}^m$ (swapping, scaling, and adding multiples of entries all preserve linear combinations). By Theorem 3.46, $\operatorname{op}(\mathbf{v}) = E\mathbf{v}$ where $E = [\operatorname{op}(\mathbf{e}_1) \cdots \operatorname{op}(\mathbf{e}_m)] = \operatorname{op}(I_m)$. Applying this to each column, $\operatorname{op}(A) = [E\mathbf{a}_1 \cdots E\mathbf{a}_n] = EA$. Every row operation can be undone by another, $\operatorname{op}'$, with matrix $E'$, and $E'E\mathbf{v} = \operatorname{op}'(\operatorname{op}(\mathbf{v})) = \mathbf{v}$ for all $\mathbf{v}$; so $E'E = I$ and $E$ is invertible by Theorem 4.22.
+:::
+
+:::problem 4.2 2 A determinant
+(a) Compute the determinant of $T_4 = \begin{bmatrix} 2 & 1 & 0 & 0 \\ 1 & 2 & 1 & 0 \\ 0 & 1 & 2 & 1 \\ 0 & 0 & 1 & 2 \end{bmatrix}$ by elimination.
+
+(b) Let $T_n$ be the $n\times n$ matrix with 2 on the diagonal, 1 just above and below it, and 0 elsewhere. Prove that $\det T_n = n + 1$.
+--- hint
+(b) Expand along the first row to get a recurrence for $D_n = \det T_n$.
+--- solution
+(a) Using only "add a multiple of a row", which does not change the determinant: $R_2 - \frac12R_1$ makes the second pivot $\frac32$; $R_3 - \frac23R_2$ makes the third pivot $2 - \frac23 = \frac43$; $R_4 - \frac34R_3$ makes the fourth pivot $2 - \frac34 = \frac54$. So $\det T_4 = 2\cdot\frac32\cdot\frac43\cdot\frac54 = 5$.
+
+(b) Let $D_n = \det T_n$. Expand along the first row. The $(1, 1)$ minor is $T_{n-1}$. The $(1, 2)$ minor has first column $(1, 0, \ldots, 0)$, and expanding it along that column leaves $T_{n-2}$. With the sign $(-1)^{1+2} = -1$ and the entry $a_{12} = 1$, this gives
+$$D_n = 2D_{n-1} - D_{n-2} \quad (n \ge 3), \qquad D_1 = 2,\ D_2 = 3.$$
+If $D_{n-1} = n$ and $D_{n-2} = n - 1$, then $D_n = 2n - (n - 1) = n + 1$, so $D_n = n + 1$ for all $n$ by induction. (Alternatively, the pivots in (a) follow the pattern $\frac{k+1}{k}$, and their product telescopes to $n + 1$.)
+:::
+
+:::problem 4.3 3 Subadditivity of rank
+Prove that $\operatorname{rank}(A + B) \le \operatorname{rank}(A) + \operatorname{rank}(B)$ for $A, B \in \mathbb{R}^{m\times n}$. Deduce that a sum of $k$ rank-one matrices has rank at most $k$.
+--- hint
+Show that $\operatorname{col}(A + B)$ lies in the span of a basis of $\operatorname{col}(A)$ together with a basis of $\operatorname{col}(B)$.
+--- solution
+Let $r_A = \operatorname{rank}A$ and $r_B = \operatorname{rank}B$, and choose bases $\mathbf{u}_1, \ldots, \mathbf{u}_{r_A}$ of $\operatorname{col}(A)$ and $\mathbf{w}_1, \ldots, \mathbf{w}_{r_B}$ of $\operatorname{col}(B)$. Let $W$ be the span of all $r_A + r_B$ of these vectors. Every column of $A + B$ is (column of $A$) + (column of $B$), which lies in $W$, so $\operatorname{col}(A + B) \subseteq W$. Discarding vectors that are combinations of the others (Proposition 3.11) until the rest are independent leaves a basis of $W$ with at most $r_A + r_B$ vectors, so $\dim W \le r_A + r_B$. A subspace of $W$ has dimension at most $\dim W$ (its basis is an independent set in $W$, which can be extended to a basis of $W$), so $\operatorname{rank}(A + B) = \dim\operatorname{col}(A + B) \le \dim W \le r_A + r_B$.
+
+By induction, $\operatorname{rank}\left(\sum_{i=1}^k M_i\right) \le \sum_{i=1}^k \operatorname{rank}M_i$, and each rank-one matrix contributes 1; so a sum of $k$ rank-one matrices has rank at most $k$.
+:::
+
+:::problem 4.4 3 Rank-one updates
+Let $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$.
+
+(a) Prove that $I + \mathbf{u}\mathbf{v}^\top$ is invertible if and only if $1 + \mathbf{v}^\top\mathbf{u} \ne 0$, and that in that case
+$$(I + \mathbf{u}\mathbf{v}^\top)^{-1} = I - \frac{\mathbf{u}\mathbf{v}^\top}{1 + \mathbf{v}^\top\mathbf{u}}.$$
+
+(b) (*Sherman–Morrison*) Let $A$ be invertible with $1 + \mathbf{v}^\top A^{-1}\mathbf{u} \ne 0$. Use (a) to prove
+$$(A + \mathbf{u}\mathbf{v}^\top)^{-1} = A^{-1} - \frac{A^{-1}\mathbf{u}\mathbf{v}^\top A^{-1}}{1 + \mathbf{v}^\top A^{-1}\mathbf{u}}.$$
+
+Check (b) numerically on a random example before you prove it:
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+A = rng.normal(size=(4, 4)) + 4 * np.eye(4)
+u, v = rng.normal(size=4), rng.normal(size=4)
+Ai = np.linalg.inv(A)
+lhs = np.linalg.inv(A + np.outer(u, v))
+rhs = Ai - np.outer(Ai @ u, v @ Ai) / (1 + v @ Ai @ u)
+print(np.allclose(lhs, rhs))
+```
+```output
+True
+```
+--- hint
+(a) Multiply and remember that $\mathbf{v}^\top\mathbf{u}$ is a number; for the converse, apply $I + \mathbf{u}\mathbf{v}^\top$ to $\mathbf{u}$. (b) Factor $A + \mathbf{u}\mathbf{v}^\top = A(I + A^{-1}\mathbf{u}\mathbf{v}^\top)$.
+--- solution
+(a) Suppose $1 + \mathbf{v}^\top\mathbf{u} \ne 0$. Multiply, remembering that $\mathbf{v}^\top\mathbf{u}$ is a number:
+$$(I + \mathbf{u}\mathbf{v}^\top)\left(I - \frac{\mathbf{u}\mathbf{v}^\top}{1 + \mathbf{v}^\top\mathbf{u}}\right) = I + \mathbf{u}\mathbf{v}^\top - \frac{\mathbf{u}\mathbf{v}^\top + \mathbf{u}(\mathbf{v}^\top\mathbf{u})\mathbf{v}^\top}{1 + \mathbf{v}^\top\mathbf{u}} = I + \mathbf{u}\mathbf{v}^\top - \frac{(1 + \mathbf{v}^\top\mathbf{u})\,\mathbf{u}\mathbf{v}^\top}{1 + \mathbf{v}^\top\mathbf{u}} = I.$$
+By Theorem 4.22 the second factor is the inverse. Conversely, suppose $1 + \mathbf{v}^\top\mathbf{u} = 0$. Then $\mathbf{u} \ne \mathbf{0}$ (otherwise $1 = 0$), and $(I + \mathbf{u}\mathbf{v}^\top)\mathbf{u} = \mathbf{u} + \mathbf{u}(\mathbf{v}^\top\mathbf{u}) = (1 + \mathbf{v}^\top\mathbf{u})\mathbf{u} = \mathbf{0}$, so the matrix has a nonzero null vector and is singular.
+
+(b) Factor $A + \mathbf{u}\mathbf{v}^\top = A\left(I + (A^{-1}\mathbf{u})\mathbf{v}^\top\right)$. By (a) with $A^{-1}\mathbf{u}$ in place of $\mathbf{u}$, the second factor is invertible. Using $(XY)^{-1} = Y^{-1}X^{-1}$,
+$$(A + \mathbf{u}\mathbf{v}^\top)^{-1} = \left(I - \frac{A^{-1}\mathbf{u}\mathbf{v}^\top}{1 + \mathbf{v}^\top A^{-1}\mathbf{u}}\right)A^{-1} = A^{-1} - \frac{A^{-1}\mathbf{u}\mathbf{v}^\top A^{-1}}{1 + \mathbf{v}^\top A^{-1}\mathbf{u}}.$$
+Why care? If you already know $A^{-1}$, this updates it after a rank-one change in about $n^2$ operations instead of the $n^3$ needed to invert from scratch, which is how least-squares fits are updated as new data arrive one point at a time.
+:::
+
+:::problem 4.5 2 The Gram matrix
+Let $A \in \mathbb{R}^{m\times n}$ be any matrix.
+
+(a) Prove that $\operatorname{null}(A^\top A) = \operatorname{null}(A)$.
+
+(b) Deduce that $\operatorname{rank}(A^\top A) = \operatorname{rank}(A)$ and $\operatorname{rank}(AA^\top) = \operatorname{rank}(A)$.
+
+(c) Deduce Lemma 4.36 as a special case.
+--- hint
+(a) If $A^\top A\mathbf{x} = \mathbf{0}$, multiply on the left by $\mathbf{x}^\top$. (b) Rank–nullity.
+--- solution
+(a) If $A\mathbf{x} = \mathbf{0}$ then $A^\top A\mathbf{x} = \mathbf{0}$. If $A^\top A\mathbf{x} = \mathbf{0}$, then $0 = \mathbf{x}^\top A^\top A\mathbf{x} = \|A\mathbf{x}\|^2$, so $A\mathbf{x} = \mathbf{0}$.
+
+(b) $A$ and $A^\top A$ both have $n$ columns, so by rank–nullity and (a), $\operatorname{rank}(A^\top A) = n - \dim\operatorname{null}(A^\top A) = n - \dim\operatorname{null}(A) = \operatorname{rank}(A)$. Applying this to $A^\top$ in place of $A$ gives $\operatorname{rank}(AA^\top) = \operatorname{rank}(A^\top)$, which equals $\operatorname{rank}(A)$ by Theorem 4.15.
+
+(c) The columns of $A$ are independent $\iff \operatorname{rank}A = n \iff \operatorname{rank}(A^\top A) = n \iff$ the $n\times n$ matrix $A^\top A$ is invertible (Theorem 4.26).
+:::
+
+:::problem 4.6 2 The complementary projection
+Let $P = A(A^\top A)^{-1}A^\top$ be the projection onto $\operatorname{col}(A)$, and let $Q = I - P$.
+
+(a) Prove that $Q^\top = Q$, $Q^2 = Q$, and $PQ = QP = 0$.
+
+(b) Prove that $A^\top Q = 0$, so $Q\mathbf{b}$ is orthogonal to $\operatorname{col}(A)$ for every $\mathbf{b}$.
+
+(c) Prove that every $\mathbf{b}$ splits as $\mathbf{b} = P\mathbf{b} + Q\mathbf{b}$ with $P\mathbf{b} \perp Q\mathbf{b}$, and hence $\|\mathbf{b}\|^2 = \|P\mathbf{b}\|^2 + \|Q\mathbf{b}\|^2$.
+--- hint
+Everything follows from $P^\top = P$ and $P^2 = P$.
+--- solution
+(a) Using $P^\top = P$ and $P^2 = P$ (Proposition 4.38): $Q^\top = I - P^\top = Q$; $Q^2 = I - 2P + P^2 = I - P = Q$; $PQ = P - P^2 = 0$ and likewise $QP = 0$.
+
+(b) $A^\top Q = A^\top - A^\top A(A^\top A)^{-1}A^\top = A^\top - A^\top = 0$. So for every $\mathbf{y}$, $(A\mathbf{y})\cdot(Q\mathbf{b}) = \mathbf{y}^\top A^\top Q\mathbf{b} = 0$.
+
+(c) $P\mathbf{b} + Q\mathbf{b} = (P + I - P)\mathbf{b} = \mathbf{b}$, and $(P\mathbf{b})\cdot(Q\mathbf{b}) = \mathbf{b}^\top P^\top Q\mathbf{b} = \mathbf{b}^\top PQ\mathbf{b} = 0$. The Pythagorean theorem gives the norms. In words: $Q$ is the projection onto the set of vectors orthogonal to $\operatorname{col}(A)$, and every vector splits uniquely into a part inside $\operatorname{col}(A)$ and a part perpendicular to it. In least squares, $P\mathbf{b}$ is the fit and $Q\mathbf{b}$ is the residual.
+:::
+
+:::problem 4.7 2 A least-squares fit
+(a) Find the least-squares line $y = c_0 + c_1t$ through $(t, y) = (-1, 0), (0, 1), (1, 3)$, and its residuals. Check that $A^\top\mathbf{e} = \mathbf{0}$.
+
+(b) In this problem $A^\top A$ turns out to be diagonal. Explain why, in terms of the data, and give general formulas for $c_0$ and $c_1$ whenever $\sum_i t_i = 0$.
+--- hint
+Compute $A^\top A$ and $A^\top\mathbf{y}$. In (b), the off-diagonal entry of $A^\top A$ is $\sum_i t_i$.
+--- solution
+(a) With $A = \begin{bmatrix} 1 & -1 \\ 1 & 0 \\ 1 & 1 \end{bmatrix}$ and $\mathbf{y} = (0, 1, 3)$: $A^\top A = \begin{bmatrix} 3 & 0 \\ 0 & 2 \end{bmatrix}$ and $A^\top\mathbf{y} = (4, 3)$, so $c_0 = \frac43$ and $c_1 = \frac32$. The predictions are $\left(-\frac16, \frac43, \frac{17}{6}\right)$ and the residuals are $\mathbf{e} = \left(\frac16, -\frac13, \frac16\right)$. Then $A^\top\mathbf{e} = \left(\frac16 - \frac13 + \frac16,\ -\frac16 + 0 + \frac16\right) = \mathbf{0}$.
+
+(b) In general $A^\top A = \begin{bmatrix} n & \sum_i t_i \\ \sum_i t_i & \sum_i t_i^2 \end{bmatrix}$ and $A^\top\mathbf{y} = \begin{bmatrix} \sum_i y_i \\ \sum_i t_iy_i \end{bmatrix}$. The off-diagonal entry is the dot product of the two columns, $\mathbf{1}\cdot\mathbf{t} = \sum_i t_i$, which is 0 here because the $t$-values are centred at 0. Then the normal equations decouple:
+$$c_0 = \frac1n\sum_i y_i = \bar y, \qquad c_1 = \frac{\sum_i t_iy_i}{\sum_i t_i^2}.$$
+Centring a feature makes it orthogonal to the intercept column, which is one reason data are usually centred before fitting.
+:::
+
+:::problem 4.8 3 QR by hand
+Let $\mathbf{a}_1 = (1, 1, 1, 1)$ and $\mathbf{a}_2 = (1, 2, 3, 4)$.
+
+(a) Apply Gram–Schmidt to obtain $\mathbf{q}_1, \mathbf{q}_2$, and write $A = [\mathbf{a}_1\ \mathbf{a}_2]$ as $A = QR$.
+
+(b) Use the QR decomposition, via $R\hat{\mathbf{c}} = Q^\top\mathbf{y}$, to find the least-squares line $y = c_0 + c_1t$ through the points $(1, 1), (2, 3), (3, 2), (4, 5)$. Check your answer with the normal equations.
+--- hint
+$\mathbf{q}_1 = \mathbf{a}_1/\|\mathbf{a}_1\|$; subtract $(\mathbf{q}_1\cdot\mathbf{a}_2)\mathbf{q}_1$ from $\mathbf{a}_2$ and normalize. Solve $R\hat{\mathbf{c}} = Q^\top\mathbf{y}$ from the bottom up.
+--- solution
+(a) $r_{11} = \|\mathbf{a}_1\| = 2$ and $\mathbf{q}_1 = \frac12(1, 1, 1, 1)$. Then $r_{12} = \mathbf{q}_1\cdot\mathbf{a}_2 = \frac{1 + 2 + 3 + 4}{2} = 5$, so $\mathbf{u}_2 = \mathbf{a}_2 - 5\mathbf{q}_1 = \left(-\frac32, -\frac12, \frac12, \frac32\right)$, with $r_{22} = \|\mathbf{u}_2\| = \sqrt{\frac{9 + 1 + 1 + 9}{4}} = \sqrt5$, and $\mathbf{q}_2 = \frac{1}{2\sqrt5}(-3, -1, 1, 3)$. Thus
+$$A = \begin{bmatrix} 1 & 1 \\ 1 & 2 \\ 1 & 3 \\ 1 & 4 \end{bmatrix} = \underbrace{\begin{bmatrix} \frac12 & -\frac{3}{2\sqrt5} \\ \frac12 & -\frac{1}{2\sqrt5} \\ \frac12 & \frac{1}{2\sqrt5} \\ \frac12 & \frac{3}{2\sqrt5} \end{bmatrix}}_{Q}\underbrace{\begin{bmatrix} 2 & 5 \\ 0 & \sqrt5 \end{bmatrix}}_{R}.$$
+(`np.linalg.qr` returns both columns of $Q$ and both rows of $R$ with the opposite sign, which is equally valid.)
+
+(b) The columns of $A$ are exactly the intercept column and the $t$-values 1, 2, 3, 4. With $\mathbf{y} = (1, 3, 2, 5)$: $\mathbf{q}_1\cdot\mathbf{y} = \frac{11}{2}$ and $\mathbf{q}_2\cdot\mathbf{y} = \frac{-3 - 3 + 2 + 15}{2\sqrt5} = \frac{11}{2\sqrt5}$. Back substitution in $R\hat{\mathbf{c}} = Q^\top\mathbf{y}$: $\sqrt5\,c_1 = \frac{11}{2\sqrt5}$ gives $c_1 = \frac{11}{10}$, and $2c_0 + 5c_1 = \frac{11}{2}$ gives $c_0 = 0$. The line is $y = 1.1\,t$. Check: $A^\top A = \begin{bmatrix} 4 & 10 \\ 10 & 30 \end{bmatrix}$ and $A^\top\mathbf{y} = (11, 33)$, and indeed $4\cdot 0 + 10\cdot 1.1 = 11$ and $10\cdot 0 + 30\cdot 1.1 = 33$.
+:::

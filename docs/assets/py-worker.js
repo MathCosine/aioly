@@ -30,9 +30,16 @@ self.onmessage = async (e) => {
     py.setStdout({ batched: (s) => { if (out.length < 20000) out += s + "\n"; } });
     py.setStderr({ batched: (s) => { if (out.length < 20000) out += s + "\n"; } });
     postMessage({ id, status: "running" });
-    const run = py.globals.get("_run");
-    const res = run(code, JSON.stringify(tests || []), mode === "check");
-    run.destroy();
+    let res;
+    if (mode === "cells") {
+      const run = py.globals.get("_cells");
+      res = run(JSON.stringify(e.data.cells || []), e.data.key || "", !!e.data.reset);
+      run.destroy();
+    } else {
+      const run = py.globals.get("_run");
+      res = run(code, JSON.stringify(tests || []), mode === "check");
+      run.destroy();
+    }
     postMessage({ id, done: true, out, res: JSON.parse(res) });
   } catch (err) {
     postMessage({ id, done: true, out, fatal: String((err && err.message) || err) });

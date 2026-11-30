@@ -161,6 +161,7 @@
     ],
     throwOnError: false,
     ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "option"],
+    ignoredClasses: ["mdc-out", "wdg"],
   };
   const typeset = (el) => {
     if (window.renderMathInElement) {
@@ -995,9 +996,11 @@
     const [a, b] = learnParts();
     walkId = null;
     codeId = null;
+    readSec = null;
     if (a === "ex" && EX[b]) return walkView(EX[b]);
     if (a === "code" && CX[b]) return codeView(CX[b]);
-    if (a && LEARN[a]) return learnChapterView(+a, b === "ref" ? "ref" : b === "code" ? "code" : "ex");
+    if (a === "read" && READ_SEC[b]) return readView(b);
+    if (a && LEARN[a]) return learnChapterView(+a, ["ref", "code", "ex"].includes(b) ? b : LEARN[a].read ? "read" : "ex");
     learnIndexView();
   };
 
@@ -1008,13 +1011,14 @@
         return `<div class="lch glass is-empty"><div class="lch-n">Chapter ${n}</div><div class="lch-t">${esc(CH[n].title)}</div>
           <div class="lch-m"><span class="muted small">Not written yet</span></div></div>`;
       }
-      return `<a class="lch glass" href="#/learn/${n}"><div class="lch-n">Chapter ${n}</div><div class="lch-t">${esc(CH[n].title)}</div>
+      const rd = readStats(n);
+      return `<a class="lch glass" href="#/learn/${n}"><div class="lch-n">Chapter ${n}${rd.n ? `<span class="lch-read">${rd.done ? `${rd.done}/${rd.n} read` : "Full text"}</span>` : ""}</div><div class="lch-t">${esc(CH[n].title)}</div>
         <div class="lch-m"><span class="muted small">${st.done ? `${st.done} of ${st.n} done` : plural(st.n, "example")}${codeStats(n).n ? ` · ${codeStats(n).done ? `${codeStats(n).done}/${codeStats(n).n} coded` : plural(codeStats(n).n, "exercise")}` : ""}</span>
         <span class="mbar" title="${st.done} of ${st.n} done"><i style="width:${pct(st.done, st.n)}%"></i></span></div></a>`;
     }).join("");
     app.innerHTML = `
-      <div class="page-head${A()}"><div><div class="eyebrow">Learn</div><h1>Worked examples</h1>
-        <p>Step-by-step examples for each chapter, a one-page reference sheet, and coding exercises you run in the browser. Each step asks you to try it first, then shows the working.</p></div></div>
+      <div class="page-head${A()}"><div><div class="eyebrow">Learn</div><h1>The book, chapter by chapter</h1>
+        <p>Read the chapters with code you can run and figures you can move, then work through step-by-step examples, coding exercises and a one-page reference sheet.</p></div></div>
       <div class="lgrid${A()}">${cards}</div>`;
   }
 
@@ -1031,7 +1035,9 @@
     const d = LEARN[n];
     const st = learnChStats(n);
     let body;
-    if (tab === "code") {
+    if (tab === "read") {
+      body = readTocHTML(n);
+    } else if (tab === "code") {
       body = codeListHTML(n);
     } else if (tab === "ref") {
       body = d.ref.length
@@ -1052,8 +1058,8 @@
     const nq = scopeStats(CH[n].leaves).total;
     app.innerHTML = `<div class="learn-page">
       <div class="page-head${A()}"><div><div class="eyebrow"><a class="crumb" href="#/learn">Learn</a> · Chapter ${n}</div><h1>${esc(CH[n].title)}</h1>
-        <p>${plural(st.n, "worked example")}${st.done ? `, ${st.done} done` : ""}. ${nq} practice questions.</p></div>
-        <div class="seg"><a href="#/learn/${n}" ${tab === "ex" ? 'aria-current="page"' : ""}>Examples</a>${(CODE[n] || []).length ? `<a href="#/learn/${n}/code" ${tab === "code" ? 'aria-current="page"' : ""}>Code</a>` : ""}<a href="#/learn/${n}/ref" ${tab === "ref" ? 'aria-current="page"' : ""}>Reference</a></div>
+        <p>${d.read ? `${plural(d.read.length, "section")} to read, ` : ""}${plural(st.n, "worked example")}${st.done ? ` (${st.done} done)` : ""}, ${nq} practice questions.</p></div>
+        <div class="seg">${d.read ? `<a href="#/learn/${n}" ${tab === "read" ? 'aria-current="page"' : ""}>Read</a>` : ""}<a href="#/learn/${n}${d.read ? "/ex" : ""}" ${tab === "ex" ? 'aria-current="page"' : ""}>Examples</a>${(CODE[n] || []).length ? `<a href="#/learn/${n}/code" ${tab === "code" ? 'aria-current="page"' : ""}>Code</a>` : ""}<a href="#/learn/${n}/ref" ${tab === "ref" ? 'aria-current="page"' : ""}>Reference</a></div>
       </div>
       <div class="learn-col">${body}
         <div class="learn-foot"><button class="btn" data-act="learn-practice" data-scope="ch:${n}">Practice Chapter ${n}</button></div>
@@ -1145,11 +1151,11 @@
         <div class="qactions wrap-actions">
           <button class="btn btn-ghost" data-act="lrestart">Start over</button><span class="spacer"></span>
           ${hasQ ? `<button class="btn" data-act="learn-practice" data-scope="sec:${e.sec}">Practice ${e.sec}</button>` : ""}
-          ${nextEx ? `<a class="btn btn-primary" href="#/learn/ex/${nextEx.id}">Next example</a>` : `<a class="btn btn-primary" href="#/learn/${e.ch}">Back to chapter</a>`}
+          ${nextEx ? `<a class="btn btn-primary" href="#/learn/ex/${nextEx.id}">Next example</a>` : `<a class="btn btn-primary" href="#/learn/${e.ch}/ex">Back to chapter</a>`}
         </div></article>` : "";
     app.innerHTML = `
       <div class="quiz learn">
-        <div class="quiz-top"><a class="btn btn-sm btn-ghost back" href="#/learn/${e.ch}">${I.left}Chapter ${e.ch}</a><span class="spacer"></span>
+        <div class="quiz-top"><a class="btn btn-sm btn-ghost back" href="#/learn/${e.ch}/ex">${I.left}Chapter ${e.ch}</a><span class="spacer"></span>
           <span class="muted small num">${doneCount} / ${n}</span>
           ${doneCount ? `<button class="btn btn-sm btn-ghost" data-act="lrestart">Restart</button>` : ""}</div>
         <div class="pbar"><i style="width:${pct(doneCount, n)}%"></i></div>
@@ -1370,7 +1376,7 @@
 
   // Python runs in a worker so a long or endless loop can be stopped.
   // Calls are queued: practice runs, contest runs and contest grading share one worker.
-  let pyw = null, pyBooted = false, pyReq = 0, pyTimer = null, pyCur = null;
+  let pyw = null, pyBooted = false, pyReq = 0, pyTimer = null, pyCur = null, pyGen = 0;
   const pyQueue = [];
   const PY_LIMIT = 15000;
   const PY_LOADING = "Loading Python (first run only, a few seconds)…";
@@ -1385,9 +1391,11 @@
     pyCur = pyQueue.shift();
     if (!pyw) {
       pyw = new Worker("assets/py-worker.js");
+      pyGen++;
       pyw.onmessage = onPy;
       pyw.onerror = (ev) => pyEnd({ fatal: "Python could not start: " + (ev.message || "network error. Check your connection and try again.") }, true);
     }
+    if (pyCur.job.prep) pyCur.job = pyCur.job.prep();
     pyCur.id = ++pyReq;
     pyCur.t0 = performance.now();
     pyCur.onStatus(pyBooted ? "Running…" : PY_LOADING);
@@ -1456,6 +1464,17 @@
     const ta = ev.target;
     const v = ta.value;
     const a = ta.selectionStart, b = ta.selectionEnd;
+    if (ta.classList.contains("cell-ta") && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) {
+      ev.preventDefault();
+      const k = +ta.dataset.k;
+      runCell(k);
+      if (ev.shiftKey && !ev.metaKey && !ev.ctrlKey) {
+        const all = [...app.querySelectorAll(".cell-ta")];
+        const nxt = all[all.indexOf(ta) + 1];
+        if (nxt) { nxt.focus(); nxt.setSelectionRange(0, 0); nxt.closest(".cell").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      }
+      return;
+    }
     if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
       ev.preventDefault();
       if (current === "coding") ctRun(ev.shiftKey ? "run" : "sample");
@@ -1498,7 +1517,9 @@
   let codeSaveTimer = null;
   app.addEventListener("input", (ev) => {
     const ta = ev.target;
+    if (ta.matches && ta.matches(".md-ta")) { mdEdited(ta); return; }
     if (!ta.matches || !ta.matches(".ed-ta")) return;
+    if (ta.classList.contains("cell-ta")) { syncEditor(ta); cellEdited(ta); return; }
     if (current === "coding") {
       if (!CT || CT.submitted) return;
       syncEditor(ta);
@@ -1777,6 +1798,404 @@
       ${cards}`;
   }
 
+  // ------------------------------------------------------------ reading pages (the book, section by section)
+  const READ = (window.AIO_READ = window.AIO_READ || {});
+  const READ_SEC = {};
+  for (const [n, d] of Object.entries(LEARN)) (d.read || []).forEach((s, i) => (READ_SEC[s.id] = Object.assign(s, { ch: +n, idx: i })));
+  if (!L.read || typeof L.read !== "object") L.read = {};
+  if (!L.qz || typeof L.qz !== "object") L.qz = {};
+  const readLoading = {};
+  function loadRead(n) {
+    if (READ[n]) return Promise.resolve(READ[n]);
+    if (!readLoading[n]) {
+      readLoading[n] = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = `data/read/ch${n}.js?v=${LEARN[n].readv || ""}`;
+        el.onload = () => (READ[n] ? resolve(READ[n]) : reject(new Error("empty")));
+        el.onerror = () => { delete readLoading[n]; el.remove(); reject(new Error("load")); };
+        document.head.appendChild(el);
+      });
+    }
+    return readLoading[n];
+  }
+  function whenRead(n) {
+    const key = location.hash;
+    loadRead(n).then(() => { if (location.hash === key) render(); }, () => {
+      const box = document.getElementById("read-load");
+      if (box) box.innerHTML = `Could not load the chapter text. Check your connection. <button class="btn btn-sm" data-act="read-retry" style="margin-left:8px">Try again</button>`;
+    });
+  }
+  const readStats = (n) => { const t = (LEARN[n] && LEARN[n].read) || []; return { n: t.length, done: t.filter((s) => L.read[s.id]).length }; };
+
+  function readTocHTML(n) {
+    const d = LEARN[n];
+    const data = READ[n];
+    if (!data) whenRead(n);
+    const st = readStats(n);
+    const next = d.read.find((s) => !L.read[s.id]) || d.read[0];
+    const rows = d.read.map((s) => `<a class="exrow rrow" href="#/learn/read/${s.id}">${L.read[s.id] ? `<span class="rs ok">${I.check}</span>` : `<span class="rs skip"></span>`}
+        <span class="ext"><span class="tnum">${s.id}</span>${esc(s.title)}${s.subs.length ? `<span class="rsubs">${s.subs.map((x) => esc(x[1])).join(" · ")}</span>` : ""}</span>
+        <span class="exm">${s.mins} min</span><span class="exc">${I.chev}</span></a>`).join("");
+    const intro = data ? (data.intro ? `<section class="card glass rintro${A()}"><div class="prose read-prose">${data.intro}</div></section>` : "")
+      : `<section class="card glass${A()}"><div class="muted small" id="read-load">Loading the chapter…</div></section>`;
+    return `${intro}<section class="card glass${A()}"><div class="card-head"><h2>Sections</h2><span class="muted small">${st.done} of ${st.n} read</span></div>
+      <div class="rtoc">${rows}</div>
+      <div class="qactions"><span class="spacer"></span><a class="btn btn-primary" href="#/learn/read/${next.id}">${st.done === 0 ? "Start reading" : st.done === st.n ? "Read again" : "Continue reading"}</a></div></section>`;
+  }
+
+  let readSec = null;
+  const RS = {}; // live state per section page: edited code, outputs, Python sessions
+  const rsOf = (id) => RS[id] || (RS[id] = { code: {}, out: {}, ran: {}, cnt: {}, gen: {} });
+  const secData = (id) => { const t = READ_SEC[id]; return t && READ[t.ch] ? READ[t.ch].secs[t.idx] : null; };
+
+  function readView(id) {
+    const t = READ_SEC[id];
+    const n = t.ch;
+    readSec = id;
+    const toc = LEARN[n].read;
+    const prev = toc[t.idx - 1], next = toc[t.idx + 1];
+    const sec = secData(id);
+    const side = `<aside class="rside"><nav class="rnav glass">${sideTOC(n, id)}</nav></aside>`;
+    if (!sec) {
+      app.innerHTML = `<div class="reader">${side}<article class="read-main"><section class="card glass read-card">
+        <div class="eyebrow">Chapter ${n} · ${esc(CH[n].title)}</div><h1 class="read-h1"><span class="hn">${id}</span>${esc(t.title)}</h1>
+        <div class="muted" id="read-load">Loading…</div></section></article></div>`;
+      whenRead(n);
+      return;
+    }
+    const body = sec.html
+      .replace(/<div class="cell( mdc)?" data-k="(\d+)"><\/div>/g, (m, mdc, k) => cellHTML(id, sec, +k))
+      .replace(/<div class="qz"( id="[^"]*")? data-q="(\d+)"><\/div>/g, (m, aid, k) => qzHTML(id, sec, +k, aid || ""));
+    const hasCells = sec.cells.some((c) => c.t === "py" && !c.norun && !c.g && !c.fresh);
+    const nextCh = LEARN[n + 1] && LEARN[n + 1].read ? `<a class="btn btn-primary" href="#/learn/${n + 1}">Chapter ${n + 1}${I.chev}</a>` : `<a class="btn btn-primary" href="#/learn/${n}/ex">Worked examples${I.chev}</a>`;
+    app.innerHTML = `<div class="reader">${side}
+      <article class="read-main">
+        <div class="read-top"><a class="btn btn-sm btn-ghost back" href="#/learn/${n}">${I.left}Chapter ${n}</a><span class="spacer"></span>
+          ${hasCells ? `<button class="btn btn-sm btn-ghost" data-act="read-runall" title="Restart Python and run every cell on this page, top to bottom">Restart and run all</button>` : ""}
+          <span class="muted small num">${t.idx + 1} / ${toc.length}</span></div>
+        <section class="card glass read-card${A()}">
+          <div class="eyebrow">Chapter ${n} · ${esc(CH[n].title)}</div>
+          <h1 class="read-h1"><span class="hn">${id}</span>${esc(t.title)}</h1>
+          <div class="prose read-prose">${body}</div>
+        </section>
+        ${readMoreHTML(id, n)}
+        <div class="read-end" id="read-end"></div>
+        <nav class="read-pn">${prev ? `<a class="btn" href="#/learn/read/${prev.id}">${I.left}<span class="pn-t">${prev.id} ${esc(prev.title)}</span></a>` : `<a class="btn" href="#/learn/${n}">${I.left}Chapter ${n}</a>`}
+          <span class="spacer"></span>${next ? `<a class="btn btn-primary" href="#/learn/read/${next.id}"><span class="pn-t">${next.id} ${esc(next.title)}</span>${I.chev}</a>` : nextCh}</nav>
+      </article></div>`;
+    app.querySelectorAll(".cell-ta, .md-ta").forEach(sizeEditor);
+    if (window.AIO_W) app.querySelectorAll(".wdg").forEach((el) => { try { window.AIO_W.mount(el, { py: pyCall }); } catch (e) { el.textContent = "This figure could not be drawn."; } });
+    watchEnd(id);
+    const at = (location.hash.match(/[?&]at=([\w.-]+)/) || [])[1];
+    if (at) setTimeout(() => scrollToAt(at), 0);
+  }
+
+  function sideTOC(n, id) {
+    return `<a class="rnav-ch" href="#/learn/${n}"><span class="eyebrow">Chapter ${n}</span><span>${esc(CH[n].title)}</span></a>` + LEARN[n].read.map((s) => {
+      const cur = s.id === id;
+      return `<a class="rnav-s${cur ? " is-cur" : ""}${L.read[s.id] ? " is-read" : ""}" href="#/learn/read/${s.id}"><span class="tnum">${s.id}</span><span class="rnav-t">${esc(s.title)}</span></a>` +
+        (cur && s.subs.length ? `<div class="rnav-subs">${s.subs.map((x) => `<a class="rnav-sub" data-act="read-at" data-at="s-${x[0]}" href="#/learn/read/${s.id}?at=s-${x[0]}">${esc(x[1])}</a>`).join("")}</div>` : "");
+    }).join("");
+  }
+
+  function readMoreHTML(id, n) {
+    const exs = LEARN[n].ex.filter((e) => e.sec === id);
+    const cxs = (CODE[n] || []).filter((e) => e.sec === id);
+    const scope = SEC[id] ? `sec:${id}` : `ch:${n}`;
+    const nq = scopeStats(SEC[id] ? SEC[id].leaves : CH[n].leaves).total;
+    if (!exs.length && !cxs.length && !nq) return "";
+    return `<section class="card glass read-more${A()}"><div class="card-head"><h2>${SEC[id] ? `Practise ${id}` : `Practise Chapter ${n}`}</h2>
+        ${nq ? `<button class="btn btn-sm" data-act="learn-practice" data-scope="${scope}">${plural(nq, "question")}</button>` : ""}</div>
+      ${exs.length ? `<div class="exgroup"><div class="exsec"><span>Worked examples</span></div>${exs.map(exRow).join("")}</div>` : ""}
+      ${cxs.length ? `<div class="exgroup"><div class="exsec"><span>Coding exercises</span></div>${cxs.map(codeRow).join("")}</div>` : ""}
+    </section>`;
+  }
+
+  let readObs = null, readOpened = 0, readTimer = null;
+  function watchEnd(sid) {
+    if (readObs) readObs.disconnect();
+    clearTimeout(readTimer);
+    readOpened = Date.now();
+    const end = document.getElementById("read-end");
+    if (!end || L.read[sid] || !window.IntersectionObserver) return;
+    readObs = new IntersectionObserver((ents) => {
+      if (!ents.some((e) => e.isIntersecting)) return;
+      const mark = () => {
+        if (readSec !== sid || current !== "learn" || L.read[sid]) return;
+        L.read[sid] = Date.now();
+        saveL();
+        const a = app.querySelector(".rnav-s.is-cur");
+        if (a) a.classList.add("is-read");
+      };
+      clearTimeout(readTimer);
+      const wait = 4000 - (Date.now() - readOpened);
+      if (wait <= 0) mark(); else readTimer = setTimeout(mark, wait);
+    });
+    readObs.observe(end);
+  }
+  function scrollToAt(at) {
+    const el = document.getElementById(at);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: "smooth" });
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }
+  let spyRaf = 0;
+  window.addEventListener("scroll", () => {
+    if (current !== "learn" || !readSec || spyRaf) return;
+    spyRaf = requestAnimationFrame(() => {
+      spyRaf = 0;
+      let cur = null;
+      for (const h of app.querySelectorAll(".read-prose h3[id]")) {
+        if (h.getBoundingClientRect().top < 150) cur = h.id;
+        else break;
+      }
+      app.querySelectorAll(".rnav-sub").forEach((a) => a.classList.toggle("is-cur", a.dataset.at === cur));
+    });
+  }, { passive: true });
+
+  // ---- cells
+  const codeOf = (rs, sec, k) => (rs.code[k] != null ? rs.code[k] : sec.cells[k].code);
+  const resetBtn = (k, show) => `<button class="btn btn-sm btn-ghost cell-reset" data-act="cell-reset" data-k="${k}" title="Undo your edits"${show ? "" : " hidden"}>Reset</button>`;
+  function cellOutHTML(rs, c, k) {
+    const o = rs.out[k];
+    if (o && o.busy) return `<div class="run-status busy"><span class="spin"></span>${esc(o.status || "Running…")}</div>`;
+    if (o) {
+      if (o.err) return `${o.text ? `<pre class="run-out">${esc(o.text)}</pre>` : ""}<pre class="run-out cell-err">${esc(o.err)}</pre>`;
+      return o.text ? `<pre class="run-out">${esc(o.text.replace(/\n$/, ""))}</pre>` : `<div class="cell-none">No output.</div>`;
+    }
+    return c.out != null ? `<div class="cell-book"><pre class="run-out">${esc(c.out)}</pre></div>` : "";
+  }
+  const cellNum = (rs, k) => { const o = rs.out[k]; return o && o.busy ? "[*]" : o && o.n ? `[${o.n}]` : "[ ]"; };
+  function cellHTML(sid, sec, k) {
+    const c = sec.cells[k];
+    const rs = rsOf(sid);
+    const src = codeOf(rs, sec, k);
+    const edited = src !== c.code;
+    if (c.t === "md") {
+      return `<div class="cell mdc" data-k="${k}"><div class="cell-bar"><span class="cell-lab">Markdown</span><span class="cell-hint">edit the source, see it render</span><span class="spacer"></span>${resetBtn(k, edited)}</div>
+        <div class="mdc-grid"><textarea class="md-ta" data-k="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Markdown source">${esc(src)}</textarea><div class="mdc-out">${mdLite(src)}</div></div></div>`;
+    }
+    if (c.norun) {
+      return `<div class="cell is-static" data-k="${k}"><div class="cell-bar"><span class="cell-lab">Python</span><span class="spacer"></span><span class="cell-hint">runs in Colab only</span></div>
+        <pre class="code"><code>${hlPy(c.code)}</code></pre>${c.out != null ? `<div class="cell-out"><div class="cell-book"><pre class="run-out">${esc(c.out)}</pre></div></div>` : ""}</div>`;
+    }
+    return `<div class="cell" data-k="${k}"><div class="cell-bar"><span class="cell-n" id="cn-${k}">${cellNum(rs, k)}</span><span class="cell-lab">Python</span><span class="spacer"></span>${resetBtn(k, edited)}
+        <button class="btn btn-sm cell-run" data-act="cell-run" data-k="${k}" title="Run (Ctrl+Enter)">Run</button></div>
+      <div class="editor"><pre class="ed-hl" aria-hidden="true"><code>${hlPy(src)}</code></pre><textarea class="ed-ta cell-ta" data-k="${k}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python cell">${esc(src)}</textarea></div>
+      <div class="cell-out" id="co-${k}">${cellOutHTML(rs, c, k)}</div></div>`;
+  }
+  function paintCell(sid, k) {
+    if (readSec !== sid || current !== "learn") return;
+    const sec = secData(sid);
+    const rs = rsOf(sid);
+    const box = document.getElementById(`co-${k}`);
+    if (box) box.innerHTML = cellOutHTML(rs, sec.cells[k], k);
+    const num = document.getElementById(`cn-${k}`);
+    if (num) num.textContent = cellNum(rs, k);
+  }
+  function runCell(k, opts = {}) {
+    const sid = readSec;
+    const sec = secData(sid);
+    const c = sec && sec.cells[k];
+    if (!c || c.t !== "py" || c.norun) return Promise.resolve();
+    const rs = rsOf(sid);
+    const ta = app.querySelector(`.cell-ta[data-k="${k}"]`);
+    if (ta) rs.code[k] = ta.value;
+    const g = c.fresh ? `f${k}` : c.g;
+    if (rs.out[k] && rs.out[k].busy && !opts.force) return Promise.resolve();
+    let ks = [];
+    rs.out[k] = { busy: true, status: pyBooted ? "Running…" : PY_LOADING };
+    paintCell(sid, k);
+    const prep = () => {
+      const fresh = rs.gen[g] !== pyGen || !!opts.reset || c.fresh;
+      if (fresh) { rs.ran[g] = new Set(); rs.cnt[g] = 0; rs.gen[g] = pyGen; }
+      const ran = rs.ran[g];
+      ks = [];
+      if (!c.g && !c.fresh) {
+        for (let j = 0; j < k; j++) {
+          const cj = sec.cells[j];
+          if (cj.t === "py" && !cj.norun && !cj.g && !cj.fresh && !ran.has(j)) ks.push(j);
+        }
+      }
+      ks.push(k);
+      for (const j of ks) {
+        ran.add(j);
+        if (j !== k) { rs.out[j] = { busy: true, status: "Running…" }; paintCell(sid, j); }
+      }
+      const pk = [...new Set(ks.flatMap((j) => sec.cells[j].pk || []))];
+      return { mode: "cells", cells: ks.map((j) => codeOf(rs, sec, j)), key: `${sid}#${g}`, reset: fresh, packages: pk };
+    };
+    return pyCall({ prep }, (st) => { if (rs.out[k] && rs.out[k].busy) { rs.out[k].status = st; paintCell(sid, k); } }).then((r) => {
+      const list = r.res && Array.isArray(r.res) ? r.res : [];
+      ks.forEach((j, i) => {
+        const x = list[i];
+        if (x) {
+          rs.cnt[g] = (rs.cnt[g] || 0) + 1;
+          rs.out[j] = { text: x.out, err: x.err, n: rs.cnt[g] };
+        } else {
+          if (rs.ran[g]) rs.ran[g].delete(j);
+          if (r.timeout) rs.out[j] = j === k ? { err: pyStopped() } : null;
+          else if (r.fatal) rs.out[j] = j === k ? { err: r.fatal } : null;
+          else rs.out[j] = j === k ? { err: "Not run: an earlier cell on this page raised an error. Fix it, then run again." } : null;
+          if (!rs.out[j]) delete rs.out[j];
+        }
+        paintCell(sid, j);
+      });
+    });
+  }
+  function runAllCells() {
+    const sid = readSec;
+    const sec = secData(sid);
+    if (!sec) return;
+    const rs = rsOf(sid);
+    app.querySelectorAll(".cell-ta").forEach((ta) => (rs.code[ta.dataset.k] = ta.value));
+    let last = -1;
+    sec.cells.forEach((c, j) => {
+      if (c.t === "py" && !c.norun && !c.g && !c.fresh) { last = j; delete rs.out[j]; paintCell(sid, j); }
+    });
+    if (last >= 0) runCell(last, { reset: true, force: true });
+  }
+  function restartNotebook(g) {
+    const sid = readSec;
+    const sec = secData(sid);
+    const rs = rsOf(sid);
+    rs.gen[g] = -1;
+    sec.cells.forEach((c, j) => { if (c.g === g) { delete rs.out[j]; paintCell(sid, j); } });
+    toast("Session restarted: nothing in this notebook has run yet.");
+  }
+  function cellEdited(ta) {
+    const sid = readSec;
+    const sec = secData(sid);
+    if (!sec) return;
+    const k = +ta.dataset.k;
+    rsOf(sid).code[k] = ta.value;
+    const btn = ta.closest(".cell").querySelector(".cell-reset");
+    if (btn) btn.hidden = ta.value === sec.cells[k].code;
+  }
+  let mdTimer = null;
+  function mdEdited(ta) {
+    cellEdited(ta);
+    sizeEditor(ta);
+    clearTimeout(mdTimer);
+    mdTimer = setTimeout(() => {
+      const out = ta.parentElement.querySelector(".mdc-out");
+      if (out) out.innerHTML = mdLite(ta.value);
+    }, 120);
+  }
+
+  // A small Markdown renderer for the live text cells, close to what Colab shows.
+  function mdLite(src) {
+    const keep = [];
+    const put = (h) => `\u0001${keep.push(h) - 1}\u0002`;
+    const kx = (tex, display) => {
+      if (!window.katex) return esc(display ? `$$${tex}$$` : `$${tex}$`);
+      try { return window.katex.renderToString(tex, { displayMode: display, throwOnError: false }); } catch (e) { return `<span class="tex-err">${esc(tex)}</span>`; }
+    };
+    let s = String(src).replace(/\r/g, "");
+    s = s.replace(/^```[^\n]*\n([\s\S]*?)^```[ \t]*$/gm, (m, code) => "\n" + put(`<pre class="code"><code>${esc(code.replace(/\n$/, ""))}</code></pre>`) + "\n");
+    s = s.replace(/`([^`\n]+)`/g, (m, c) => put(`<code>${esc(c)}</code>`));
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, t) => put(kx(t, true)));
+    s = s.replace(/\$([^$\n]+?)\$/g, (m, t) => put(kx(t, false)));
+    const inline = (t) => esc(t)
+      .replace(/\*\*(?=\S)(.+?)\*\*/g, "<strong>$1</strong>").replace(/__(?=\S)(.+?)__/g, "<strong>$1</strong>")
+      .replace(/(^|[^\w*])\*(?=\S)(.+?)\*(?!\w)/g, "$1<em>$2</em>").replace(/(^|[^\w])_(?=\S)(.+?)_(?!\w)/g, "$1<em>$2</em>")
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => (/^(https?:|mailto:)/i.test(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : m));
+    const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+    const LI = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
+    const blocks = (lines) => {
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const ln = lines[i];
+        let m;
+        if (!ln.trim()) { i++; continue; }
+        if ((m = ln.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) { out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); i++; continue; }
+        if (HR.test(ln)) { out.push("<hr>"); i++; continue; }
+        if ((m = ln.match(/^\s*\u0001(\d+)\u0002\s*$/)) && keep[+m[1]].startsWith("<pre")) { out.push(ln.trim()); i++; continue; }
+        if (/^\s{0,3}>/.test(ln)) {
+          const q = [];
+          while (i < lines.length && /^\s{0,3}>/.test(lines[i])) q.push(lines[i++].replace(/^\s{0,3}>\s?/, ""));
+          out.push(`<blockquote>${blocks(q)}</blockquote>`);
+          continue;
+        }
+        if ((m = ln.match(LI))) {
+          const ord = /\d/.test(m[1]);
+          const items = [];
+          while (i < lines.length && lines[i].trim()) {
+            const mm = lines[i].match(LI);
+            if (mm && /\d/.test(mm[1]) === ord) items.push(mm[2]);
+            else if (mm || HR.test(lines[i])) break;
+            else items[items.length - 1] += " " + lines[i].trim();
+            i++;
+          }
+          const tag = ord ? "ol" : "ul";
+          out.push(`<${tag}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${tag}>`);
+          continue;
+        }
+        const para = [];
+        while (i < lines.length && lines[i].trim() && !/^\s{0,3}(#{1,6}\s|>)/.test(lines[i]) && !HR.test(lines[i]) && !/^\s*(-|\*|\+|1[.)])\s/.test(lines[i])) para.push(lines[i++].trim());
+        if (!para.length) para.push(lines[i++].trim());
+        out.push(`<p>${inline(para.join(" "))}</p>`);
+      }
+      return out.join("");
+    };
+    const html = blocks(s.split("\n")) || `<p class="muted">Empty cell.</p>`;
+    let res = html;
+    for (let r = 0; r < 3 && /\u0001\d+\u0002/.test(res); r++) res = res.replace(/\u0001(\d+)\u0002/g, (m, n) => keep[+n]);
+    return res;
+  }
+
+  // ---- quick checks and Check Your Understanding
+  function qzHTML(sid, sec, k, aid) {
+    const q = sec.qz[k];
+    const st = L.qz[`${sid}#${k}`] || {};
+    const head = q.kind === "quiz" ? `Check your understanding <span class="mono">${esc(q.label)}</span>` : "Quick check";
+    let body;
+    if (q.t === "pick") {
+      const tried = st.tried || [];
+      body = `<div class="choices qz-ch">${q.choices.map((c, i) => {
+        let cls = "", mark = "";
+        if (st.done) { if (i === q.correct) { cls = "is-right"; mark = st.shown ? "Answer" : st.first ? "Correct" : "Correct, after a retry"; } else if (tried.includes(i)) cls = "is-tried"; }
+        else if (tried.includes(i)) { cls = "is-wrong"; mark = "Not this"; }
+        return `<button type="button" class="choice ${cls}" data-act="qz-pick" data-q="${k}" data-i="${i}" ${st.done || tried.includes(i) ? "disabled" : ""}><span class="key">${"abcdef"[i]}</span><span class="ctext">${c}</span>${mark ? `<span class="mark">${mark}</span>` : ""}</button>`;
+      }).join("")}</div>`;
+    } else {
+      const shown = q.dp ? q.ans.toFixed(q.dp) : String(q.ans);
+      body = `<div class="fill lfill qz-fill"><input type="text" inputmode="decimal" autocomplete="off" data-qnum="${k}" aria-label="Your answer" placeholder="${q.dp ? "0." + "0".repeat(q.dp) : "0"}" value="${esc(st.shown ? (q.dp ? q.ans.toFixed(q.dp) : String(q.ans)) : st.a || "")}" class="${st.done ? (st.shown ? "" : "is-right") : st.wrong ? "is-wrong" : ""}" ${st.done ? "disabled" : ""}>
+        ${st.done ? `<span class="note">${st.shown ? `Answer: <b class="mono">${shown}</b>` : st.first ? "Correct" : "Correct, after a retry"}</span>` : `<button class="btn btn-sm" data-act="qz-check" data-q="${k}">Check</button>`}</div>`;
+    }
+    let fb = "";
+    if (st.done) fb = q.exp ? `<div class="panel lshow qz-exp"><div class="prose">${q.exp}</div></div>` : "";
+    else if (st.wrong || (st.tried || []).length) fb = `<div class="qz-row"><span class="lmsg">Not quite. Try again.</span><button class="btn btn-sm btn-ghost" data-act="qz-show" data-q="${k}">Show answer</button></div>`;
+    return `<div class="qz${st.done ? " is-done" : ""}"${aid} data-q="${k}"><div class="qz-h">${head}</div><div class="qz-q">${q.q}</div>${body}${fb}</div>`;
+  }
+  function paintQz(k) {
+    const sec = secData(readSec);
+    const el = app.querySelector(`.qz[data-q="${k}"]`);
+    if (!el || !sec) return;
+    const aid = el.id ? ` id="${el.id}"` : "";
+    el.outerHTML = qzHTML(readSec, sec, k, aid);
+    const now = app.querySelector(`.qz[data-q="${k}"]`);
+    if (now) typeset(now);
+  }
+  function qzState(k) { const key = `${readSec}#${k}`; return L.qz[key] || (L.qz[key] = {}); }
+  function qzCheckNum(k) {
+    const sec = secData(readSec);
+    const q = sec && sec.qz[k];
+    const inp = app.querySelector(`input[data-qnum="${k}"]`);
+    if (!q || !inp || !inp.value.trim()) return;
+    const st = qzState(k);
+    const x = parseNum(inp.value);
+    st.a = inp.value;
+    if (Number.isFinite(x) && Math.abs(x - q.ans) <= q.tol + 1e-9) { st.done = true; st.first = !st.wrong; }
+    else st.wrong = (st.wrong || 0) + 1;
+    saveL();
+    paintQz(k);
+    if (!st.done) { const again = app.querySelector(`input[data-qnum="${k}"]`); if (again) again.focus(); }
+  }
+
   // ------------------------------------------------------------ progress
   VIEWS.progress = () => {
     const all = scopeStats(LEAVES.map((l) => l.id));
@@ -1865,6 +2284,8 @@
         }
         if (obj.learn && typeof obj.learn.done === "object" && obj.learn.done) {
           for (const [id, t] of Object.entries(obj.learn.done)) if (EX[id] && typeof t === "number" && !L.done[id]) L.done[id] = t;
+          if (obj.learn.read && typeof obj.learn.read === "object") for (const [id, t] of Object.entries(obj.learn.read)) if (READ_SEC[id] && typeof t === "number" && !L.read[id]) L.read[id] = t;
+          if (obj.learn.qz && typeof obj.learn.qz === "object") for (const [id, v] of Object.entries(obj.learn.qz)) if (v && typeof v === "object" && !L.qz[id]) L.qz[id] = v;
           saveL();
         }
         saveP();
@@ -1925,6 +2346,56 @@
   }
 
   const ACTIONS = {
+    "cell-run"(el) { runCell(+el.dataset.k); },
+    "cell-reset"(el) {
+      const sec = secData(readSec);
+      const k = +el.dataset.k;
+      if (!sec) return;
+      delete rsOf(readSec).code[k];
+      const cell = el.closest(".cell");
+      const ta = cell.querySelector("textarea");
+      ta.value = sec.cells[k].code;
+      if (ta.classList.contains("md-ta")) mdEdited(ta);
+      else { syncEditor(ta); cellEdited(ta); }
+      el.hidden = true;
+    },
+    "read-runall"() { runAllCells(); },
+    "nb-restart"(el) { restartNotebook(+el.dataset.g); },
+    "read-at"(el, e) {
+      e.preventDefault();
+      history.replaceState(null, "", el.getAttribute("href"));
+      scrollToAt(el.dataset.at);
+    },
+    "read-retry"() { const t = READ_SEC[readSec]; const n = t ? t.ch : +learnParts()[0]; if (n) { const box = document.getElementById("read-load"); if (box) box.textContent = "Loading…"; whenRead(n); } },
+    rv(el) {
+      const body = el.nextElementSibling;
+      if (!body) return;
+      body.hidden = !body.hidden;
+      el.textContent = el.textContent.replace(/^(Show|Hide)/, body.hidden ? "Show" : "Hide");
+      el.classList.toggle("is-open", !body.hidden);
+    },
+    "qz-pick"(el) {
+      const sec = secData(readSec);
+      const k = +el.dataset.q, i = +el.dataset.i;
+      const q = sec && sec.qz[k];
+      if (!q) return;
+      const st = qzState(k);
+      if (st.done) return;
+      st.tried = st.tried || [];
+      if (i === q.correct) { st.done = true; st.first = st.tried.length === 0; }
+      st.tried.push(i);
+      saveL();
+      paintQz(k);
+    },
+    "qz-check"(el) { qzCheckNum(+el.dataset.q); },
+    "qz-show"(el) {
+      const st = qzState(+el.dataset.q);
+      st.done = true;
+      st.first = false;
+      st.shown = true;
+      saveL();
+      paintQz(+el.dataset.q);
+    },
     pref(el) {
       const k = el.dataset.pref;
       const v = el.dataset.val;
@@ -2135,6 +2606,20 @@
     },
   };
 
+  app.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-qnum]")) { e.preventDefault(); qzCheckNum(+e.target.dataset.qnum); }
+  });
+  app.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.matches && t.matches("input[data-qnum]") && t.classList.contains("is-wrong")) t.classList.remove("is-wrong");
+  });
+  app.addEventListener("click", (e) => {
+    const a = e.target.closest("a.xref");
+    if (a && readSec) {
+      const m = a.getAttribute("href").match(/^#\/learn\/read\/([\d.]+)\?at=([\w.-]+)$/);
+      if (m && m[1] === readSec) { e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); scrollToAt(m[2]); return; }
+    }
+  });
   app.addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
     if (!el || !app.contains(el) || el.disabled) return;

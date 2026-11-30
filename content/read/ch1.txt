@@ -1,0 +1,494 @@
+@intro
+:::start
+**Before you start.** Nothing: this is where the book begins.
+
+**In this chapter you will**
+- run and organize a Google Colab notebook, and avoid the hidden-state bug;
+- write formatted answers in Markdown;
+- typeset formulas, matrices and multi-line derivations in LaTeX.
+:::
+
+The coding part of the contest takes place in Google Colab, and some questions ask for written solutions in Colab text cells, typeset with Markdown and LaTeX. This short chapter makes you fluent in both before anything else; the official contest format is described in Chapter 18.
+
+On these pages the Python cells run in your browser: press **Run** (or Ctrl+Enter inside a cell) and the output appears below, just as in Colab. Markdown cells render as you type.
+
+@sec 1.1 Google Colab: Your Contest Workspace
+### 1.1.1 What a notebook is
+A notebook is a document made of cells, stacked vertically. There are two kinds of cells:
+
+- *code cells* contain Python; when you run one, its output appears directly below it;
+- *text cells* contain Markdown (formatted prose and LaTeX mathematics); when you run one, it is rendered into nicely typeset text.
+
+Google Colaboratory ("Colab") is a free, browser-based notebook service. Your code does not run on your own computer: it runs on a virtual machine in a Google data centre, which Colab calls the *runtime*.
+
+:::definition 1.1 Runtime and state
+The **runtime** (also called the *kernel* or *session*) is the Python process that executes your code cells. Its **state** is everything it currently remembers: every variable, function, class and imported module created by the cells you have run so far, *in the order you ran them*.
+:::
+
+The word "order" in that definition is the source of the most common notebook bug, which we will meet in §1.1.3.
+
+To start, open https://colab.research.google.com, sign in, and choose *File → New notebook*; notebooks are saved to a Drive folder called *Colab Notebooks*. Add cells with the *+ Code* and *+ Text* buttons.
+
+### 1.1.2 Running cells
+Type the following into a code cell and press Shift+Enter:
+
+```python
+x = 5
+y = x * 2
+y
+```
+```output
+10
+```
+
+Notice that we never called `print`. A notebook automatically displays the value of the *last expression* in a cell. If you want to display several things, use `print` for each, because only the last bare expression is shown.
+
+| Shortcut | Action |
+|---|---|
+| Shift+Enter | run the cell and move to the next one |
+| Ctrl+Enter | run the cell and stay on it |
+| Alt+Enter | run the cell and insert a new cell below |
+| Ctrl+M, then A / B | insert a code cell above / below |
+| Ctrl+M, then M / Y | convert the cell to text / to code |
+| Ctrl+M, then D | delete the cell |
+| Ctrl+M, then I | interrupt a cell that is running too long |
+| Ctrl+F9 | run all cells |
+| Ctrl+M, then H | show the full list of shortcuts |
+
+On a Mac, use Cmd in place of Ctrl. Colab occasionally changes its shortcuts, so check *Tools → Keyboard shortcuts* if one of these does not work.
+
+The number in square brackets to the left of a code cell, such as `[3]`, is the *execution count*: this cell was the third one run in the current session. It tells you the order in which things actually happened, which may differ from the order on the page.
+
+:::check
+A cell contains `a = 3`, then `a * 4` on the next line, then `a + 1` on the last line. What does the notebook display when you run it?
+?num 4
+---
+Only the value of the *last* bare expression is shown: $a + 1 = 4$. The value of `a * 4` is computed and thrown away. Use `print` for each value you want to see.
+:::
+
+### 1.1.3 Hidden state: the classic notebook bug
+Suppose your notebook has two cells:
+
+```python
+rate = 0.1                              # Cell 1
+```
+
+```python
+total = 100 * (1 + rate)                # Cell 2
+total
+```
+```output
+110.00000000000001
+```
+
+You run both and see `110.00000000000001`. Now you edit Cell 1 to say `rate = 0.5` but forget to run it, and run Cell 2 again. You still get `110.00000000000001`, because the runtime still remembers `rate = 0.1`. The page shows `rate = 0.5`, but the runtime's state disagrees with what is on the page.
+
+:::note Try it
+Run both cells above. Then change Cell 1 to `rate = 0.5` *without* running it, and run Cell 2 again: the execution counts in brackets show what actually ran. Finally press **Restart and run all** at the top of the page.
+:::
+
+Deleting a cell has the same problem: the variables it created stay in memory until the runtime restarts. A notebook can therefore work for you today and crash for anyone who runs it from the top, because it silently depends on a cell that no longer exists.
+
+:::pitfall
+The state of the runtime depends on which cells you ran and in what order, not on what the page currently shows. Before you submit or share any notebook, choose *Runtime → Restart session and run all* (older versions of Colab call it *Restart runtime*). If it runs cleanly from top to bottom, it is correct; if not, you have found a bug before the graders did.
+:::
+
+### 1.1.4 The runtime and its files
+- **Hardware.** *Runtime → Change runtime type* lets you request a GPU. In Round 1 of the contest GPUs are not allowed and all code must run on the CPU (§18.1); Round 2 may require Colab's GPUs. Everything in this book up to the deep learning chapters runs comfortably on a CPU.
+- **Files are temporary.** The runtime has its own disk, with your working directory at `/content`. When the runtime is recycled (after a period of inactivity, or when you restart it from the menu), those files are deleted. Your notebook itself is safe in Drive, but any files your code created are not.
+- **Shell commands.** A line beginning with `!` is sent to the Linux shell, not to Python: `!pip install somepackage` installs a package, `!ls` lists files.
+- **Magic commands.** Lines beginning with `%` are notebook "magics". The most useful one is `%timeit expression`, which times a small piece of code by running it many times; `%%time` at the top of a cell times the whole cell once.
+- **Help.** Put a question mark after any name, as in `sorted?`, to see its documentation, or call `help(sorted)`.
+
+:::tip
+Learn to use `?` and `help()` now. Reading a function's documentation inside the notebook is fast and works anywhere Python runs, which makes it the quickest way to check a function's arguments in a hurry.
+:::
+
+`help` works in the cells on this page too (the `?` suffix and `!` commands only work in Colab):
+
+```python
+help(sorted)
+```
+
+:::check
+In a Colab code cell, what does the line `!ls` do?
+- [ ] Negates the variable `ls`
+- [x] Runs the shell command `ls`, listing the files in the working directory
+- [ ] Shows the documentation for `ls`
+- [ ] Starts a comment
+---
+A leading `!` sends the rest of the line to the Linux shell. The `?` suffix shows documentation, and `#` starts a comment.
+:::
+
+@sec 1.2 Markdown and LaTeX in Text Cells
+Some contest questions ask you to write a derivation or explanation in a text cell. You need to be quick and accurate at two small languages: Markdown for formatting, and LaTeX math for formulas. Double-click a text cell to edit it; Colab shows a live preview while you type, and Shift+Enter renders the cell.
+
+The Markdown cells on this page work the same way: edit the source on the left (or on top, on a narrow screen) and the rendered result updates as you type.
+
+### 1.2.1 Markdown basics
+Markdown is plain text with a few symbols that mean "format this". The essentials:
+
+| You type | You get | Notes |
+|---|---|---|
+| `# Title`, `## Section`, `### Sub` | headings of decreasing size | space after the `#`s |
+| `**bold**` | **bold** | |
+| `*italic*` | *italic* | or `_italic_` |
+| `` `code` `` | `code` | for names from code |
+| `- item` or `* item` | bullet list | |
+| `1. item` | numbered list | |
+| `[text](https://...)` | a link | |
+| `> quoted` | block quote | |
+| `---` | horizontal rule | on its own line |
+
+For a multi-line block of code, put three backticks on the line before it and on the line after it. Writing `` ```python `` on the opening line adds syntax colouring.
+
+Try each of them here:
+
+```markdown
+## Results
+The model is **trained** with *gradient descent* using `torch.optim.SGD`.
+
+- learning rate 0.1
+- 20 epochs
+
+> Restart and run all before you submit.
+```
+
+:::pitfall
+A single line break in Markdown does *not* start a new paragraph: two lines with no blank line between them are joined into one. Leave a blank line between paragraphs, and before a list or a table, or they may not render as you expect.
+:::
+
+:::check
+How do these two lines render?
+
+```text
+The loss went down.
+The accuracy went up.
+```
+- [ ] As two paragraphs
+- [x] As one paragraph: "The loss went down. The accuracy went up."
+- [ ] As a two-item list
+- [ ] As a code block
+---
+A single line break joins the lines. Leave a blank line between them for two paragraphs. Check it in the Markdown cell above.
+:::
+
+### 1.2.2 Inline and display mathematics
+Text between single dollar signs is *inline math*, typeset inside the sentence. Text between double dollar signs is *display math*, centred on its own line. In each demonstration below, the left side is what you type and the right side is what Colab shows.
+
+```markdown
+The loss is $L(\theta) = \frac{1}{n}\sum_{i=1}^{n}(y_i - \hat y_i)^2$,
+which we minimize:
+
+$$\theta^\ast = \arg\min_{\theta} L(\theta).$$
+```
+
+### 1.2.3 The math vocabulary you will use all year
+**Superscripts and subscripts.** `x^2` gives $x^2$ and `x_i` gives $x_i$. If the exponent or index has more than one character, wrap it in braces: `x_{ij}` gives $x_{ij}$, `e^{-x^2}` gives $e^{-x^2}$.
+
+:::pitfall
+Without braces only the first character is raised: `x^10` renders as $x^10$ (that is, $x^1$ followed by $0$), not $x^{10}$. Likewise `w_ij` renders as $w_ij$. This is the most common typesetting mistake; always use braces for multi-character exponents and indices.
+:::
+
+| Type | Get | Type | Get |
+|---|---|---|---|
+| `\alpha, \beta, \gamma` | $\alpha, \beta, \gamma$ | `\frac{a}{b}` | $\frac{a}{b}$ |
+| `\epsilon, \varepsilon` | $\epsilon, \varepsilon$ | `\sqrt{x}, \sqrt[3]{x}` | $\sqrt{x}, \sqrt[3]{x}$ |
+| `\theta, \lambda, \mu` | $\theta, \lambda, \mu$ | `\sum_{i=1}^{n} x_i` | $\sum_{i=1}^{n} x_i$ |
+| `\sigma, \Sigma, \pi` | $\sigma, \Sigma, \pi$ | `\prod_{i=1}^{n} p_i` | $\prod_{i=1}^{n} p_i$ |
+| `\phi, \eta, \nabla` | $\phi, \eta, \nabla$ | `\int_a^b f(x)\,dx` | $\int_a^b f(x)\,dx$ |
+| `\le, \ge, \ne, \approx` | $\le, \ge, \ne, \approx$ | `\lim_{n \to \infty}` | $\lim_{n \to \infty}$ |
+| `\in, \notin, \subseteq` | $\in, \notin, \subseteq$ | `\max_{x}, \min_{x}` | $\max_{x}, \min_{x}$ |
+| `\to, \mapsto, \implies` | $\to, \mapsto, \implies$ | `\partial f / \partial x` | $\partial f / \partial x$ |
+| `\iff, \forall, \exists` | $\iff, \forall, \exists$ | `\nabla_\theta L` | $\nabla_\theta L$ |
+| `\cdot, \times, \odot` | $\cdot, \times, \odot$ | `\hat{y}, \bar{x}, \tilde{x}` | $\hat{y}, \bar{x}, \tilde{x}$ |
+| `\mathbb{R}^{n}` | $\mathbb{R}^{n}$ | `\mathbf{x}, \boldsymbol{\theta}` | $\mathbf{x}, \boldsymbol{\theta}$ |
+| `A^\top, A^{-1}` | $A^\top, A^{-1}$ | `\|x\|_2` | $\|x\|_2$ |
+| `\langle u, v \rangle` | $\langle u, v \rangle$ | `\mathbb{E}[X], \Pr(A)` | $\mathbb{E}[X], \Pr(A)$ |
+| `\mathcal{N}(\mu, \sigma^2)` | $\mathcal{N}(\mu, \sigma^2)$ | `\operatorname{tr}(A)` | $\operatorname{tr}(A)$ |
+| `\ldots, \cdots` | $\ldots, \cdots$ | `\text{if } x > 0` | $\text{if } x > 0$ |
+
+**Delimiters that grow.** Plain parentheses stay small: `(\frac{a}{b})` gives $(\frac{a}{b})$. Use `\left(` and `\right)` to make them fit their contents: $\left(\frac{a}{b}\right)$. The same works for `\left[ \right]`, `\left\{ \right\}` and `\left| \right|`.
+
+**Spacing.** LaTeX ignores spaces you type in math mode. Use `\,` for a thin space (as in `f(x)\,dx`), `\quad` for a wide space, and `\text{...}` for words inside a formula.
+
+Practise the vocabulary here: fix the exponent, then make the parentheses grow.
+
+```markdown
+The sigmoid is $\sigma(z) = \frac{1}{1 + e^-z}$ and the
+softmax is $(\frac{e^{z_i}}{\sum_j e^{z_j}})$.
+```
+
+:::check
+Which source renders as $\hat{y}_{ij} = \mathbf{w}^\top \mathbf{x}_{ij}$?
+- [ ] `$\hat{y}_ij = \mathbf{w}^\top \mathbf{x}_ij$`
+- [x] `$\hat{y}_{ij} = \mathbf{w}^\top \mathbf{x}_{ij}$`
+- [ ] `$\hat{y_{ij}} = \mathbf{w}^T \mathbf{x_{ij}}$`
+- [ ] `$hat{y}_{ij} = w^\top x_{ij}$`
+---
+The indices have two characters, so they need braces. `^T` would give a plain T rather than the transpose symbol, and without the backslash `hat` is just three letters.
+:::
+
+### 1.2.4 Matrices, multi-line derivations, and cases
+Matrices are written row by row: `&` separates entries and `\\` ends a row. `bmatrix` gives square brackets, `pmatrix` parentheses, and `vmatrix` vertical bars (used for determinants).
+
+```markdown
+$$A = \begin{bmatrix}
+  a_{11} & a_{12} & \cdots & a_{1n} \\
+  \vdots & \vdots & \ddots & \vdots \\
+  a_{m1} & a_{m2} & \cdots & a_{mn}
+\end{bmatrix}$$
+```
+
+To line up a chain of equalities, use `aligned` inside display math. Put `&` just before each `=` you want aligned, and end each line with `\\`:
+
+```markdown
+$$\begin{aligned}
+\|\mathbf{u}+\mathbf{v}\|^2
+  &= (\mathbf{u}+\mathbf{v})^\top(\mathbf{u}+\mathbf{v}) \\
+  &= \mathbf{u}^\top\mathbf{u} + 2\,\mathbf{u}^\top\mathbf{v}
+     + \mathbf{v}^\top\mathbf{v} \\
+  &= \|\mathbf{u}\|^2 + 2\,\mathbf{u}^\top\mathbf{v}
+     + \|\mathbf{v}\|^2.
+\end{aligned}$$
+```
+
+Piecewise definitions use `cases`:
+
+```markdown
+$$\operatorname{ReLU}(x) =
+\begin{cases}
+  x & \text{if } x > 0, \\
+  0 & \text{otherwise.}
+\end{cases}$$
+```
+
+:::check
+In the matrix source above, what does `\\` do?
+- [ ] Separates two entries in a row
+- [x] Ends a row
+- [ ] Inserts a thin space
+- [ ] Starts a comment
+---
+`&` separates entries and `\\` ends a row. Delete one `\\` in the matrix cell and watch two rows merge.
+:::
+
+### 1.2.5 Writing a complete answer
+Here is what a well-written answer to a short proof question looks like in a text cell. The question: show that if $\mathbf{u} \perp \mathbf{v}$ then $\|\mathbf{u}+\mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2$.
+
+```markdown
+**Claim.** If $\mathbf{u}^\top\mathbf{v} = 0$, then
+$\|\mathbf{u}+\mathbf{v}\|^2 = \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2$.
+
+**Proof.** Expanding the squared norm as a dot product,
+$$\begin{aligned}
+\|\mathbf{u}+\mathbf{v}\|^2
+ &= \|\mathbf{u}\|^2 + 2\,\mathbf{u}^\top\mathbf{v} + \|\mathbf{v}\|^2 \\
+ &= \|\mathbf{u}\|^2 + \|\mathbf{v}\|^2,
+\end{aligned}$$
+where the last step uses $\mathbf{u}^\top\mathbf{v} = 0$. $\blacksquare$
+```
+
+:::tip
+Graders read many answers quickly. Make yours easy to check:
+
+- state what you are proving or computing before you start;
+- define every symbol you introduce ("let $\mathbf{w} \in \mathbb{R}^d$ be the weight vector");
+- write one step per line in an `aligned` block, and say why each non-obvious step holds;
+- make the final answer stand out, with bold text or `\boxed{...}`.
+:::
+
+:::pitfall
+Always render your text cell (Shift+Enter) and read the result before moving on. If a formula does not render, the usual culprits are: an unmatched brace `{`; a missing `\\` or stray `&` inside `aligned`; or `$$` placed in the middle of a line instead of on its own line. A formula that shows up as raw code costs you the marks for it, even if the mathematics is right.
+:::
+
+Practise on your own answer: prove that $\|c\mathbf{v}\| = |c|\,\|\mathbf{v}\|$ for any scalar $c$, in the style above.
+
+```markdown
+**Claim.** For any $c \in \mathbb{R}$ and $\mathbf{v} \in \mathbb{R}^n$, $\|c\mathbf{v}\| = |c|\,\|\mathbf{v}\|$.
+
+**Proof.**
+```
+
+@sec 1.3 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- A notebook's state is whatever cells you ran, in the order you ran them; use *Restart session and run all* before you submit.
+- In Markdown, a blank line separates paragraphs, `#` starts a heading, and `**bold**` makes bold text.
+- Inline math goes between single dollar signs; display math goes between double dollar signs on their own lines.
+- Exponents and subscripts longer than one character need braces: `x^{10}` and `w_{ij}`.
+- Write derivations one step per line in an `aligned` block, justify each step, and make the final answer stand out.
+:::
+
+@sec 1.4 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 1.1
+A notebook has cells A: `x = 2`, B: `x = x * 3`, C: `print(x)`. You run A, B, B, C. What is printed?
+- [ ] 6
+- [x] 18
+- [ ] 12
+- [ ] 2
+---
+The runtime remembers what was actually run: $2 \to 6 \to 18$. The page alone does not tell you the state.
+:::
+
+:::quiz 1.2
+Which command guarantees that a notebook's results match what is written on the page?
+- [ ] Run all
+- [x] Restart session and run all
+- [ ] File → Save
+- [ ] Interrupt execution
+---
+*Run all* keeps old variables (for example from deleted cells); only restarting first clears the hidden state.
+:::
+
+:::quiz 1.3
+How does `$x^10$` render in a text cell?
+- [ ] $x^{10}$
+- [ ] $x_{10}$
+- [x] $x^1$ followed by $0$
+- [ ] It fails to render
+---
+Without braces only the first character is raised; write `x^{10}`.
+:::
+
+:::quiz 1.4
+Which syntax produces centred display mathematics on its own line?
+- [ ] `$...$`
+- [x] `$$...$$`
+- [ ] `` `...` ``
+- [ ] `**...**`
+---
+Single dollars give inline math; double dollars give display math.
+:::
+
+:::quiz 1.5
+Inside an `aligned` block, what does `&` do?
+- [x] Marks the alignment point
+- [ ] Starts a new row
+- [ ] Multiplies two terms
+- [ ] Starts a comment
+---
+Rows end with `\\`; the `&` marks where the rows line up, usually just before `=`.
+:::
+
+:::quiz 1.6
+Two lines of Markdown with no blank line between them render as:
+- [ ] two paragraphs
+- [x] one paragraph
+- [ ] a bulleted list
+- [ ] a code block
+---
+A single line break does not start a new paragraph; leave a blank line.
+:::
+
+:::quiz 1.7
+In a Colab code cell, a line beginning with `!` is:
+- [ ] a comment
+- [x] sent to the Linux shell
+- [ ] a logical negation
+- [ ] a Markdown heading
+---
+For example `!pip install pkg` or `!ls`.
+:::
+
+:::quiz 1.8
+Files your code wrote to `/content` when the runtime is recycled are:
+- [ ] kept in Google Drive
+- [x] deleted
+- [ ] moved to Downloads
+- [ ] zipped automatically
+---
+The runtime's disk is temporary; only the notebook itself is saved in Drive.
+:::
+
+@sec 1.5 Problems
+These problems practise the notebook workflow and typesetting. Each has a hint and a full solution; try the problem first, then the hint, and only then the solution.
+
+:::problem 1.1 1 Hidden state
+A notebook contains three cells: Cell A is `x = 2`, Cell B is `x = x * 3`, and Cell C is `print(x)`. What does Cell C print if the cells are run in the order: (a) A, B, C? (b) A, B, B, C? (c) A, B, C; then Cell A is edited to `x = 10` but not run; then B, C? (d) Which menu command guarantees that the output matches the page, and what does Cell C print after it (with Cell A as edited)?
+
+Work it out on paper first, then check each order in this notebook. Its cells run only when you press their Run buttons, in the order you choose.
+
+:::notebook
+```python
+x = 2                                   # Cell A
+```
+
+```python
+x = x * 3                               # Cell B
+```
+
+```python
+print(x)                                # Cell C
+```
+:::
+--- hint
+Track the value of `x` that the runtime holds after each cell runs, and ignore what the page shows.
+--- solution
+(a) $2 \cdot 3 = 6$. (b) Cell B runs twice: $2 \to 6 \to 18$, so 18. (c) After A, B, C the runtime holds $x = 6$. Editing Cell A without running it changes nothing in the runtime, so B makes $x = 18$ and C prints 18, even though the page now says `x = 10`. (d) *Runtime → Restart session and run all* clears the state and runs A, B, C from the top: $x = 10$, then 30, so it prints 30.
+:::
+
+:::problem 1.2 1 Typesetting
+Write the Markdown/LaTeX source that renders as follows.
+
+(a) The ridge regression objective is
+$$L(\mathbf{w}) = \frac{1}{n}\sum_{i=1}^{n}\left(y_i - \mathbf{w}^\top\mathbf{x}_i\right)^2 + \lambda\|\mathbf{w}\|_2^2 .$$
+
+(b)
+$$\|\mathbf{x}\|_p = \begin{cases} \left(\sum_{i=1}^{d} |x_i|^p\right)^{1/p} & \text{if } 1 \le p < \infty, \\ \max_{i} |x_i| & \text{if } p = \infty. \end{cases}$$
+
+(c)
+$$\begin{bmatrix} a_{11} & a_{12} & a_{13} \\ a_{21} & a_{22} & a_{23} \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ x_3 \end{bmatrix} = \begin{bmatrix} a_{11}x_1 + a_{12}x_2 + a_{13}x_3 \\ a_{21}x_1 + a_{22}x_2 + a_{23}x_3 \end{bmatrix}$$
+
+(d) The following source has three errors. Find and fix them.
+
+```markdown
+$$\hat{y} = \sigma(w^\top x + b, \quad \sigma(z) = \frac{1}{1 + e^-z}$$
+where $x_10$ is the tenth feature.
+```
+
+Write your answers to (a)–(c) here and compare the rendering with the targets above:
+
+```markdown
+(a) The ridge regression objective is
+$$L(\mathbf{w}) = $$
+```
+--- hint
+Display math goes between `$$` signs; use `cases` for (b) and three `bmatrix` blocks for (c). In (d), check brackets, exponents and subscripts.
+--- solution
+(a)
+
+```markdown static
+The ridge regression objective is
+$$L(\mathbf{w}) = \frac{1}{n}\sum_{i=1}^{n}\left(y_i - \mathbf{w}^\top\mathbf{x}_i\right)^2
+    + \lambda\|\mathbf{w}\|_2^2 .$$
+```
+
+(b)
+
+```markdown static
+$$\|\mathbf{x}\|_p = \begin{cases}
+  \left(\sum_{i=1}^{d} |x_i|^p\right)^{1/p} & \text{if } 1 \le p < \infty, \\
+  \max_{i} |x_i| & \text{if } p = \infty.
+\end{cases}$$
+```
+
+(c)
+
+```markdown static
+$$\begin{bmatrix} a_{11} & a_{12} & a_{13} \\ a_{21} & a_{22} & a_{23} \end{bmatrix}
+\begin{bmatrix} x_1 \\ x_2 \\ x_3 \end{bmatrix}
+= \begin{bmatrix} a_{11}x_1 + a_{12}x_2 + a_{13}x_3 \\
+                  a_{21}x_1 + a_{22}x_2 + a_{23}x_3 \end{bmatrix}$$
+```
+
+(d) The three errors are: the parenthesis opened after `\sigma` is never closed; `e^-z` raises only the minus sign, so it must be `e^{-z}`; and `x_10` renders as $x_10$, so it must be `x_{10}`. Corrected:
+
+```markdown static
+$$\hat{y} = \sigma(w^\top x + b), \quad \sigma(z) = \frac{1}{1 + e^{-z}}$$
+where $x_{10}$ is the tenth feature.
+```
+:::

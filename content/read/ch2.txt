@@ -1,0 +1,945 @@
+@intro
+:::start
+**Before you start.** Chapter 1.
+
+**In this chapter you will**
+- use Python's types, lists, dictionaries, loops, comprehensions and functions;
+- recognize the classic pitfalls: aliasing, mutable defaults and floating-point comparisons;
+- write classes with inheritance and the `fit`/`predict` and `__call__` patterns used by scikit-learn and PyTorch.
+:::
+
+This chapter is a compact but complete course in the Python you need for the whole book. If you already program in Python, skim it, but read every Pitfall box: they describe bugs that catch experienced programmers too.
+
+Every code cell runs in your browser. Change the code and run it again: predicting what a line will print, then checking, is the fastest way to learn Python.
+
+@sec 2.1 Values, types, and arithmetic
+Every value in Python has a *type*, which determines what you can do with it.
+
+```python
+print(type(3), type(3.0), type(True), type("hi"), type(None))
+```
+```output
+<class 'int'> <class 'float'> <class 'bool'> <class 'str'> <class 'NoneType'>
+```
+
+- `int`: whole numbers, of unlimited size: `2 ** 100` is computed exactly.
+- `float`: real numbers stored in 64-bit floating point, accurate to about 15–16 significant digits.
+- `bool`: `True` or `False`.
+- `str`: text, in single or double quotes.
+- `None`: the single value of type `NoneType`, meaning "nothing here".
+
+| Operator | Meaning | Example | Result |
+|---|---|---|---|
+| `+` `-` `*` | add, subtract, multiply | `3 * 4` | `12` |
+| `/` | true division (always a float) | `7 / 2` | `3.5` |
+| `//` | floor division (round down) | `7 // 2`, `-7 // 2` | `3`, `-4` |
+| `%` | remainder (same sign as the divisor) | `7 % 2`, `-7 % 2` | `1`, `1` |
+| `**` | power | `2 ** 10` | `1024` |
+
+Floor division and remainder always satisfy `a == (a // b) * b + a % b`. For example, $-7 = (-4)\cdot 2 + 1$.
+
+Try the operators yourself; change the numbers and predict each result before you run:
+
+```python
+a, b = -7, 2
+print(a // b, a % b, (a // b) * b + a % b)
+print(2 ** 100)
+```
+
+:::pitfall Floating-point equality
+Most decimal fractions cannot be stored exactly in binary, so floating-point arithmetic rounds:
+
+```python
+print(0.1 + 0.2, 0.1 + 0.2 == 0.3)
+import math
+print(math.isclose(0.1 + 0.2, 0.3))
+```
+```output
+0.30000000000000004 False
+True
+```
+
+Never test floats with `==`. Test whether they are close instead, using `abs(a - b) < 1e-9` or `math.isclose(a, b)`. For arrays, NumPy provides `np.allclose` (see §5.1.7).
+:::
+
+Comparisons (`<`, `<=`, `==`, `!=`, `>=`, `>`) produce booleans, which combine with `and`, `or`, `not`. Python allows chained comparisons such as `0 < p < 1`, which means `0 < p and p < 1`.
+
+:::check
+What is `17 % -5`? (Use the identity `a == (a // b) * b + a % b`.)
+?num -3
+---
+`17 // -5` rounds $-3.4$ down to $-4$, so the remainder is $17 - (-4)(-5) = 17 - 20 = -3$. It takes the sign of the divisor.
+:::
+
+@sec 2.2 Variables are names
+The statement `x = 5` creates the integer object `5` and *binds* the name `x` to it. A variable is a label attached to an object, not a box that holds a value. This distinction will matter a great deal when we meet lists in §2.4. Some useful forms of assignment:
+
+```python
+a, b = 1, 2              # multiple assignment
+a, b = b, a              # swap, with no temporary variable
+count = 0
+count += 1               # same as count = count + 1; also -=, *=, /=
+print(a, b, count)
+```
+```output
+2 1 1
+```
+
+:::check
+After `x = 3`, `y = x`, `x = x + 1`, what is `y`?
+?num 3
+---
+`y = x` binds `y` to the object `3`. Then `x = x + 1` creates a new object `4` and moves the name `x` to it; `y` still names `3`. Integers are immutable, so nothing can change the `3` itself.
+:::
+
+@sec 2.3 Strings and formatted output
+Strings are sequences of characters, and they support indexing (starting from 0), slicing, and many methods. The most useful tool is the *f-string*: put an `f` before the quote and write expressions inside braces. A format specification after a colon controls how a value is printed: `:.4f` means four digits after the decimal point, `:.2e` means scientific notation, and `:3d` means an integer padded to width 3. For example, `f"epoch {epoch:3d} loss {loss:.4f}"` prints an integer padded to width 3 and a number with four decimals, and `f"{loss:.2e}"` uses scientific notation. Useful string methods include `s.split()`, `"-".join(words)`, `s.strip()`, `s.replace(a, b)` and `s.upper()`.
+
+```python
+epoch, loss = 7, 0.0123456
+print(f"epoch {epoch:3d} loss {loss:.4f}")
+print(f"{loss:.2e}")
+words = "  the quick brown fox ".strip().split()
+print(words, "-".join(words).upper())
+```
+```output
+epoch   7 loss 0.0123
+1.23e-02
+['the', 'quick', 'brown', 'fox'] THE-QUICK-BROWN-FOX
+```
+
+:::check
+What does `f"{2/3:.3f}"` produce?
+- [ ] `0.666`
+- [x] `0.667`
+- [ ] `6.667e-01`
+- [ ] `0.6666666666666666`
+---
+`.3f` rounds to three digits after the decimal point: $0.6666\ldots \to 0.667$.
+:::
+
+@sec 2.4 Lists, and the most important pitfall in Python
+A *list* is an ordered, changeable sequence: `xs = [10, 20, 30, 40, 50]`.
+
+:::definition 2.1 Indexing and slicing
+For a sequence `xs` of length $n$:
+
+- `xs[i]` is the element at position $i$, where positions run $0, 1, \ldots, n-1$. Negative indices count from the end: `xs[-1]` is the last element.
+- `xs[a:b]` is the *slice* of elements at positions $a, a+1, \ldots, b-1$. The start is included and the stop is excluded, so the slice has $b - a$ elements.
+- `xs[a:b:k]` takes every $k$-th element. Omitted parts default to the start, the end, and step 1, so `xs[::-1]` is the reversed sequence.
+:::
+
+```python
+xs = [10, 20, 30, 40, 50]
+print(xs[0], xs[-1], xs[1:3], xs[:2], xs[3:])
+print(xs[::2], xs[::-1])
+xs.append(60)          # add to the end
+xs.insert(0, 0)        # insert 0 at position 0
+print(xs, len(xs))
+last = xs.pop()        # remove and return the last element
+print(last, xs)
+```
+```output
+10 50 [20, 30] [10, 20] [40, 50]
+[10, 30, 50] [50, 40, 30, 20, 10]
+[0, 10, 20, 30, 40, 50, 60] 7
+60 [0, 10, 20, 30, 40, 50]
+```
+
+Other everyday list tools: `xs.extend(ys)` appends all of `ys`; `x in xs` tests membership; `xs.sort()` sorts in place, while `sorted(xs)` returns a new sorted list and leaves `xs` unchanged.
+
+The `start:stop` convention, with the stop excluded, is used everywhere: `range`, NumPy, and PyTorch all follow it. Its advantages are that `xs[:k]` and `xs[k:]` split a sequence with no overlap, and that the length of `xs[a:b]` is simply $b - a$.
+
+:::check
+With `xs = [10, 20, 30, 40, 50, 60, 70]`, what is `sum(xs[1:6:2])`?
+?num 120
+---
+Positions 1, 3, 5 (6 is excluded): $20 + 40 + 60 = 120$.
+:::
+
+Lists are *mutable*: they can be changed after creation. Combined with "variables are names", mutability produces the most important pitfall in Python.
+
+:::pitfall Aliasing
+Assignment never copies an object; it only attaches another name to the same object.
+
+```python
+a = [1, 2, 3]
+b = a               # b is a second name for the SAME list
+b.append(4)
+print(a)            # a changed too!
+c = a.copy()        # a NEW list with the same elements
+c.append(5)
+print(a, c)
+```
+```output
+[1, 2, 3, 4]
+[1, 2, 3, 4] [1, 2, 3, 4, 5]
+```
+
+The same thing happens when you pass a list to a function: if the function modifies the list, the caller sees the change.
+:::
+
+Step through the same code and watch the names and the objects they point to:
+
+```widget memory
+{"code": ["a = [1, 2, 3]", "b = a", "b.append(4)", "c = a.copy()", "c.append(5)"],
+ "frames": [
+  {"line": 0, "names": [["a", "L1"]], "objs": [["L1", [1, 2, 3]]]},
+  {"line": 1, "names": [["a", "L1"], ["b", "L1"]], "objs": [["L1", [1, 2, 3]]], "note": "No new list: b is a second arrow to the same object."},
+  {"line": 2, "names": [["a", "L1"], ["b", "L1"]], "objs": [["L1", [1, 2, 3, 4]]], "note": "The one list grows, so a and b both see 4."},
+  {"line": 3, "names": [["a", "L1"], ["b", "L1"], ["c", "L2"]], "objs": [["L1", [1, 2, 3, 4]], ["L2", [1, 2, 3, 4]]], "note": "copy() builds a new list with the same elements."},
+  {"line": 4, "names": [["a", "L1"], ["b", "L1"], ["c", "L2"]], "objs": [["L1", [1, 2, 3, 4]], ["L2", [1, 2, 3, 4, 5]]], "note": "Only the copy changes."}
+ ],
+ "caption": "Names are arrows to objects. Assignment adds an arrow; it never copies."}
+```
+
+A nested list such as `[[1, 2], [3, 4]]` can represent a matrix, as a list of rows. Building one with the multiplication shortcut is a famous trap:
+
+```python
+grid = [[0] * 3] * 3            # three references to ONE row
+grid[0][0] = 1
+print(grid)
+grid = [[0] * 3 for _ in range(3)]  # three different rows
+grid[0][0] = 1
+print(grid)
+```
+```output
+[[1, 0, 0], [1, 0, 0], [1, 0, 0]]
+[[1, 0, 0], [0, 0, 0], [0, 0, 0]]
+```
+
+The outer `* 3` copies the *reference* to the inner list three times, so all three "rows" are the same object. (Using `_` as a loop variable is the convention for "I do not need this value".) In practice we will store matrices as NumPy arrays (Chapter 5), which avoids this trap entirely.
+
+```widget memory
+{"code": ["grid = [[0] * 3] * 3", "grid[0][0] = 1", "grid = [[0] * 3 for _ in range(3)]", "grid[0][0] = 1"],
+ "frames": [
+  {"line": 0, "names": [["grid", "G"]], "objs": [["G", ["@R", "@R", "@R"]], ["R", [0, 0, 0]]], "note": "One inner list, three arrows to it."},
+  {"line": 1, "names": [["grid", "G"]], "objs": [["G", ["@R", "@R", "@R"]], ["R", [1, 0, 0]]], "note": "Changing \"row 0\" changes the only row there is."},
+  {"line": 2, "names": [["grid", "H"]], "objs": [["H", ["@R1", "@R2", "@R3"]], ["R1", [0, 0, 0]], ["R2", [0, 0, 0]], ["R3", [0, 0, 0]]], "note": "The comprehension runs [0] * 3 three times: three separate rows."},
+  {"line": 3, "names": [["grid", "H"]], "objs": [["H", ["@R1", "@R2", "@R3"]], ["R1", [1, 0, 0]], ["R2", [0, 0, 0]], ["R3", [0, 0, 0]]], "note": "Only row 0 changes."}
+ ],
+ "caption": "The grid trap: the outer * 3 repeats a reference, not a row."}
+```
+
+@sec 2.5 Tuples, dictionaries, and sets
+A *tuple* is an immutable sequence: `point = (3, 4)`. Tuples are used for fixed groups of values, and they can be unpacked: `x, y = point`. NumPy uses tuples for array shapes, as in `(3, 4)`.
+
+A *dictionary* maps keys to values. Lookup by key is fast no matter how large the dictionary is. `d[key]` raises a `KeyError` if the key is missing, while `d.get(key, default)` returns the default instead; `d.items()`, `d.keys()` and `d.values()` iterate over pairs, keys and values. Counting words with `counts[w] = counts.get(w, 0) + 1` is the first step in building a vocabulary for a language model.
+
+A *set* is an unordered collection with no duplicates, supporting the usual set operations.
+
+```python nocheck
+text = "the cat sat on the mat the end"
+counts = {}
+for w in text.split():
+    counts[w] = counts.get(w, 0) + 1
+print(counts)
+print(sorted(counts.items(), key=lambda kv: -kv[1])[:2])
+print(set("banana"), {1, 2, 3} & {2, 3, 4}, {1, 2} | {5})
+```
+```output
+{'the': 3, 'cat': 1, 'sat': 1, 'on': 1, 'mat': 1, 'end': 1}
+[('the', 3), ('cat', 1)]
+{'b', 'n', 'a'} {2, 3} {1, 2, 5}
+```
+
+The order in which a set prints is not fixed, so your output for `set("banana")` may list the letters differently.
+
+:::check
+How many keys does `{"a": 1, "b": 2, "a": 3}` have?
+?num 2
+---
+Keys are unique. The second `"a"` overwrites the first, giving `{'a': 3, 'b': 2}`.
+:::
+
+@sec 2.6 Control flow
+Python marks blocks of code by indentation (four spaces by convention) rather than braces. A colon ends every line that introduces a block.
+
+```python
+def sign(x):
+    if x > 0:
+        return 1
+    elif x < 0:
+        return -1
+    else:
+        return 0
+print(sign(-2.5), sign(0), sign(7))
+```
+```output
+-1 0 1
+```
+
+A `for` loop runs over the items of any *iterable*: a list, a string, a dictionary, or a `range`. `range(stop)`, `range(start, stop)` and `range(start, stop, step)` follow the same "stop excluded" rule as slices. Two built-ins make loops cleaner: `enumerate` gives you positions along with items, and `zip` walks through several sequences in step. For example, `for i, x in enumerate(xs):` gives each position `i` with its item, and `for u, v in zip(us, vs):` pairs up two lists; `sum(u * v for u, v in zip(us, vs))` is a dot product.
+
+A `while` loop repeats as long as its condition is true; `break` exits a loop early and `continue` skips to the next iteration. Here is a loop that runs until a numerical method has converged:
+
+```python
+x, target = 1.0, 2.0
+steps = 0
+while abs(x * x - target) > 1e-12:
+    x = 0.5 * (x + target / x)   # Newton's method for x^2 = target
+    steps += 1
+print(steps, x)
+```
+```output
+5 1.414213562373095
+```
+
+Five steps give $\sqrt2$ to full machine precision. This "repeat an update until it stops changing" pattern is the shape of every training loop you will ever write.
+
+Change `target` to `10.0` and run the cell again: how many steps does $\sqrt{10}$ take from a start of 1?
+
+**Truthiness.** In an `if` or `while` condition, `0`, `0.0`, `None`, `False` and empty containers (`""`, `[]`, `{}`) count as false; everything else counts as true. So `if xs:` means "if the list is not empty".
+
+:::check
+How many numbers does `range(2, 20, 3)` produce?
+?num 6
+---
+$2, 5, 8, 11, 14, 17$; the next one, 20, is excluded.
+:::
+
+@sec 2.7 Comprehensions
+A *comprehension* builds a list (or dictionary, or set) in one expression. It reads almost like set-builder notation, $\{\, k^2 : k = 0, \ldots, 5 \,\}$.
+
+```python
+squares = [k * k for k in range(6)]
+evens = [k for k in range(10) if k % 2 == 0]
+M = [[1, 2, 3], [4, 5, 6]]
+MT = [[row[j] for row in M] for j in range(len(M[0]))]   # transpose
+sq = {k: k * k for k in range(4)}                         # dict
+print(squares, evens, MT, sq, sep="\n")
+print(sum(x * x for x in range(1, 4)))   # generator expression
+```
+```output
+[0, 1, 4, 9, 16, 25]
+[0, 2, 4, 6, 8]
+[[1, 4], [2, 5], [3, 6]]
+{0: 0, 1: 1, 2: 4, 3: 9}
+14
+```
+
+In the transpose, the outer comprehension runs over column indices `j`, and the inner one collects entry `j` of every row. So row `j` of the result is column `j` of `M`, which is exactly the definition of the transpose (§3.2). Without the square brackets, `x * x for x in ...` is a *generator expression*, which produces values one at a time without building a list.
+
+:::check
+What is `len([(i, j) for i in range(4) for j in range(i)])`?
+?num 6
+---
+For $i = 0, 1, 2, 3$ the inner loop runs $0, 1, 2, 3$ times: $0 + 1 + 2 + 3 = 6$ pairs.
+:::
+
+@sec 2.8 Functions
+```python
+def dot(u, v):
+    """Return the dot product of two equal-length sequences."""
+    if len(u) != len(v):
+        raise ValueError(f"length mismatch: {len(u)} vs {len(v)}")
+    return sum(ui * vi for ui, vi in zip(u, v))
+
+def matvec(A, x):
+    """Matrix (list of rows) times vector, using the row view."""
+    return [dot(row, x) for row in A]
+
+A = [[1, 2], [3, 4], [5, 6]]
+print(dot([1, 2, 3], [4, 5, 6]))
+print(matvec(A, [1, -1]))
+```
+```output
+32
+[-1, -1, -1]
+```
+
+The string on the first line of the body is a *docstring*; `help(dot)` displays it. A function without a `return` statement returns `None`. A function can return several values as a tuple, as in `return mean, var`, and the caller unpacks them with `m, v = stats(data)`.
+
+**Arguments.** Parameters can have default values, and callers can pass arguments by name in any order:
+
+```python
+def scale(x, factor=2, shift=0):
+    return factor * x + shift
+
+print(scale(5), scale(5, 3), scale(5, shift=1), scale(shift=1, x=5, factor=10))
+```
+```output
+10 15 11 51
+```
+
+A parameter written `*args` collects extra positional arguments into a tuple, and `**kwargs` collects extra keyword arguments into a dictionary.
+
+:::pitfall Mutable default arguments
+A default value is created *once*, when the function is defined, not each time it is called.
+
+```python
+def append_to(x, acc=[]):
+    acc.append(x)
+    return acc
+
+print(append_to(1))
+print(append_to(2))         # the SAME list as before!
+```
+```output
+[1]
+[1, 2]
+```
+
+The fix is to use `None` as the default and create the list inside the function:
+
+```python
+def append_to(x, acc=None):
+    if acc is None:
+        acc = []          # a fresh list on every call
+    acc.append(x)
+    return acc
+
+print(append_to(1), append_to(2))
+```
+```output
+[1] [2]
+```
+:::
+
+**Scope.** Variables assigned inside a function are *local*: they exist only during that call, and they do not affect variables with the same name outside. A function can read variables defined outside it, but relying on that is a common source of notebook bugs (recall hidden state), so pass what a function needs as arguments.
+
+**Functions are objects.** A function can be stored in a variable or passed to another function. A `lambda` is a small anonymous function written in one expression: `lambda t: 3 * t + 1`. Its most common use is as the `key` argument of `sorted`, `min` and `max`. For example, `sorted(points, key=lambda p: p[0]**2 + p[1]**2)` sorts 2-D points by their distance from the origin.
+
+```python
+points = [(3, 4), (1, 1), (-2, 0), (0, -5)]
+print(sorted(points, key=lambda p: p[0]**2 + p[1]**2))
+print(max(points, key=lambda p: p[1]))
+```
+```output
+[(1, 1), (-2, 0), (3, 4), (0, -5)]
+(3, 4)
+```
+
+:::check
+With `def f(a, b=2, *args): return a + b + len(args)`, what is `f(1, 5, 7, 7, 7)`?
+?num 9
+---
+`a = 1`, `b = 5`, and `args = (7, 7, 7)` has length 3: $1 + 5 + 3 = 9$.
+:::
+
+@sec 2.9 Errors and debugging
+When something goes wrong, Python *raises an exception* and prints a *traceback*. Read a traceback from the bottom up: the last line names the error and gives a message, and the lines above it show the chain of calls that led there.
+
+The most common are `SyntaxError`, `IndentationError`, `NameError` (often a cell that was never run), `TypeError`, `IndexError`, `KeyError`, and `ValueError` (which NumPy raises for shape mismatches). You can raise exceptions yourself, as in the `dot` function above, and you can catch them:
+
+```python
+def dot(u, v):
+    if len(u) != len(v):
+        raise ValueError(f"length mismatch: {len(u)} vs {len(v)}")
+    return sum(ui * vi for ui, vi in zip(u, v))
+
+try:
+    dot([1, 2, 3], [4, 5])
+except ValueError as err:
+    print("caught:", err)
+```
+```output
+caught: length mismatch: 3 vs 2
+```
+
+Remove the `try`/`except` and run the call directly to see the error the cell reports.
+
+:::tip
+Use `assert` statements to check your assumptions while you code, especially about shapes: `assert X.shape[1] == w.shape[0], "feature dimensions disagree"`. An assertion that fails stops the program immediately, close to the bug, with your own message. Without it, a wrong shape can travel silently through many lines of code before something finally breaks, far from the cause.
+:::
+
+:::check
+`d = {"a": 1}` and then `d["b"]`. Which exception is raised?
+- [ ] `IndexError`
+- [x] `KeyError`
+- [ ] `NameError`
+- [ ] `ValueError`
+---
+A missing dictionary key raises `KeyError`; `d.get("b")` would return `None` instead. `IndexError` is for positions in sequences.
+:::
+
+@sec 2.10 Modules and imports
+Code is organized into *modules*. `import math` makes the module available as `math`, so you write `math.sqrt(2)`; `from math import sqrt` imports one name directly. `import numpy as np` imports NumPy under the short alias `np`. The aliases `np`, `pd` (pandas), `plt` (`matplotlib.pyplot`), `sns` (seaborn) and `torch` are universal conventions; use them.
+
+```python
+import math
+from math import sqrt
+import numpy as np
+print(math.sqrt(2), sqrt(16), np.sqrt([1, 4, 9]))
+```
+```output
+1.4142135623730951 4.0 [1. 2. 3.]
+```
+
+@sec 2.11 Classes and Objects
+Why does an AI olympiad care about object-oriented programming? Because every library you will use is built from classes. A scikit-learn model is an object with `fit` and `predict` methods; a PyTorch network is a class that inherits from `nn.Module`; a PyTorch dataset is a class with `__len__` and `__getitem__`. The syllabus expects you to write such classes from scratch (for example, a PCA class in NumPy). This section teaches exactly the features those designs rely on.
+
+### 2.11.1 Defining a class
+:::definition 2.2 Class, object, attribute, method
+A **class** is a blueprint for a kind of object. An **object** (or *instance*) is one particular thing built from that blueprint. Objects store data in **attributes** and have behaviour defined by **methods**, which are functions defined inside the class.
+:::
+
+Our first class is a small vector type. Read it once, then read the explanation, then read it again.
+
+```python
+import math
+
+class Vector:
+    """A tiny vector class that shows off Python's object model."""
+
+    def __init__(self, *components):
+        self.components = [float(c) for c in components]
+
+    def __repr__(self):
+        inside = ", ".join(f"{c:g}" for c in self.components)
+        return f"Vector({inside})"
+
+    def __len__(self):
+        return len(self.components)
+
+    def __getitem__(self, i):
+        return self.components[i]
+
+    def __iter__(self):
+        return iter(self.components)
+
+    def __add__(self, other):
+        if len(self) != len(other):
+            raise ValueError("dimension mismatch")
+        return Vector(*[a + b for a, b in zip(self, other)])
+
+    def __mul__(self, scalar):          # v * c
+        return Vector(*[scalar * a for a in self])
+
+    __rmul__ = __mul__                  # c * v  (Python tries v.__rmul__(c))
+
+    def dot(self, other):
+        return sum(a * b for a, b in zip(self, other))
+
+    def norm(self):
+        return math.sqrt(self.dot(self))
+```
+
+- `__init__` is the *constructor*. It runs automatically when you write `Vector(1, 2, 2)` and sets up the new object's attributes.
+- `self` is the object the method is being called on. Inside a method, `self.components` means "this vector's components". When you write `u.norm()`, Python calls `Vector.norm(u)`, so `self` is `u`. Every method lists `self` as its first parameter.
+- Methods whose names begin and end with double underscores are *special methods* ("dunder" methods). Python calls them for you when you use built-in syntax.
+
+| You write | Python calls | You write | Python calls |
+|---|---|---|---|
+| `Vector(1, 2)` | `__init__` | `u + v` | `u.__add__(v)` |
+| `print(u)`, `repr(u)` | `__repr__` | `u * 2` | `u.__mul__(2)` |
+| `len(u)` | `u.__len__()` | `2 * u` | `u.__rmul__(2)` |
+| `u[i]` | `u.__getitem__(i)` | `u @ v` | `u.__matmul__(v)` |
+| `for a in u` | `u.__iter__()` | `f(x)` | `f.__call__(x)` |
+
+```python
+u = Vector(1, 2, 2)
+v = Vector(2, 1, -2)
+print(u + v, 2 * u, u * 0.5)
+print(u.dot(v), u.norm(), len(u), u[1])
+```
+```output
+Vector(3, 3, 0) Vector(2, 4, 4) Vector(0.5, 1, 1)
+0.0 3.0 3 2.0
+```
+
+Redefining what an operator means for your own class is called *operator overloading*. It is why NumPy arrays support `A + B` and `A @ B`, and why PyTorch tensors do too. (Notice that $\mathbf{u}\cdot\mathbf{v} = 0$ here: these vectors are perpendicular, a fact we will be able to explain geometrically in §3.1.)
+
+:::check
+`Vector` has no `__sub__` method. What happens when you run `u - v`?
+- [ ] Python computes `u + (-1) * v`
+- [x] A `TypeError`: unsupported operand type(s) for -
+- [ ] It returns `None`
+- [ ] It calls `__add__` instead
+---
+Python only does what the special methods define. Try it in a cell, then add a `__sub__` method to the class and run both cells again.
+:::
+
+### 2.11.2 Inheritance and the fit/predict pattern
+A class can *inherit* from another class. The child class gets all of the parent's methods and can add new ones or override existing ones. Here is the design used by scikit-learn, in miniature:
+
+```python
+class Model:
+    """Base class: every model can be fit and can predict."""
+
+    def fit(self, X, y):
+        raise NotImplementedError
+
+    def predict(self, X):
+        raise NotImplementedError
+
+    def score(self, X, y):
+        """Mean squared error of the predictions (lower is better)."""
+        preds = self.predict(X)
+        return sum((p - t) ** 2 for p, t in zip(preds, y)) / len(y)
+
+
+class MeanRegressor(Model):
+    """Ignores X and always predicts the training mean of y."""
+
+    def __init__(self):
+        super().__init__()
+        self.mean_ = None    # trailing underscore = learned from data
+
+    def fit(self, X, y):
+        self.mean_ = sum(y) / len(y)
+        return self          # returning self allows chaining
+
+    def predict(self, X):
+        if self.mean_ is None:
+            raise RuntimeError("call fit() before predict()")
+        return [self.mean_ for _ in X]
+
+
+X = [[1.0], [2.0], [3.0], [4.0]]
+y = [2.0, 4.0, 5.0, 9.0]
+model = MeanRegressor().fit(X, y)
+print(model.mean_, model.predict([[10.0], [20.0]]), model.score(X, y))
+print(isinstance(model, Model), isinstance(model, MeanRegressor))
+```
+```output
+5.0 [5.0, 5.0] 6.5
+True True
+```
+
+Several design choices here will reappear all year:
+
+- **A shared interface.** Any `Model` can be scored, because `score` only relies on `predict`, which every subclass provides. The parent class defines *what* a model can do; each child defines *how*.
+- **Calling the parent's constructor.** The line `super().__init__()` runs the constructor of `Model`. In PyTorch, forgetting `super().__init__()` inside an `nn.Module` subclass is a classic error.
+- **Learned attributes end in an underscore** (`mean_`, and later `coef_` or `components_`). This is scikit-learn's convention for anything computed during `fit`.
+- **`fit` returns `self`**, which allows one-liners such as `MeanRegressor().fit(X, y).predict(X_test)`.
+
+The mean regressor is a useful baseline: a real model that cannot beat it has learned nothing. Its score here is
+$$\tfrac14\left[(2-5)^2 + (4-5)^2 + (5-5)^2 + (9-5)^2\right] = \tfrac{26}{4} = 6.5.$$
+
+Your turn: write a `MedianRegressor` that predicts the median of `y`. Does it score better or worse than the mean on this data?
+
+```python
+class MedianRegressor(Model):
+    def fit(self, X, y):
+        s = sorted(y)
+        n = len(s)
+        self.median_ = s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+        return self
+
+    def predict(self, X):
+        return [self.median_ for _ in X]
+
+print(MedianRegressor().fit(X, y).score(X, y))
+```
+```output
+6.75
+```
+
+The median (4.5) scores 6.75, slightly worse than the mean's 6.5. That is no accident: of all constant predictions, the mean always has the smallest mean squared error (Lemma 14.3 proves it, for vectors too).
+
+### 2.11.3 Callable objects
+If a class defines `__call__`, its objects can be called like functions:
+
+```python
+class Affine1D:
+    def __init__(self, w, b):
+        self.w = w
+        self.b = b
+
+    def forward(self, x):
+        return self.w * x + self.b
+
+    def __call__(self, x):           # makes layer(x) work
+        return self.forward(x)
+
+layer = Affine1D(w=3.0, b=-1.0)
+print(layer(2.0), layer.forward(2.0), callable(layer))
+```
+```output
+5.0 5.0 True
+```
+
+:::bigidea
+This tiny class is the skeleton of every PyTorch layer. A PyTorch module stores its parameters (here `w` and `b`) as attributes, defines the computation in a method called `forward`, and is applied by *calling the object*, `layer(x)`, which runs `forward` through `__call__`. The map $x \mapsto wx + b$ is an affine function; in Chapter 3 we generalize it to $\mathbf{x} \mapsto W\mathbf{x} + \mathbf{b}$, the fundamental building block of neural networks.
+:::
+
+:::check
+Two layers are applied in turn: `f = Affine1D(2, 1)`, `g = Affine1D(-1, 4)`. What is `g(f(3))`?
+?num -3
+---
+$f(3) = 2\cdot3 + 1 = 7$, then $g(7) = -7 + 4 = -3$. A composition of affine maps is affine: here $x \mapsto -2x + 3$.
+:::
+
+@sec 2.12 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Assignment never copies: after `b = a`, both names refer to the same list; use `a.copy()` for an independent one.
+- Slices include the start and exclude the stop, so `xs[a:b]` has $b - a$ elements.
+- Floating-point numbers must be compared with a tolerance, never with `==`.
+- Default arguments are created once; use `None` as the default for lists and dictionaries.
+- Special methods such as `__init__`, `__len__` and `__call__` let your classes work with Python's built-in syntax.
+- The `fit`/`predict` pattern (scikit-learn) and calling a model to run `forward` (PyTorch) are the two designs used throughout the book.
+:::
+
+@sec 2.13 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 2.1
+After `a = [1, 2, 3]; b = a; b.append(4)`, what is `len(a)`?
+- [ ] 3
+- [x] 4
+- [ ] An error
+- [ ] `None`
+---
+Assignment never copies: `b` and `a` name the same list.
+:::
+
+:::quiz 2.2
+What is `-7 // 2`?
+- [ ] $-3$
+- [x] $-4$
+- [ ] $-3.5$
+- [ ] $3$
+---
+Floor division rounds toward $-\infty$, and $-3.5$ rounds down to $-4$.
+:::
+
+:::quiz 2.3
+How many elements does the slice `xs[2:5]` have (when `xs` is long enough)?
+- [ ] 2
+- [x] 3
+- [ ] 4
+- [ ] 5
+---
+The start is included and the stop excluded, so the slice has $5 - 2 = 3$ elements.
+:::
+
+:::quiz 2.4
+After `grid = [[0]*3]*3; grid[0][0] = 1`, how many entries of `grid` equal 1?
+- [ ] 1
+- [x] 3
+- [ ] 9
+- [ ] 0
+---
+The outer `*3` repeats a reference to one row, so all three rows are the same list.
+:::
+
+:::quiz 2.5
+With `def f(x, acc=[]): acc.append(x); return acc`, what does the second call `f(2)` return (after `f(1)`)?
+- [ ] `[2]`
+- [x] `[1, 2]`
+- [ ] `[1]`
+- [ ] An error
+---
+The default list is created once, when the function is defined, and is shared by all calls.
+:::
+
+:::quiz 2.6
+What does `0.1 + 0.2 == 0.3` evaluate to?
+- [ ] `True`
+- [x] `False`
+- [ ] An error
+- [ ] `None`
+---
+Floating-point rounding gives `0.30000000000000004`; compare floats with a tolerance.
+:::
+
+:::quiz 2.7
+Which special method runs when you write `layer(x)` for an object `layer`?
+- [ ] `__init__`
+- [x] `__call__`
+- [ ] `__repr__`
+- [ ] `__getitem__`
+---
+This is how a PyTorch module's `forward` is invoked.
+:::
+
+:::quiz 2.8
+Why do scikit-learn-style `fit` methods return `self`?
+- [x] To allow chaining such as `Model().fit(X, y).predict(Z)`
+- [ ] Python requires it
+- [ ] It saves memory
+- [ ] It copies the model
+---
+Returning the object lets you call another method on the result immediately.
+:::
+
+@sec 2.14 Problems
+These problems practise Python. Predict first, then check your predictions in the cells. Each problem has a hint and a full solution.
+
+:::problem 2.1 1 Predict the output
+Without running it, predict exactly what this code prints. Then run it, and explain any surprises.
+
+```python
+a = [1, 2, 3]
+b = a
+c = a[:]
+b[0] = 100
+c[1] = 200
+print(a, b, c)
+d = {"x": [0]}
+e = d["x"]
+e.append(1)
+print(d)
+s = "neural"
+print(s[1:4], s[::-1], s[-2:])
+print(len(range(3, 15, 4)), list(range(3, 15, 4)))
+print(7 // -2, 7 % -2, 2 ** -1)
+```
+--- hint
+Assignment never copies, but slicing a list does. For negative numbers, `//` rounds toward $-\infty$ and `%` takes the sign of the divisor.
+--- solution
+```output
+[100, 2, 3] [100, 2, 3] [1, 200, 3]
+{'x': [0, 1]}
+eur laruen al
+3 [3, 7, 11]
+-4 -1 0.5
+```
+
+Line by line: `b` is another name for the list `a`, so `b[0] = 100` changes `a`; `a[:]` is a slice, which creates a new list, so `c` is independent. `e` is the very list stored in the dictionary, so appending to `e` changes `d`. `s[1:4]` takes positions 1, 2, 3 (`e`, `u`, `r`); `s[::-1]` reverses; `s[-2:]` takes the last two characters. `range(3, 15, 4)` is 3, 7, 11, since 15 is excluded. Floor division rounds down, so $7/(-2) = -3.5$ gives $-4$, and the remainder satisfies $7 = (-4)(-2) + r$, so $r = -1$ (it takes the sign of the divisor). A negative exponent produces a float.
+:::
+
+:::problem 2.2 2 Matrices as lists
+Using only plain Python (no NumPy), write `transpose(M)`, and `matmul(A, B)` for matrices stored as lists of rows. `matmul` should raise a `ValueError` with an informative message when the shapes are incompatible. Test on Example 3.38. Which of the four views of Theorem 3.37 did you implement?
+
+```python
+def transpose(M):
+    ...
+
+def matmul(A, B):
+    ...
+
+A = [[1, 2], [3, 4]]
+B = [[5, 6], [7, 8]]
+print(transpose([[1, 2, 3], [4, 5, 6]]))
+print(matmul(A, B), matmul(B, A))
+```
+--- hint
+Transpose `B` once; then entry $(i, j)$ of the product is row $i$ of $A$ dotted with column $j$ of $B$.
+--- solution
+```python static
+def dot(u, v):
+    if len(u) != len(v):
+        raise ValueError(f"length mismatch: {len(u)} vs {len(v)}")
+    return sum(ui * vi for ui, vi in zip(u, v))
+
+def transpose(M):
+    """Transpose a matrix stored as a list of rows."""
+    return [[row[j] for row in M] for j in range(len(M[0]))]
+
+def matmul(A, B):
+    """Product of matrices stored as lists of rows (entry view)."""
+    if len(A[0]) != len(B):
+        raise ValueError(f"cannot multiply {len(A)}x{len(A[0])} by {len(B)}x{len(B[0])}")
+    BT = transpose(B)                      # the columns of B, as lists
+    return [[dot(row, col) for col in BT] for row in A]
+
+A = [[1, 2], [3, 4]]
+B = [[5, 6], [7, 8]]
+print(transpose([[1, 2, 3], [4, 5, 6]]))
+print(matmul(A, B), matmul(B, A))
+try:
+    matmul([[1, 2, 3]], [[1, 2, 3]])
+except ValueError as err:
+    print("ValueError:", err)
+```
+```output
+[[1, 4], [2, 5], [3, 6]]
+[[19, 22], [43, 50]] [[23, 34], [31, 46]]
+ValueError: cannot multiply 1x3 by 1x3
+```
+
+This is the entry view: entry $(i, j)$ is the dot product of row $i$ of $A$ with column $j$ of $B$. Transposing `B` once at the start makes its columns easy to iterate over.
+:::
+
+:::problem 2.3 2 Debugging
+A student wrote:
+
+```python
+def add_row(matrix, row=[0, 0]):
+    matrix.append(row)
+    return matrix
+
+M = add_row([])
+M = add_row(M)
+M[0][0] = 5
+print(M)
+```
+
+They expected `[[5, 0], [0, 0]]`. What is printed, and why? There are two distinct reasons. Fix the function.
+--- hint
+When is the default list created? And does `append` store a copy or a reference?
+--- solution
+It prints `[[5, 0], [5, 0]]`. First, the default list `[0, 0]` is created once, when the function is defined, so both calls append the same list object. Second, `append` stores a reference, not a copy, so `M[0]` and `M[1]` are one object and changing one "changes" both. Even worse, the default list now contains 5, so every future call that uses the default will append `[5, 0]`. The fix creates a fresh default on each call and stores a copy of whatever row it is given:
+
+```python static
+def add_row(matrix, row=None):
+    if row is None:
+        row = [0, 0]
+    matrix.append(list(row))        # a copy, never the caller's object
+    return matrix
+```
+
+With this version, the same test prints `[[5, 0], [0, 0]]`.
+:::
+
+:::problem 2.4 2 A polynomial class
+Write a class `Polynomial` that stores coefficients `[c0, c1, ..., cd]` for $p(x) = c_0 + c_1x + \cdots + c_dx^d$, and supports: `degree()`; evaluation `p(x)` using Horner's rule, $p(x) = c_0 + x(c_1 + x(c_2 + \cdots + x\,c_d))$; `p + q`; `p * q`; `p.derivative()`; and a readable `__repr__`. Remove trailing zero coefficients in the constructor so that the degree is correct. Test with $p(x) = 1 - 3x + 2x^2$: you should find $p(2) = 3$ and $p'(x) = -3 + 4x$.
+
+```python
+class Polynomial:
+    def __init__(self, coeffs):
+        ...
+
+p = Polynomial([1, -3, 2])
+```
+--- hint
+In a product, the coefficient of $x^{i+j}$ receives $a_ib_j$. For Horner's rule, loop over the coefficients from the highest power down.
+--- solution
+```python static
+class Polynomial:
+    """p(x) = c[0] + c[1] x + ... + c[d] x^d."""
+
+    def __init__(self, coeffs):
+        coeffs = [float(c) for c in coeffs]
+        while len(coeffs) > 1 and coeffs[-1] == 0:    # drop trailing zeros
+            coeffs.pop()
+        self.coeffs = coeffs
+
+    def degree(self):
+        return len(self.coeffs) - 1
+
+    def __call__(self, x):
+        result = 0.0
+        for c in reversed(self.coeffs):    # Horner's rule
+            result = result * x + c
+        return result
+
+    def __add__(self, other):
+        n = max(len(self.coeffs), len(other.coeffs))
+        a = self.coeffs + [0.0] * (n - len(self.coeffs))
+        b = other.coeffs + [0.0] * (n - len(other.coeffs))
+        return Polynomial([x + y for x, y in zip(a, b)])
+
+    def __mul__(self, other):
+        out = [0.0] * (len(self.coeffs) + len(other.coeffs) - 1)
+        for i, a in enumerate(self.coeffs):
+            for j, b in enumerate(other.coeffs):
+                out[i + j] += a * b        # x^i * x^j = x^(i+j)
+        return Polynomial(out)
+
+    def derivative(self):
+        if self.degree() == 0:
+            return Polynomial([0.0])
+        return Polynomial([k * c for k, c in enumerate(self.coeffs)][1:])
+
+    def __repr__(self):
+        return f"Polynomial({self.coeffs})"
+
+p = Polynomial([1, -3, 2])          # 1 - 3x + 2x^2
+q = Polynomial([0, 1])              # x
+print(p, p.degree(), p(2))
+print(p.derivative(), p + q, (p * p)(2), p * q)
+print(Polynomial([1, 2, 0, 0]).degree())
+```
+```output
+Polynomial([1.0, -3.0, 2.0]) 2 3.0
+Polynomial([-3.0, 4.0]) Polynomial([1.0, -2.0, 2.0]) 9.0 Polynomial([0.0, 1.0, -3.0, 2.0])
+1
+```
+
+Horner's rule uses $d$ multiplications instead of computing every power separately, and it is more accurate. The derivative uses $\frac{d}{dx} c_kx^k = kc_kx^{k-1}$: multiply each coefficient by its index and shift left by one. Notice that addition and scalar multiplication of polynomials are just operations on coefficient vectors; polynomials form a vector space (Remark 3.4), and the derivative is a linear map on it.
+:::

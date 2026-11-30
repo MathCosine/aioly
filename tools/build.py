@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import diagrams  # noqa: E402
+import readbuild  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
@@ -579,6 +580,12 @@ def main():
     errors += lerr
     code, cerr = build_code(outline)
     errors += cerr
+    read_toc, read_v, rerr = readbuild.build(CONTENT, ROOT / "docs" / "data" / "read", set(learn), highlight_py, diagrams)
+    errors += rerr
+    for ch, toc in read_toc.items():
+        if ch in learn:
+            learn[ch]["read"] = toc
+            learn[ch]["readv"] = read_v[ch]
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -600,6 +607,7 @@ def main():
     print(f"code: {sum(len(v) for v in code.values())} exercises")
     nex = sum(len(v["ex"]) for v in learn.values())
     print(f"learn: {len(learn)} chapters, {nex} worked examples")
+    print(f"read: {len(read_toc)} chapters, {sum(len(t) for t in read_toc.values())} sections")
     types = {}
     for q in questions:
         types[q["type"]] = types.get(q["type"], 0) + 1

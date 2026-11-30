@@ -2,6 +2,8 @@
 
 A practice site for *The AI Olympiad Book*, Chapters 1–25 (the whole book: the Round 1 syllabus and the Round 2 chapters): 1784 original questions (5-choice multiple choice, 3-digit fill-in, select-all) with hints and full worked solutions; a Learn mode with a reference sheet and step-by-step worked examples for each chapter; and 97 coding exercises that run Python (NumPy, pandas, scikit-learn) in the browser with Pyodide and check the code against tests. It is a static site served from `docs/`.
 
+The book's own text is in Learn as reading pages, section by section (Chapters 1–5 so far): definitions, theorems, proofs and examples (with the solution hidden until you ask), Python cells that run in the browser like a Colab notebook, live Markdown/LaTeX cells, interactive figures (drag vectors, step through elimination, fit a least-squares line, explore NumPy indexing and broadcasting), quick checks, Check Your Understanding and the Problems with hints and solutions.
+
 Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, timed Round 1 and Round 2 contest simulations (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring; Round 2 draws about 8 problems from Chapters 19–25), a timed Part 2 coding round (4 tasks, 75 minutes, a sample test while coding and hidden tests at the end), a progress dashboard, and export/import of progress. Light and dark themes.
 
 ## Layout
@@ -11,6 +13,9 @@ Features: Learn mode (reference sheets, worked examples that ask you to try each
 - `content/learn/ch*.txt`: Learn pages: `@ref` reference notes and `@ex` worked examples (format in `parse_learn` in `tools/build.py`)
 - `tools/build.py`: validates the sources and writes `docs/data/questions.js` and `docs/data/learn.js`
 - `tools/diagrams.py`: small SVG plotting helpers used by ```` ```diagram ```` blocks in Learn pages
+- `content/read/ch*.txt`: the reading pages (`@intro`, `@sec`, `:::` boxes, runnable cells, ```` ```widget ```` figures; format at the top of `tools/readbuild.py`), built into `docs/data/read/ch*.js`, which load when a chapter is opened
+- `docs/assets/widgets.js`: the interactive figures used by reading pages
+- `tools/check_read.py`: runs every reading-page cell with local Python and compares it with the book's output
 - `content/code/ch*.txt`: coding exercises (`@code`, `@task`, `@starter`, `@tests`, `@hint`, `@solution`; format in `parse_code` in `tools/build.py`), built into `docs/data/code.js`
 - `docs/assets/harness.py`, `docs/assets/py-worker.js`: the test harness and the Pyodide web worker that run exercises in the browser
 - `tools/check_code.py`: runs every reference solution (must pass its tests) and starter (must fail) with local Python

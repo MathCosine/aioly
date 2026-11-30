@@ -84,3 +84,47 @@ def _run(code, tests_json, do_tests):
             except BaseException as e:  # noqa: BLE001
                 out["tests"].append([name, False, _fmt(e)])
     return json.dumps(out)
+
+
+# ---- reading pages: notebook-style cells that share one namespace per session key
+import ast  # noqa: E402
+import contextlib  # noqa: E402
+import io  # noqa: E402
+
+_NS = {}
+
+
+def _fmt_cell(e):
+    if isinstance(e, SyntaxError) and e.filename == "<cell>":
+        msg = f"Line {e.lineno}: SyntaxError: {e.msg}"
+        if e.text:
+            msg += "\n    " + e.text.rstrip()
+        return msg
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == "<cell>"]
+    where = f"Line {frames[-1].lineno}: " if frames else ""
+    return f"{where}{type(e).__name__}: {e}"
+
+
+def _cells(cells_json, key, reset):
+    if reset or key not in _NS:
+        _NS[key] = {"__name__": "__main__"}
+    ns = _NS[key]
+    res = []
+    for src in json.loads(cells_json):
+        buf = io.StringIO()
+        err = None
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                tree = ast.parse(src, "<cell>", "exec")
+                last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
+                exec(compile(tree, "<cell>", "exec"), ns)
+                if last is not None:
+                    val = eval(compile(ast.Expression(last.value), "<cell>", "eval"), ns)
+                    if val is not None:
+                        print(repr(val))
+        except BaseException as e:  # noqa: BLE001 - show whatever the cell raises
+            err = _fmt_cell(e)
+        res.append({"out": buf.getvalue()[:20000], "err": err})
+        if err:
+            break
+    return json.dumps(res)
