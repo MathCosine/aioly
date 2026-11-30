@@ -1,0 +1,718 @@
+@intro
+:::start
+**Before you start.** Chapters 3 to 5.
+
+**In this chapter you will**
+- find eigenvalues and eigenvectors, and diagonalize matrices;
+- use the spectral theorem and test matrices for positive definiteness;
+- prove that a kernel is valid, and compute and use the singular value decomposition.
+:::
+
+Chapters 3 and 4 studied what a matrix does to whole subspaces. This chapter asks a sharper question: are there special directions that a matrix merely stretches? The answer leads to eigenvalues, to the spectral theorem for symmetric matrices, to positive definite matrices (the mathematics behind valid kernels, convexity, and covariance), and to the singular value decomposition, which underlies PCA and low-rank approximation.
+
+@sec 6.1 Eigenvalues and eigenvectors
+:::definition 6.1 Eigenvalue and eigenvector
+Let $A \in \mathbb{R}^{n\times n}$. A nonzero vector $\mathbf{v}$ is an **eigenvector** of $A$ with **eigenvalue** $\lambda$ if
+$$A\mathbf{v} = \lambda\mathbf{v}.$$
+The set of all solutions of $A\mathbf{v} = \lambda\mathbf{v}$ (including $\mathbf{0}$) is the **eigenspace** of $\lambda$; it equals $\operatorname{null}(A - \lambda I)$, so it is a subspace.
+:::
+
+Geometrically, $A$ maps an eigenvector to a multiple of itself: the direction is kept (or reversed, if $\lambda < 0$) and the length is scaled by $|\lambda|$. Eigenvectors must be nonzero, since $A\mathbf{0} = \lambda\mathbf{0}$ for every $\lambda$; but the eigenvalue $\lambda = 0$ is allowed, and it occurs exactly when $A\mathbf{v} = \mathbf{0}$ has a nonzero solution.
+
+Drag $\mathbf{x}$ around below. For most directions $A\mathbf{x}$ points somewhere else; along an eigenvector the two arrows line up.
+
+```widget eigen
+{"preset": "e62", "x": [1, 0.3],
+ "caption": "Searching for eigenvectors by hand. The faint lines are the eigenvector directions; try the rotation (none) and the shear (only one)."}
+```
+
+**Finding eigenvalues.** $A\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$ says that $(A - \lambda I)\mathbf{v} = \mathbf{0}$ has a nonzero solution, that is, $A - \lambda I$ is singular. By Theorem 4.30, this happens exactly when
+$$p(\lambda) := \det(A - \lambda I) = 0.$$
+$p$ is a polynomial of degree $n$ in $\lambda$, the **characteristic polynomial**. Its roots are the eigenvalues; for each root, the eigenvectors are the nonzero vectors in $\operatorname{null}(A - \lambda I)$, found by elimination.
+
+:::example 6.2
+Find the eigenvalues and eigenvectors of $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, the matrix of Figure 3.3.
+--- solution
+$p(\lambda) = \det\begin{bmatrix} 2 - \lambda & 1 \\ 1 & 2 - \lambda \end{bmatrix} = (2 - \lambda)^2 - 1 = \lambda^2 - 4\lambda + 3 = (\lambda - 3)(\lambda - 1)$.
+
+- $\lambda = 3$: $A - 3I = \begin{bmatrix} -1 & 1 \\ 1 & -1 \end{bmatrix}$, whose null space is spanned by $(1, 1)$.
+- $\lambda = 1$: $A - I = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, whose null space is spanned by $(1, -1)$.
+
+So $A$ stretches the diagonal direction $(1, 1)$ by 3 and leaves the anti-diagonal direction $(1, -1)$ unchanged.
+:::
+
+For a $2\times 2$ matrix, $p(\lambda) = \lambda^2 - (\operatorname{tr}A)\lambda + \det A$, as you can check by expanding. In Example 6.2, $\operatorname{tr}A = 4 = 3 + 1$ and $\det A = 3 = 3\cdot 1$. This is no coincidence (Theorem 6.8).
+
+:::example 6.3 No real eigenvalues; too few eigenvectors
+Find the eigenvalues of the rotation $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ and of the shear $N = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$.
+--- solution
+The rotation has $p(\lambda) = \lambda^2 + 1$, with roots $\pm i$. No real vector keeps its direction under a $90^\circ$ rotation, so there are no real eigenvectors. The shear has $p(\lambda) = (1 - \lambda)^2$, so $\lambda = 1$ is a double root; but $\operatorname{null}(N - I)$ is only the line spanned by $(1, 0)$. So a real $n\times n$ matrix may have complex eigenvalues, and it may have fewer than $n$ independent eigenvectors.
+:::
+
+:::proposition 6.4 Easy facts about eigenvalues
+Let $A\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$. Then:
+
+- (a) $A^k\mathbf{v} = \lambda^k\mathbf{v}$ for every $k \ge 0$, and $(A + cI)\mathbf{v} = (\lambda + c)\mathbf{v}$;
+- (b) if $A$ is invertible, then $\lambda \ne 0$ and $A^{-1}\mathbf{v} = \lambda^{-1}\mathbf{v}$;
+- (c) $A$ is singular if and only if 0 is an eigenvalue of $A$;
+- (d) the eigenvalues of a triangular matrix are its diagonal entries.
+:::
+
+:::proof
+(a) $A^2\mathbf{v} = A(\lambda\mathbf{v}) = \lambda A\mathbf{v} = \lambda^2\mathbf{v}$, and induct; the second claim is immediate. (b) If $\lambda = 0$ then $A\mathbf{v} = \mathbf{0}$ with $\mathbf{v} \ne \mathbf{0}$, impossible for invertible $A$. Apply $A^{-1}$ to $A\mathbf{v} = \lambda\mathbf{v}$ and divide by $\lambda$. (c) 0 is an eigenvalue $\iff \operatorname{null}(A) \ne \{\mathbf{0}\} \iff A$ is singular (Theorem 4.26). (d) $A - \lambda I$ is triangular, so $p(\lambda) = \prod_i (a_{ii} - \lambda)$ by Theorem 4.28(6).
+:::
+
+Part (c) adds the promised item to the Invertible Matrix Theorem: $A$ is invertible if and only if 0 is not an eigenvalue.
+
+:::check
+$A$ has eigenvalues 2 and $-3$. What is the largest eigenvalue of $A^2 + I$?
+?num 10
+---
+By Proposition 6.4(a), $A^2 + I$ has eigenvalues $2^2 + 1 = 5$ and $(-3)^2 + 1 = 10$, with the same eigenvectors.
+:::
+
+@sec 6.2 Diagonalization
+Suppose $A$ has $n$ linearly independent eigenvectors $\mathbf{v}_1, \ldots, \mathbf{v}_n$ with eigenvalues $\lambda_1, \ldots, \lambda_n$. Put them in the columns of $V$ and the eigenvalues on the diagonal of $\Lambda = \operatorname{diag}(\lambda_1, \ldots, \lambda_n)$. By the column view of multiplication, the $n$ equations $A\mathbf{v}_i = \lambda_i\mathbf{v}_i$ say exactly $AV = V\Lambda$. Since the columns of $V$ are independent, $V$ is invertible, and
+$$A = V\Lambda V^{-1}.$$
+
+:::definition 6.5 Diagonalizable
+$A \in \mathbb{R}^{n\times n}$ is **diagonalizable** if $A = V\Lambda V^{-1}$ for an invertible $V$ and a diagonal $\Lambda$; equivalently, if $\mathbb{R}^n$ (or $\mathbb{C}^n$, allowing complex eigenvalues) has a basis of eigenvectors of $A$.
+:::
+
+The meaning: in the basis of eigenvectors, $A$ acts by simply scaling each coordinate. To compute $A\mathbf{x}$, write $\mathbf{x}$ in eigenvector coordinates ($V^{-1}\mathbf{x}$), scale each coordinate by its eigenvalue ($\Lambda$), and convert back ($V$). This makes powers easy:
+$$A^k = (V\Lambda V^{-1})(V\Lambda V^{-1})\cdots(V\Lambda V^{-1}) = V\Lambda^kV^{-1}, \qquad \Lambda^k = \operatorname{diag}(\lambda_1^k, \ldots, \lambda_n^k).$$
+For large $k$, $A^k\mathbf{x}$ is dominated by the eigenvalue of largest absolute value; this is the idea behind the power method (Problem 6.9), and behind why repeated multiplication by the same matrix makes the gradients in deep or recurrent networks explode or vanish.
+
+:::proposition 6.6
+Eigenvectors belonging to distinct eigenvalues are linearly independent. Consequently, an $n\times n$ matrix with $n$ distinct eigenvalues is diagonalizable.
+:::
+
+:::proof
+Suppose not, and take a shortest nontrivial dependency $c_1\mathbf{v}_1 + \cdots + c_k\mathbf{v}_k = \mathbf{0}$ among such eigenvectors, so every $c_i \ne 0$ and $k \ge 2$. Apply $A$, and separately multiply by $\lambda_k$: $\sum_i c_i\lambda_i\mathbf{v}_i = \mathbf{0}$ and $\sum_i c_i\lambda_k\mathbf{v}_i = \mathbf{0}$. Subtracting gives $\sum_{i<k} c_i(\lambda_i - \lambda_k)\mathbf{v}_i = \mathbf{0}$, a shorter dependency whose coefficients are nonzero because the eigenvalues are distinct. This contradicts the choice of the shortest one.
+:::
+
+:::example 6.7
+Diagonalize $M = \begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$.
+--- solution
+$p(\lambda) = \lambda^2 - 7\lambda + 10 = (\lambda - 5)(\lambda - 2)$. For $\lambda = 5$, $\operatorname{null}\begin{bmatrix} -1 & 1 \\ 2 & -2 \end{bmatrix}$ is spanned by $(1, 1)$; for $\lambda = 2$, $\operatorname{null}\begin{bmatrix} 2 & 1 \\ 2 & 1 \end{bmatrix}$ is spanned by $(1, -2)$. Hence
+$$M = \underbrace{\begin{bmatrix} 1 & 1 \\ 1 & -2 \end{bmatrix}}_{V}\underbrace{\begin{bmatrix} 5 & 0 \\ 0 & 2 \end{bmatrix}}_{\Lambda}\underbrace{\tfrac13\begin{bmatrix} 2 & 1 \\ 1 & -1 \end{bmatrix}}_{V^{-1}}, \qquad M^k = V\begin{bmatrix} 5^k & 0 \\ 0 & 2^k \end{bmatrix}V^{-1}.$$
+Note that the eigenvectors $(1, 1)$ and $(1, -2)$ are *not* orthogonal. For symmetric matrices they always are, as we see next.
+:::
+
+Check $M^k = V\Lambda^kV^{-1}$ numerically, and watch the ratio of the two components approach the dominant eigenvector $(1, 1)$:
+
+```python
+import numpy as np
+M = np.array([[4, 1], [2, 3]])
+V = np.array([[1, 1], [1, -2]])
+Vinv = np.array([[2, 1], [1, -1]]) / 3
+k = 6
+print(np.linalg.matrix_power(M, k))
+print(np.round(V @ np.diag([5.0 ** k, 2.0 ** k]) @ Vinv))
+x = np.array([1.0, 0.0])
+for _ in range(10):
+    x = M @ x
+print(x / x[0])
+```
+```output
+[[10438  5187]
+ [10374  5251]]
+[[10438.  5187.]
+ [10374.  5251.]]
+[1.         0.99984272]
+```
+
+:::theorem 6.8 Trace and determinant
+If $A$ has eigenvalues $\lambda_1, \ldots, \lambda_n$ (complex ones included, each repeated as often as it occurs as a root of $p$), then
+$$\operatorname{tr}A = \lambda_1 + \cdots + \lambda_n \qquad\text{and}\qquad \det A = \lambda_1\lambda_2\cdots\lambda_n.$$
+:::
+
+:::proof
+*For diagonalizable $A$.* Using $\operatorname{tr}(XY) = \operatorname{tr}(YX)$ and $\det(XY) = \det X\det Y$: $\operatorname{tr}(V\Lambda V^{-1}) = \operatorname{tr}(\Lambda V^{-1}V) = \operatorname{tr}\Lambda = \sum_i\lambda_i$ and $\det(V\Lambda V^{-1}) = \det V\det\Lambda\det V^{-1} = \det\Lambda = \prod_i\lambda_i$. (For general $A$, compare the constant term and the $\lambda^{n-1}$ coefficient of $p(\lambda) = \det(A - \lambda I) = \prod_i(\lambda_i - \lambda)$.)
+:::
+
+:::tip
+These two identities are fast sanity checks. For a $2\times 2$ matrix they give the eigenvalues directly: they are the roots of $\lambda^2 - (\operatorname{tr}A)\lambda + \det A$.
+:::
+
+:::check
+A $2\times 2$ matrix has trace 1 and determinant $-12$. What is its larger eigenvalue?
+?num 4
+---
+The eigenvalues are the roots of $\lambda^2 - \lambda - 12 = (\lambda - 4)(\lambda + 3)$: 4 and $-3$.
+:::
+
+@sec 6.3 Symmetric matrices and the spectral theorem
+Symmetric matrices ($A^\top = A$) are everywhere in machine learning: covariance matrices, Gram and kernel matrices, Hessians, and graph Laplacians. They have the best possible eigen-structure.
+
+:::theorem 6.9 Spectral theorem
+If $A \in \mathbb{R}^{n\times n}$ is symmetric, then:
+
+- (a) all eigenvalues of $A$ are real;
+- (b) eigenvectors with different eigenvalues are orthogonal;
+- (c) $A$ has an orthonormal basis of eigenvectors. Equivalently,
+$$A = Q\Lambda Q^\top = \sum_{i=1}^n \lambda_i\mathbf{q}_i\mathbf{q}_i^\top,$$
+where $Q = [\mathbf{q}_1 \cdots \mathbf{q}_n]$ is orthogonal and $\Lambda = \operatorname{diag}(\lambda_1, \ldots, \lambda_n)$ is real.
+:::
+
+:::proof
+(a) Let $A\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \in \mathbb{C}^n$ nonzero, and let $\bar{\mathbf{v}}$ be its complex conjugate. Since $A$ is real, $A\bar{\mathbf{v}} = \bar\lambda\bar{\mathbf{v}}$. Compute the number $\bar{\mathbf{v}}^\top A\mathbf{v}$ in two ways: it equals $\bar{\mathbf{v}}^\top(\lambda\mathbf{v}) = \lambda\,\bar{\mathbf{v}}^\top\mathbf{v}$, and, using $A^\top = A$, it equals $(A\bar{\mathbf{v}})^\top\mathbf{v} = \bar\lambda\,\bar{\mathbf{v}}^\top\mathbf{v}$. Since $\bar{\mathbf{v}}^\top\mathbf{v} = \sum_i|v_i|^2 > 0$, we get $\lambda = \bar\lambda$, so $\lambda$ is real.
+
+(b) Let $A\mathbf{u} = \lambda\mathbf{u}$ and $A\mathbf{v} = \mu\mathbf{v}$ with $\lambda \ne \mu$. Then $\lambda\,\mathbf{u}^\top\mathbf{v} = (A\mathbf{u})^\top\mathbf{v} = \mathbf{u}^\top A^\top\mathbf{v} = \mathbf{u}^\top A\mathbf{v} = \mu\,\mathbf{u}^\top\mathbf{v}$, so $(\lambda - \mu)\,\mathbf{u}^\top\mathbf{v} = 0$, and $\mathbf{u}^\top\mathbf{v} = 0$.
+
+(c) *Sketch.* By (a), $A$ has a real eigenvalue $\lambda_1$ with a unit eigenvector $\mathbf{q}_1$. The subspace $W$ of vectors orthogonal to $\mathbf{q}_1$ is mapped into itself by $A$: if $\mathbf{w} \perp \mathbf{q}_1$ then $\mathbf{q}_1^\top A\mathbf{w} = (A\mathbf{q}_1)^\top\mathbf{w} = \lambda_1\mathbf{q}_1^\top\mathbf{w} = 0$. Restricted to the $(n-1)$-dimensional space $W$, $A$ is still symmetric, so by induction $W$ has an orthonormal basis of eigenvectors $\mathbf{q}_2, \ldots, \mathbf{q}_n$. Together with $\mathbf{q}_1$ these form an orthonormal eigenbasis, so $AQ = Q\Lambda$, and $Q^{-1} = Q^\top$ gives $A = Q\Lambda Q^\top$. Expanding with the outer-product view of multiplication gives the sum.
+:::
+
+```widget eigen
+{"preset": "e62", "x": [0.9, 0.2], "circle": true,
+ "caption": "Figure 6.1: The symmetric matrix A = [2 1; 1 2] maps the unit circle to an ellipse whose axes point along the orthonormal eigenvectors (1, −1)/√2 and (1, 1)/√2, with semi-axis lengths equal to the eigenvalues 1 and 3. Try Example 6.7: its eigenvectors are not perpendicular."}
+```
+
+:::bigidea
+$A = Q\Lambda Q^\top$ reads from right to left as: rotate into the eigenvector coordinate system ($Q^\top$), stretch each axis by its eigenvalue ($\Lambda$), and rotate back ($Q$). Every symmetric matrix is just an axis-aligned stretch viewed in a rotated coordinate system (Figure 6.1). The sum form $A = \sum_i\lambda_i\mathbf{q}_i\mathbf{q}_i^\top$ writes $A$ as a weighted sum of rank-one projections onto its eigenvectors; dropping the terms with small $|\lambda_i|$ gives the best low-rank approximations used in PCA.
+:::
+
+:::check
+A symmetric $2\times 2$ matrix has eigenvalue 5 with eigenvector $(3, 4)$, and eigenvalue $-1$. What is the second component of an eigenvector for $-1$, scaled so that its first component is 4?
+?num -3
+---
+By the spectral theorem the second eigenvector is orthogonal to $(3, 4)$, so it is a multiple of $(4, -3)$.
+:::
+
+@sec 6.4 Quadratic forms and positive definite matrices
+:::definition 6.10 Positive (semi)definite
+A symmetric matrix $A \in \mathbb{R}^{n\times n}$ is
+
+- **positive semidefinite** (PSD), written $A \succeq 0$, if $\mathbf{x}^\top A\mathbf{x} \ge 0$ for all $\mathbf{x}$;
+- **positive definite** (PD), written $A \succ 0$, if $\mathbf{x}^\top A\mathbf{x} > 0$ for all $\mathbf{x} \ne \mathbf{0}$.
+
+*Negative (semi)definite* is defined with the inequalities reversed, and a matrix that is neither is **indefinite**. The function $\mathbf{x} \mapsto \mathbf{x}^\top A\mathbf{x} = \sum_{i,j}a_{ij}x_ix_j$ is the **quadratic form** of $A$.
+:::
+
+:::theorem 6.11 Tests for positive (semi)definiteness
+For symmetric $A$, the following are equivalent:
+
+- (a) $A$ is PSD;
+- (b) every eigenvalue of $A$ is $\ge 0$;
+- (c) $A = B^\top B$ for some matrix $B$.
+
+Similarly, $A$ is PD $\iff$ every eigenvalue is $> 0$ $\iff$ $A = B^\top B$ for some $B$ with independent columns.
+:::
+
+:::proof
+(a)$\Rightarrow$(b): if $A\mathbf{q} = \lambda\mathbf{q}$ with $\|\mathbf{q}\| = 1$, then $\lambda = \mathbf{q}^\top A\mathbf{q} \ge 0$. (b)$\Rightarrow$(c): write $A = Q\Lambda Q^\top$ and set $B = \Lambda^{1/2}Q^\top$, where $\Lambda^{1/2} = \operatorname{diag}(\sqrt{\lambda_i})$ is real because $\lambda_i \ge 0$. Then $B^\top B = Q\Lambda^{1/2}\Lambda^{1/2}Q^\top = A$. (c)$\Rightarrow$(a): $\mathbf{x}^\top B^\top B\mathbf{x} = \|B\mathbf{x}\|^2 \ge 0$. For the PD version, $\|B\mathbf{x}\|^2 > 0$ for all $\mathbf{x} \ne \mathbf{0}$ exactly when $\operatorname{null}(B) = \{\mathbf{0}\}$, and in (b)$\Rightarrow$(c) the matrix $B = \Lambda^{1/2}Q^\top$ is invertible when every $\lambda_i > 0$.
+:::
+
+The level curves of $\mathbf{x}^\top A\mathbf{x}$ show the definiteness at a glance. Move the entries of $A = \begin{bmatrix} a & b \\ b & c \end{bmatrix}$; the start is Example 6.12(a).
+
+```widget quadform
+{"a": 2, "b": -1, "c": 2,
+ "caption": "Level curves of x⊤Ax. Positive definite: nested ellipses. Indefinite: hyperbolas, with the zero level (dashed) splitting the plane into positive and negative regions. Semidefinite: parallel lines."}
+```
+
+:::example 6.12
+Classify (a) $\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, (b) $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$, (c) $\mathbf{1}\mathbf{1}^\top = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$.
+--- solution
+(a) It has trace 4 and determinant 3, so its eigenvalues are 1 and 3: it is PD. Directly, $\mathbf{x}^\top A\mathbf{x} = 2x_1^2 - 2x_1x_2 + 2x_2^2 = x_1^2 + x_2^2 + (x_1 - x_2)^2 > 0$ for $\mathbf{x} \ne \mathbf{0}$.
+
+(b) It has determinant $-3 < 0$, so its eigenvalues have opposite signs: it is indefinite. The vector $\mathbf{x} = (1, -1)$ gives $\mathbf{x}^\top A\mathbf{x} = 1 - 4 + 1 = -2 < 0$.
+
+(c) $\mathbf{1}\mathbf{1}^\top$ is PSD (it is $B^\top B$ with $B = \mathbf{1}^\top$) but not PD: $\mathbf{x} = (1, -1)$ gives 0.
+:::
+
+:::proposition 6.13 Useful consequences
+Let $A$ and $C$ be symmetric $n\times n$ matrices.
+
+- (a) If $A, C \succeq 0$ and $a, c \ge 0$, then $aA + cC \succeq 0$.
+- (b) If $A \succeq 0$, then $M^\top AM \succeq 0$ for every $M \in \mathbb{R}^{n\times k}$.
+- (c) If $A \succeq 0$, then every diagonal entry $a_{ii} \ge 0$; if $A \succ 0$, then $a_{ii} > 0$.
+- (d) If $A \succ 0$, then $A$ is invertible and $A^{-1} \succ 0$.
+:::
+
+:::proof
+(a) $\mathbf{x}^\top(aA + cC)\mathbf{x} = a\,\mathbf{x}^\top A\mathbf{x} + c\,\mathbf{x}^\top C\mathbf{x} \ge 0$. (b) $\mathbf{y}^\top M^\top AM\mathbf{y} = (M\mathbf{y})^\top A(M\mathbf{y}) \ge 0$. (c) Take $\mathbf{x} = \mathbf{e}_i$: $\mathbf{e}_i^\top A\mathbf{e}_i = a_{ii}$. (d) All eigenvalues are positive, so 0 is not one, and $A^{-1} = Q\Lambda^{-1}Q^\top$ has the positive eigenvalues $1/\lambda_i$.
+:::
+
+:::theorem 6.14 Gram matrices are PSD
+For any vectors $\mathbf{z}_1, \ldots, \mathbf{z}_n \in \mathbb{R}^d$, the **Gram matrix** $G$ with entries $G_{ij} = \mathbf{z}_i\cdot\mathbf{z}_j$ is PSD. It is PD if and only if the $\mathbf{z}_i$ are linearly independent.
+:::
+
+:::proof
+Let $Z$ be the $n\times d$ matrix with rows $\mathbf{z}_i^\top$. Then $G = ZZ^\top$, so $\mathbf{c}^\top G\mathbf{c} = \|Z^\top\mathbf{c}\|^2 = \left\|\sum_i c_i\mathbf{z}_i\right\|^2 \ge 0$, with equality for some $\mathbf{c} \ne \mathbf{0}$ exactly when the $\mathbf{z}_i$ are dependent.
+:::
+
+:::bigidea Valid kernels
+In kernel methods (Chapter 12), a function $k(\mathbf{x}, \mathbf{y})$ is a *valid kernel* when every matrix $K_{ij} = k(\mathbf{x}_i, \mathbf{x}_j)$ built from it is PSD. Theorem 6.14 gives the main tool for proving validity: if you can write $k(\mathbf{x}, \mathbf{y}) = \varphi(\mathbf{x})\cdot\varphi(\mathbf{y})$ for some *feature map* $\varphi$, then every $K$ is a Gram matrix and hence PSD (Problem 6.5). To prove a kernel invalid, exhibit one matrix $K$ with a negative eigenvalue, or a vector $\mathbf{c}$ with $\mathbf{c}^\top K\mathbf{c} < 0$.
+:::
+
+:::theorem 6.15 Rayleigh quotient
+If $A$ is symmetric with eigenvalues $\lambda_{\min} = \lambda_1 \le \cdots \le \lambda_n = \lambda_{\max}$, then for every $\mathbf{x} \ne \mathbf{0}$,
+$$\lambda_{\min} \le \frac{\mathbf{x}^\top A\mathbf{x}}{\mathbf{x}^\top\mathbf{x}} \le \lambda_{\max},$$
+with equality on the right when $\mathbf{x}$ is an eigenvector for $\lambda_{\max}$, and on the left for $\lambda_{\min}$.
+:::
+
+:::proof
+Write $\mathbf{x} = Q\mathbf{y}$, so that $\mathbf{y} = Q^\top\mathbf{x}$ and $\|\mathbf{y}\| = \|\mathbf{x}\|$ (Theorem 4.41). Then
+$$\frac{\mathbf{x}^\top A\mathbf{x}}{\mathbf{x}^\top\mathbf{x}} = \frac{\mathbf{y}^\top\Lambda\mathbf{y}}{\mathbf{y}^\top\mathbf{y}} = \frac{\sum_i\lambda_iy_i^2}{\sum_iy_i^2},$$
+a weighted average of the eigenvalues with nonnegative weights $y_i^2/\sum_jy_j^2$, so it lies between $\lambda_{\min}$ and $\lambda_{\max}$.
+:::
+
+This theorem turns an optimization problem into an eigenvalue problem: the unit vector maximizing $\mathbf{x}^\top A\mathbf{x}$ is the top eigenvector of $A$. With $A$ a covariance matrix, $\mathbf{x}^\top A\mathbf{x}$ is the variance of the data in direction $\mathbf{x}$ (Problem 5.2), so the direction of greatest variance is the top eigenvector of the covariance matrix: that is PCA (Chapter 14).
+
+See it numerically: the Rayleigh quotient of many random directions never leaves $[\lambda_{\min}, \lambda_{\max}]$.
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+B = rng.normal(size=(4, 4)); A = B + B.T          # a random symmetric matrix
+X = rng.normal(size=(10000, 4))                   # 10000 random directions (rows)
+r = np.sum((X @ A) * X, axis=1) / np.sum(X * X, axis=1)
+w = np.linalg.eigvalsh(A)
+print(np.round(w[[0, -1]], 4), np.round([r.min(), r.max()], 4))
+```
+```output
+[-3.4957  2.4328] [-3.4801  2.4241]
+```
+
+:::remark 6.16 Other tests
+*Sylvester's criterion* says that a symmetric $A$ is PD if and only if all its *leading principal minors* (the determinants of the top-left $k\times k$ submatrices, $k = 1, \ldots, n$) are positive; for $2\times 2$ matrices: $a_{11} > 0$ and $\det A > 0$. (For PSD you need *all* principal minors $\ge 0$, not just the leading ones.) Every PD matrix also has a **Cholesky factorization** $A = LL^\top$ with $L$ lower triangular with positive diagonal; computing it succeeds exactly when $A$ is PD, which makes it a fast numerical test.
+:::
+
+:::check
+For which value of $b$ is $\begin{bmatrix} 4 & b \\ b & 9 \end{bmatrix}$ PSD but not PD, with $b > 0$?
+?num 6
+---
+By Sylvester's criterion the matrix is PD exactly when $36 - b^2 > 0$. At $b = 6$ the determinant is 0, so one eigenvalue is 0 and the other is 13: PSD, not PD.
+:::
+
+@sec 6.5 The singular value decomposition
+The spectral theorem needs a square symmetric matrix. The SVD works for every matrix.
+
+:::theorem 6.17 Singular value decomposition
+Every $A \in \mathbb{R}^{m\times n}$ of rank $r$ can be written as
+$$A = U\Sigma V^\top = \sum_{i=1}^r\sigma_i\mathbf{u}_i\mathbf{v}_i^\top,$$
+where $U \in \mathbb{R}^{m\times m}$ and $V \in \mathbb{R}^{n\times n}$ are orthogonal, and $\Sigma \in \mathbb{R}^{m\times n}$ is zero except for the diagonal entries $\sigma_1 \ge \sigma_2 \ge \cdots \ge \sigma_r > 0$ (and zeros after them). The $\sigma_i$ are the **singular values**; the columns $\mathbf{u}_i$ and $\mathbf{v}_i$ are the **left and right singular vectors**.
+:::
+
+:::proof
+$A^\top A$ is symmetric and PSD (it is a Gram matrix), so by the spectral theorem it has orthonormal eigenvectors $\mathbf{v}_1, \ldots, \mathbf{v}_n$ with eigenvalues $\lambda_1 \ge \cdots \ge \lambda_n \ge 0$. Exactly $r$ of them are positive, since $\operatorname{rank}(A^\top A) = \operatorname{rank}A$ (Problem 4.5). For $i \le r$ put $\sigma_i = \sqrt{\lambda_i}$ and $\mathbf{u}_i = A\mathbf{v}_i/\sigma_i$. These are orthonormal:
+$$\mathbf{u}_i^\top\mathbf{u}_j = \frac{\mathbf{v}_i^\top A^\top A\mathbf{v}_j}{\sigma_i\sigma_j} = \frac{\lambda_j\mathbf{v}_i^\top\mathbf{v}_j}{\sigma_i\sigma_j} = \delta_{ij}.$$
+Extend $\mathbf{u}_1, \ldots, \mathbf{u}_r$ to an orthonormal basis of $\mathbb{R}^m$ (Gram–Schmidt). By construction $A\mathbf{v}_i = \sigma_i\mathbf{u}_i$ for $i \le r$, and $A\mathbf{v}_i = \mathbf{0}$ for $i > r$ (because $\|A\mathbf{v}_i\|^2 = \lambda_i = 0$). These equations say $AV = U\Sigma$, so $A = U\Sigma V^\top$.
+:::
+
+The proof shows how to compute an SVD by hand: the $\mathbf{v}_i$ and $\sigma_i^2$ are the eigenvectors and eigenvalues of $A^\top A$, and then $\mathbf{u}_i = A\mathbf{v}_i/\sigma_i$. Likewise $AA^\top = U\Sigma\Sigma^\top U^\top$, so the $\mathbf{u}_i$ are eigenvectors of $AA^\top$, with the same nonzero eigenvalues $\sigma_i^2$.
+
+:::example 6.18
+Find the SVD of $A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$.
+--- solution
+$A^\top A = \begin{bmatrix} 25 & 20 \\ 20 & 25 \end{bmatrix}$, with eigenvalues 45 and 5 and eigenvectors $\mathbf{v}_1 = \frac{1}{\sqrt2}(1, 1)$, $\mathbf{v}_2 = \frac{1}{\sqrt2}(1, -1)$. So $\sigma_1 = \sqrt{45} = 3\sqrt5$ and $\sigma_2 = \sqrt5$, and
+$$\mathbf{u}_1 = \frac{A\mathbf{v}_1}{\sigma_1} = \frac{(3, 9)/\sqrt2}{3\sqrt5} = \frac{1}{\sqrt{10}}(1, 3), \qquad \mathbf{u}_2 = \frac{A\mathbf{v}_2}{\sigma_2} = \frac{(3, -1)/\sqrt2}{\sqrt5} = \frac{1}{\sqrt{10}}(3, -1).$$
+Checks: $\mathbf{u}_1\cdot\mathbf{u}_2 = 0$, and $\sigma_1\sigma_2 = 15 = |\det A|$.
+:::
+
+```widget svd
+{"A": [[3, 0], [4, 5]],
+ "caption": "The SVD in pictures: the unit circle maps to an ellipse with semi-axes σ₁u₁ and σ₂u₂, and the right singular vectors v₁, v₂ (faint) are the directions that land on them. Drag the columns of A."}
+```
+
+:::bigidea What the SVD says
+Every linear map is a rotation (or reflection) $V^\top$, followed by stretching the coordinate axes by $\sigma_1, \ldots, \sigma_r$ (and flattening the rest), followed by another rotation $U$. The unit sphere is mapped to an ellipsoid with semi-axes $\sigma_i\mathbf{u}_i$. Unlike eigenvectors, the input directions $\mathbf{v}_i$ and the output directions $\mathbf{u}_i$ may differ, which is what lets the SVD handle non-square and non-symmetric matrices.
+:::
+
+:::proposition 6.19 What the singular values tell you
+Let $A = U\Sigma V^\top$.
+
+- (a) $\operatorname{rank}A$ is the number of nonzero singular values.
+- (b) $\|A\|_F^2 = \sigma_1^2 + \cdots + \sigma_r^2$.
+- (c) The *spectral norm* $\|A\|_2 := \max_{\mathbf{x}\ne\mathbf{0}}\|A\mathbf{x}\|/\|\mathbf{x}\|$ equals $\sigma_1$.
+- (d) If $A$ is square, $|\det A| = \sigma_1\sigma_2\cdots\sigma_n$.
+:::
+
+:::proof
+(a) Multiplying by invertible matrices does not change rank, so $\operatorname{rank}A = \operatorname{rank}\Sigma = r$. (b) $\|A\|_F^2 = \operatorname{tr}(A^\top A) = \operatorname{tr}(V\Sigma^\top\Sigma V^\top) = \operatorname{tr}(\Sigma^\top\Sigma) = \sum_i\sigma_i^2$ (Proposition 3.44, cyclic trace). (c) $\|A\mathbf{x}\|^2/\|\mathbf{x}\|^2 = \mathbf{x}^\top A^\top A\mathbf{x}/\mathbf{x}^\top\mathbf{x} \le \lambda_{\max}(A^\top A) = \sigma_1^2$ by Theorem 6.15, with equality at $\mathbf{x} = \mathbf{v}_1$. (d) $|\det A| = |\det U|\det\Sigma\,|\det V| = \prod_i\sigma_i$, since $\det U, \det V = \pm 1$.
+:::
+
+:::theorem 6.20 Eckart–Young: best low-rank approximation
+For $k < r$, let $A_k = \sum_{i=1}^k\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$ keep the $k$ largest terms of the SVD. Then among all matrices $B$ of rank at most $k$,
+$$\|A - A_k\|_F = \min_{\operatorname{rank}B\le k}\|A - B\|_F = \sqrt{\sigma_{k+1}^2 + \cdots + \sigma_r^2},$$
+and the same matrix $A_k$ is also optimal in the spectral norm, with error $\sigma_{k+1}$.
+:::
+
+We state this without proof. The error formula itself is easy: $A - A_k = \sum_{i>k}\sigma_i\mathbf{u}_i\mathbf{v}_i^\top$, and Proposition 6.19(b) applies. This theorem is the reason a few singular values often capture most of a dataset, the basis of PCA, of image compression, and of low-rank adaptation (LoRA) of large models.
+
+A picture is a matrix of grey levels. Keep its $k$ largest singular triples and watch it come back:
+
+```widget lowrank
+{"k": 3,
+ "caption": "Image compression by truncated SVD. A handful of rank-one terms already capture the main shapes; the singular values fall off quickly."}
+```
+
+:::remark 6.21 The pseudoinverse
+The **pseudoinverse** of $A = U\Sigma V^\top$ is $A^+ = V\Sigma^+U^\top$, where $\Sigma^+$ inverts the nonzero singular values and transposes the shape. $A^+\mathbf{b}$ is the least-squares solution of $A\mathbf{x} \approx \mathbf{b}$ (the one of smallest norm, if there are many), and when $A$ has independent columns, $A^+ = (A^\top A)^{-1}A^\top$, the matrix from Theorem 4.37. NumPy computes it with `np.linalg.pinv`, and `np.linalg.lstsq` uses the SVD internally.
+:::
+
+:::check
+$A$ is $5\times 3$ with singular values 6, 2 and 0. What is $\|A\|_F^2$?
+?num 40
+---
+$\|A\|_F^2 = 36 + 4 + 0 = 40$. The rank is 2 and the spectral norm is 6.
+:::
+
+@sec 6.6 Eigenvalues and the SVD in NumPy
+For a symmetric matrix, always use `np.linalg.eigh`: it guarantees real eigenvalues, returns them in ascending order, and returns orthonormal eigenvectors as the *columns* of a matrix.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+A = np.array([[2., 1.], [1., 2.]])
+w, Q = np.linalg.eigh(A)          # symmetric: real, ascending
+print(w)
+print(Q)                           # eigenvectors are the COLUMNS
+print(np.allclose(Q @ np.diag(w) @ Q.T, A), np.allclose(Q.T @ Q, np.eye(2)))
+```
+```output
+[1. 3.]
+[[-0.7071  0.7071]
+ [ 0.7071  0.7071]]
+True True
+```
+
+Each eigenvector is determined only up to sign, so `(-0.7071, 0.7071)` and `(0.7071, -0.7071)` are equally correct for $\lambda = 1$. For a general square matrix use `np.linalg.eig`, which makes no promises about order and may return complex numbers, as it must for a rotation:
+
+```python
+M = np.array([[4., 1.], [2., 3.]])
+lam, V = np.linalg.eig(M)
+print(np.allclose(V @ np.diag(lam) @ np.linalg.inv(V), M))
+print(np.linalg.eigvals(np.array([[0., -1.], [1., 0.]])))
+```
+```output
+True
+[0.+1.j 0.-1.j]
+```
+
+`np.linalg.svd` returns $U$, the singular values as a 1-D array in descending order, and $V^\top$ (not $V$):
+
+```python
+B = np.array([[3., 0.], [4., 5.]])
+U, s, Vt = np.linalg.svd(B)
+print(s, 3 * np.sqrt(5), np.sqrt(5))
+print(U)
+print(Vt)                          # rows of Vt are the right singular vectors
+print(np.allclose(U @ np.diag(s) @ Vt, B))
+print(np.linalg.norm(B, 2), np.linalg.norm(B, 'fro'), np.sqrt(np.sum(s**2)))
+```
+```output
+[6.7082 2.2361] 6.708203932499369 2.23606797749979
+[[-0.3162 -0.9487]
+ [-0.9487  0.3162]]
+[[-0.7071 -0.7071]
+ [-0.7071  0.7071]]
+True
+6.70820393249937 7.0710678118654755 7.071067811865476
+```
+
+These match Example 6.18 up to sign: $\frac{1}{\sqrt{10}}(1, 3) \approx (0.3162, 0.9487)$. The last line confirms Proposition 6.19: $\|B\|_2 = \sigma_1$ and $\|B\|_F = \sqrt{\sigma_1^2 + \sigma_2^2} = \sqrt{50}$.
+
+**Testing positive definiteness.**
+
+```python
+def is_psd(M, tol=1e-10):
+    """True if M is symmetric with all eigenvalues >= -tol."""
+    return np.allclose(M, M.T) and np.linalg.eigvalsh(M).min() >= -tol
+
+for M2 in [np.array([[2., -1.], [-1., 2.]]), np.array([[1., 2.], [2., 1.]]),
+           np.array([[1., 1.], [1., 1.]])]:
+    print(np.linalg.eigvalsh(M2), is_psd(M2))
+print(np.linalg.cholesky(np.array([[4., 2.], [2., 3.]])))   # succeeds: PD
+```
+```output
+[1. 3.] True
+[-1.  3.] False
+[0. 2.] True
+[[2.     0.    ]
+ [1.     1.4142]]
+```
+
+These are the three matrices of Example 6.12. A small negative tolerance is needed because a PSD matrix with a zero eigenvalue may produce a computed eigenvalue like $-10^{-16}$. Calling `np.linalg.cholesky` on an indefinite matrix raises `LinAlgError: Matrix is not positive definite`; try it on the second matrix.
+
+**Low-rank approximation.** We build a $100\times 50$ matrix that is exactly rank 3, add a little noise, and look at its singular values. With `full_matrices=False`, NumPy returns the *compact* SVD.
+
+```python
+rng = np.random.default_rng(0)
+L = rng.normal(size=(100, 3)) @ rng.normal(size=(3, 50))   # exactly rank 3
+X = L + 0.01 * rng.normal(size=L.shape)                     # plus a little noise
+U, s, Vt = np.linalg.svd(X, full_matrices=False)
+print(U.shape, s.shape, Vt.shape)
+print(s[:6])
+k = 3
+Xk = (U[:, :k] * s[:k]) @ Vt[:k]          # sum of the top-k rank-one terms
+print(np.linalg.norm(X - Xk, 'fro'), np.sqrt(np.sum(s[k:] ** 2)))
+```
+```output
+(100, 50) (50,) (50, 50)
+[79.166  66.3987 63.8146  0.161   0.158   0.1496]
+0.6711521570615622 0.6711521570615628
+```
+
+Three singular values are large and the rest are at the noise level, which reveals the hidden rank. The rank-3 approximation's error equals $\sqrt{\sum_{i>3}\sigma_i^2}$, exactly as Eckart–Young predicts, and it is about 0.6% of $\|X\|_F$. Note the broadcasting trick `U[:, :k] * s[:k]`, which scales column $i$ of $U$ by $\sigma_i$ without building a diagonal matrix.
+
+@sec 6.7 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Eigenvalues are the roots of $\det(A - \lambda I) = 0$; their sum is $\operatorname{tr}A$ and their product is $\det A$.
+- A symmetric matrix has real eigenvalues and an orthonormal basis of eigenvectors, so $A = Q\Lambda Q^\top$.
+- A symmetric matrix is positive semidefinite exactly when $\mathbf{x}^\top A\mathbf{x} \ge 0$ for all $\mathbf{x}$, when all its eigenvalues are nonnegative, and when $A = B^\top B$ for some $B$.
+- A kernel is valid when every Gram matrix it produces is positive semidefinite; writing it as an inner product of feature vectors proves validity.
+- The maximum of $\mathbf{x}^\top A\mathbf{x}/\mathbf{x}^\top\mathbf{x}$ is the largest eigenvalue, attained at its eigenvector.
+- Every matrix has an SVD $A = U\Sigma V^\top$, its spectral norm is $\sigma_1$, and keeping the largest $k$ terms gives the best rank-$k$ approximation.
+:::
+
+@sec 6.8 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 6.1
+The eigenvalues of $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ are:
+- [ ] 2 and 2
+- [x] 1 and 3
+- [ ] 0 and 4
+- [ ] $-1$ and 3
+---
+Trace 4, determinant 3: the roots of $\lambda^2 - 4\lambda + 3$.
+:::
+
+:::quiz 6.2
+A $2\times 2$ matrix has trace 5 and determinant 6. Its eigenvalues are:
+- [ ] 1 and 6
+- [x] 2 and 3
+- [ ] $-2$ and $-3$
+- [ ] 5 and 6
+---
+They sum to 5 and multiply to 6.
+:::
+
+:::quiz 6.3
+A square matrix is singular exactly when:
+- [ ] all eigenvalues are positive
+- [x] 0 is an eigenvalue
+- [ ] it is symmetric
+- [ ] its trace is 0
+---
+$A\mathbf{v} = 0\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$ means $\operatorname{null}(A) \ne \{\mathbf{0}\}$.
+:::
+
+:::quiz 6.4
+The spectral theorem says a real symmetric matrix:
+- [ ] may have complex eigenvalues
+- [ ] is always invertible
+- [x] can be written $Q\Lambda Q^\top$ with $Q$ orthogonal and $\Lambda$ real diagonal
+- [ ] has distinct eigenvalues
+---
+Real eigenvalues and an orthonormal eigenbasis.
+:::
+
+:::quiz 6.5
+Which matrix is *not* positive semidefinite?
+- [ ] $\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$
+- [x] $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$
+- [ ] $\begin{bmatrix} 4 & 2 \\ 2 & 1 \end{bmatrix}$
+---
+Its determinant is $-3 < 0$, so it has a negative eigenvalue; $\mathbf{x} = (1, -1)$ gives $\mathbf{x}^\top A\mathbf{x} = -2$.
+:::
+
+:::quiz 6.6
+The spectral norm $\|A\|_2 = \max_{\mathbf{x}\ne\mathbf{0}}\|A\mathbf{x}\|/\|\mathbf{x}\|$ equals:
+- [x] the largest singular value
+- [ ] the sum of the singular values
+- [ ] $\|A\|_F$
+- [ ] the trace of $A$
+---
+Maximize the Rayleigh quotient of $A^\top A$.
+:::
+
+:::quiz 6.7
+The rank of a matrix equals:
+- [ ] its number of eigenvalues
+- [x] its number of nonzero singular values
+- [ ] its largest singular value
+- [ ] its trace
+---
+$\operatorname{rank}A = \operatorname{rank}\Sigma$.
+:::
+
+:::quiz 6.8
+The Frobenius error of the best rank-$k$ approximation $A_k$ is:
+- [ ] $\sigma_{k+1}$
+- [x] $\sqrt{\sigma_{k+1}^2 + \cdots + \sigma_r^2}$
+- [ ] $\sigma_1 - \sigma_k$
+- [ ] 0
+---
+Eckart–Young; the spectral-norm error is $\sigma_{k+1}$.
+:::
+
+:::quiz 6.9
+A Gram matrix $G_{ij} = \mathbf{z}_i\cdot\mathbf{z}_j$ is always:
+- [ ] positive definite
+- [x] positive semidefinite
+- [ ] orthogonal
+- [ ] diagonal
+---
+$\mathbf{c}^\top G\mathbf{c} = \left\|\sum_ic_i\mathbf{z}_i\right\|^2 \ge 0$; it is PD only if the $\mathbf{z}_i$ are independent.
+:::
+
+@sec 6.9 Problems
+Write every proof as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+```
+
+:::problem 6.1 1 Computing eigenvalues
+Find all eigenvalues and eigenvectors of $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ and $B = \begin{bmatrix} 2 & 1 & 0 \\ 0 & 2 & 0 \\ 0 & 0 & 3 \end{bmatrix}$. Is each of them diagonalizable?
+--- hint
+$A$ is singular, so one eigenvalue is obvious; use the trace for the other. $B$ is triangular.
+--- solution
+$A$: $\det A = 0$ and $\operatorname{tr}A = 5$, so the eigenvalues are 0 and 5. $\operatorname{null}A$ is spanned by $(2, -1)$, and $\operatorname{null}(A - 5I) = \operatorname{null}\begin{bmatrix} -4 & 2 \\ 2 & -1 \end{bmatrix}$ by $(1, 2)$. The eigenvalues are distinct, so $A$ is diagonalizable; since $A$ is symmetric, the eigenvectors are even orthogonal.
+
+$B$ is triangular, so its eigenvalues are 2, 2, 3. $B - 2I = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$ forces $x_2 = x_3 = 0$, so the eigenspace of 2 is only the line spanned by $(1, 0, 0)$. For 3, $B - 3I$ gives the eigenvector $(0, 0, 1)$. There are only two independent eigenvectors in $\mathbb{R}^3$, so $B$ is *not* diagonalizable: the top-left block is a shear, as in Example 6.3.
+:::
+
+:::problem 6.2 2 Fibonacci by diagonalization
+With $F_0 = 0$, $F_1 = 1$, $F_{k+1} = F_k + F_{k-1}$, show that $\begin{bmatrix} F_{k+1} \\ F_k \end{bmatrix} = M^k\begin{bmatrix} 1 \\ 0 \end{bmatrix}$ for $M = \begin{bmatrix} 1 & 1 \\ 1 & 0 \end{bmatrix}$. Diagonalize $M$ and derive *Binet's formula* $F_k = \dfrac{\varphi^k - \psi^k}{\sqrt5}$, where $\varphi, \psi = \frac{1\pm\sqrt5}{2}$.
+
+```python
+M = np.array([[1, 1], [1, 0]])
+print(np.linalg.matrix_power(M, 10))
+phi, psi = (1 + 5 ** 0.5) / 2, (1 - 5 ** 0.5) / 2
+print([round((phi ** k - psi ** k) / 5 ** 0.5) for k in range(11)])
+```
+```output
+[[89 55]
+ [55 34]]
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+```
+--- hint
+The eigenvalues are the roots of $\lambda^2 - \lambda - 1$; an eigenvector for $\lambda$ is $(\lambda, 1)$. Write $(1, 0)$ as a combination of the two eigenvectors.
+--- solution
+$M\begin{bmatrix} F_k \\ F_{k-1} \end{bmatrix} = \begin{bmatrix} F_k + F_{k-1} \\ F_k \end{bmatrix} = \begin{bmatrix} F_{k+1} \\ F_k \end{bmatrix}$, and $\begin{bmatrix} F_1 \\ F_0 \end{bmatrix} = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$, so induction gives the formula. $\det(M - \lambda I) = \lambda^2 - \lambda - 1$, with roots $\varphi, \psi = \frac{1\pm\sqrt5}{2}$. For either root, $M(\lambda, 1) = (\lambda + 1, \lambda) = (\lambda^2, \lambda) = \lambda(\lambda, 1)$, using $\lambda^2 = \lambda + 1$. Since $\varphi - \psi = \sqrt5$, we have $(1, 0) = \frac{1}{\sqrt5}\left((\varphi, 1) - (\psi, 1)\right)$, and therefore
+$$M^k\begin{bmatrix} 1 \\ 0 \end{bmatrix} = \frac{1}{\sqrt5}\left[\varphi^k\begin{bmatrix} \varphi \\ 1 \end{bmatrix} - \psi^k\begin{bmatrix} \psi \\ 1 \end{bmatrix}\right].$$
+The second component is $F_k = (\varphi^k - \psi^k)/\sqrt5$. Since $|\psi| < 1$, $F_k$ is the integer nearest to $\varphi^k/\sqrt5$: the dominant eigenvalue takes over, exactly as described in §6.2.
+:::
+
+:::problem 6.3 2 Which are positive definite?
+Classify each matrix as PD, PSD (but not PD), or indefinite, and justify:
+$$\begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}, \quad \begin{bmatrix} 1 & 3 \\ 3 & 1 \end{bmatrix}, \quad \begin{bmatrix} 4 & 2 \\ 2 & 1 \end{bmatrix}, \quad \begin{bmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2 \end{bmatrix}.$$
+--- hint
+Trace and determinant settle the $2\times 2$ cases. For the $3\times 3$ matrix, write $\mathbf{x}^\top A\mathbf{x}$ as a sum of squares, or use Sylvester's criterion.
+--- solution
+$\begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$: trace 6, determinant 8, eigenvalues 2, 4: PD. $\begin{bmatrix} 1 & 3 \\ 3 & 1 \end{bmatrix}$: determinant $-8 < 0$, so one eigenvalue is negative: indefinite (e.g. $\mathbf{x} = (1, -1)$ gives $-4$). $\begin{bmatrix} 4 & 2 \\ 2 & 1 \end{bmatrix}$: determinant 0, trace 5, eigenvalues 0, 5: PSD but not PD; indeed $\mathbf{x}^\top A\mathbf{x} = (2x_1 + x_2)^2$, which vanishes at $(1, -2)$. For the $3\times 3$ matrix,
+$$\mathbf{x}^\top A\mathbf{x} = 2x_1^2 + 2x_2^2 + 2x_3^2 - 2x_1x_2 - 2x_2x_3 = x_1^2 + (x_1 - x_2)^2 + (x_2 - x_3)^2 + x_3^2,$$
+which is positive unless $x_1 = x_2 = x_3 = 0$: PD. (Sylvester's criterion agrees: the leading minors are 2, 3, 4. The eigenvalues are $2 - \sqrt2$, 2, $2 + \sqrt2$.)
+:::
+
+:::problem 6.4 3 Entries of a PD matrix
+Let $A$ be symmetric positive definite. Prove that $|a_{ij}| < \sqrt{a_{ii}a_{jj}}$ for $i \ne j$, and deduce that the largest entry of $A$ in absolute value lies on the diagonal.
+--- hint
+Apply Proposition 6.13(b) with $M = [\mathbf{e}_i\ \mathbf{e}_j]$ to get a $2\times 2$ PD matrix, and look at its determinant.
+--- solution
+Let $M = [\mathbf{e}_i\ \mathbf{e}_j]$, which has independent columns. Then $M^\top AM = \begin{bmatrix} a_{ii} & a_{ij} \\ a_{ij} & a_{jj} \end{bmatrix}$, and it is PD: if $\mathbf{y} \ne \mathbf{0}$ then $M\mathbf{y} \ne \mathbf{0}$, so $\mathbf{y}^\top M^\top AM\mathbf{y} = (M\mathbf{y})^\top A(M\mathbf{y}) > 0$. A PD matrix has positive eigenvalues, hence positive determinant: $a_{ii}a_{jj} - a_{ij}^2 > 0$, which is the claim. If the largest $|a_{ij}|$ occurred off the diagonal, then $a_{ij}^2 < a_{ii}a_{jj} \le \max(a_{ii}, a_{jj})^2 \le a_{ij}^2$, a contradiction. (For a PSD matrix the same argument gives $|a_{ij}| \le \sqrt{a_{ii}a_{jj}}$, a Cauchy–Schwarz inequality for the "inner product" defined by $A$.)
+:::
+
+:::problem 6.5 3 A polynomial kernel
+For $\mathbf{x}, \mathbf{y} \in \mathbb{R}^2$ let $k(\mathbf{x}, \mathbf{y}) = (\mathbf{x}\cdot\mathbf{y} + 1)^2$.
+
+(a) Find a feature map $\varphi : \mathbb{R}^2 \to \mathbb{R}^6$ with $k(\mathbf{x}, \mathbf{y}) = \varphi(\mathbf{x})\cdot\varphi(\mathbf{y})$, and conclude that every kernel matrix $K_{ij} = k(\mathbf{x}_i, \mathbf{x}_j)$ is PSD.
+
+(b) Show that $k'(\mathbf{x}, \mathbf{y}) = \|\mathbf{x} - \mathbf{y}\|^2$ is *not* a valid kernel.
+--- hint
+(a) Expand $(x_1y_1 + x_2y_2 + 1)^2$ and match terms; cross terms need a factor $\sqrt2$. (b) Find two points whose $2\times 2$ matrix has a negative determinant.
+--- solution
+(a) Expanding, $(x_1y_1 + x_2y_2 + 1)^2 = x_1^2y_1^2 + x_2^2y_2^2 + 2x_1x_2y_1y_2 + 2x_1y_1 + 2x_2y_2 + 1$, so
+$$\varphi(\mathbf{x}) = \left(x_1^2,\ x_2^2,\ \sqrt2\,x_1x_2,\ \sqrt2\,x_1,\ \sqrt2\,x_2,\ 1\right)$$
+satisfies $\varphi(\mathbf{x})\cdot\varphi(\mathbf{y}) = k(\mathbf{x}, \mathbf{y})$. Every kernel matrix is then the Gram matrix of the vectors $\varphi(\mathbf{x}_i)$, hence PSD by Theorem 6.14. Computing $k$ directly costs one dot product in $\mathbb{R}^2$, while $\varphi$ lives in $\mathbb{R}^6$; for degree $p$ in $\mathbb{R}^d$ the gap is enormous. This is the "kernel trick" of Chapter 12.
+
+(b) Take $\mathbf{x}_1 = \mathbf{0}$ and $\mathbf{x}_2 = \mathbf{e}_1$. Then $K = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$, with determinant $-1$ and hence a negative eigenvalue ($\mathbf{c} = (1, -1)$ gives $\mathbf{c}^\top K\mathbf{c} = -2$). So $k'$ is not a valid kernel. More simply: a PSD matrix with a zero diagonal entry must have zeros in that whole row (Problem 6.4, PSD version), and $k'(\mathbf{x}, \mathbf{x}) = 0$ always.
+
+Check (a) numerically on random points:
+
+```python static
+def phi(x):
+    r2 = np.sqrt(2)
+    return np.array([x[0]**2, x[1]**2, r2 * x[0] * x[1], r2 * x[0], r2 * x[1], 1.0])
+
+rng = np.random.default_rng(0)
+P = rng.normal(size=(5, 2))
+K = (P @ P.T + 1) ** 2
+F = np.array([phi(x) for x in P])
+print(np.allclose(K, F @ F.T), np.linalg.eigvalsh(K).min() > -1e-9)
+```
+```output
+True True
+```
+:::
+
+:::problem 6.6 2 An SVD by hand
+Find the SVD of $A = \begin{bmatrix} 1 & 1 \\ 1 & 1 \\ 1 & 1 \end{bmatrix}$ (compact form is fine), its rank, $\|A\|_2$ and $\|A\|_F$. Then show that every orthogonal matrix has all singular values equal to 1.
+--- hint
+$A$ is an outer product $\mathbf{a}\mathbf{b}^\top$; normalize both vectors.
+--- solution
+$A = \mathbf{a}\mathbf{b}^\top$ with $\mathbf{a} = (1, 1, 1)$ and $\mathbf{b} = (1, 1)$. Normalizing,
+$$A = \sqrt6\,\mathbf{u}\mathbf{v}^\top, \qquad \mathbf{u} = \tfrac{1}{\sqrt3}(1, 1, 1), \quad \mathbf{v} = \tfrac{1}{\sqrt2}(1, 1),$$
+since $\|\mathbf{a}\|\,\|\mathbf{b}\| = \sqrt3\sqrt2$. This is the compact SVD with the single singular value $\sigma_1 = \sqrt6$. So $\operatorname{rank}A = 1$, $\|A\|_2 = \sqrt6$, and $\|A\|_F = \sqrt6$ (six entries equal to 1); for a rank-one matrix the two norms coincide. For an orthogonal $Q$, $Q^\top Q = I$ has every eigenvalue equal to 1, so every singular value is $\sqrt1 = 1$; equivalently, $Q = Q\,I\,I^\top$ is already an SVD.
+:::
+
+:::problem 6.7 3 Same nonzero eigenvalues
+Let $A \in \mathbb{R}^{m\times n}$ and $B \in \mathbb{R}^{n\times m}$. Prove that $AB$ and $BA$ have the same nonzero eigenvalues. Deduce that $A^\top A$ and $AA^\top$ have the same nonzero eigenvalues, and explain why this is useful when $n \gg m$.
+--- hint
+If $AB\mathbf{v} = \lambda\mathbf{v}$ with $\lambda \ne 0$, consider the vector $B\mathbf{v}$. Why is it nonzero?
+--- solution
+Let $AB\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \ne \mathbf{0}$ and $\lambda \ne 0$, and set $\mathbf{w} = B\mathbf{v}$. Then $\mathbf{w} \ne \mathbf{0}$, since otherwise $\lambda\mathbf{v} = A\mathbf{w} = \mathbf{0}$. And $BA\mathbf{w} = B(AB\mathbf{v}) = \lambda B\mathbf{v} = \lambda\mathbf{w}$, so $\lambda$ is an eigenvalue of $BA$. Exchanging the roles of $A$ and $B$ proves the converse. With $B = A^\top$, the matrices $AA^\top$ ($m\times m$) and $A^\top A$ ($n\times n$) share their nonzero eigenvalues, namely the $\sigma_i^2$. If $n \gg m$ (for example $m = 100$ images with $n = 10^6$ pixels each), it is far cheaper to diagonalize the $100\times 100$ matrix $AA^\top$ and recover the eigenvectors of $A^\top A$ as $A^\top\mathbf{u}/\|A^\top\mathbf{u}\|$. This is the classic "eigenfaces" trick, and the same idea underlies kernel PCA.
+:::
+
+:::problem 6.8 4 Gradient explosion in miniature
+Let $A$ be symmetric with eigenvalues $\lambda_1, \ldots, \lambda_n$, and let $\rho = \max_i|\lambda_i|$. Prove that $\|A^k\mathbf{x}\| \le \rho^k\|\mathbf{x}\|$ for all $\mathbf{x}$, with equality for a suitable $\mathbf{x} \ne \mathbf{0}$. Explain what happens to $A^k\mathbf{x}$ as $k \to \infty$ when $\rho < 1$ and when $\rho > 1$, and why this matters for networks that apply the same matrix many times.
+--- hint
+Expand $\mathbf{x}$ in the orthonormal eigenbasis; $A^k$ multiplies the $i$-th coordinate by $\lambda_i^k$.
+--- solution
+Write $\mathbf{x} = \sum_ic_i\mathbf{q}_i$ in an orthonormal eigenbasis. Then $A^k\mathbf{x} = \sum_i\lambda_i^kc_i\mathbf{q}_i$, and by Theorem 4.33,
+$$\|A^k\mathbf{x}\|^2 = \sum_i\lambda_i^{2k}c_i^2 \le \rho^{2k}\sum_ic_i^2 = \rho^{2k}\|\mathbf{x}\|^2,$$
+with equality when $\mathbf{x}$ is an eigenvector whose eigenvalue has $|\lambda| = \rho$. If $\rho < 1$, then $A^k\mathbf{x} \to \mathbf{0}$ exponentially fast for every $\mathbf{x}$. If $\rho > 1$, then for any $\mathbf{x}$ with a nonzero component along such an eigenvector, $\|A^k\mathbf{x}\|$ grows like $\rho^k$. In a recurrent network the same weight matrix is applied at every time step, and in backpropagation the gradient is multiplied by a chain of Jacobians; in both cases signals shrink or blow up exponentially with depth unless the relevant spectral radius stays close to 1. These are the *vanishing* and *exploding gradient* problems, which careful initialization, normalization layers, and residual connections are designed to tame (Chapters 15–16).
+:::
+
+:::problem 6.9 3 Power iteration
+Write `power_iteration(A, num_iters=100)`, which starts from a random unit vector, repeatedly sets $\mathbf{x} \leftarrow A\mathbf{x}/\|A\mathbf{x}\|$, and returns the estimate $\mathbf{x}^\top A\mathbf{x}$ of the dominant eigenvalue together with $\mathbf{x}$. Test it against `np.linalg.eigh` on a random symmetric PSD matrix, and explain why it converges when $\lambda_{\max}$ is strictly larger than the other eigenvalues.
+
+```python
+def power_iteration(A, num_iters=100, seed=0):
+    ...
+```
+--- hint
+Build a PSD test matrix as `B.T @ B`. For the explanation, use the eigenbasis expansion from Problem 6.8.
+--- solution
+```python static
+def power_iteration(A, num_iters=100, seed=0):
+    """Estimate the dominant eigenvalue and eigenvector of a symmetric matrix A."""
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=A.shape[0])
+    x /= np.linalg.norm(x)
+    for _ in range(num_iters):
+        y = A @ x
+        x = y / np.linalg.norm(y)
+    return x @ A @ x, x
+
+rng = np.random.default_rng(1)
+B = rng.normal(size=(6, 5))
+A = B.T @ B                       # symmetric PSD test matrix
+lam, x = power_iteration(A)
+w, Q = np.linalg.eigh(A)
+print(lam, w[-1])
+print(np.isclose(lam, w[-1]), np.isclose(abs(x @ Q[:, -1]), 1.0))
+```
+```output
+11.764834653841847 11.76483465384184
+True True
+```
+
+The second check compares directions up to sign, since $\mathbf{x}$ and $-\mathbf{x}$ are both valid. Why it converges: write the starting vector as $\sum_ic_i\mathbf{q}_i$ with $c_n \ne 0$ (true with probability 1 for a random start). After $k$ steps, before normalizing, the vector is $\lambda_n^k\left(c_n\mathbf{q}_n + \sum_{i<n}c_i(\lambda_i/\lambda_n)^k\mathbf{q}_i\right)$. If $|\lambda_i| < |\lambda_n|$ for $i < n$, the ratios $(\lambda_i/\lambda_n)^k \to 0$, so the normalized vector approaches $\pm\mathbf{q}_n$ and $\mathbf{x}^\top A\mathbf{x} \to \lambda_n$. The error shrinks like $|\lambda_{n-1}/\lambda_n|^k$, so convergence is slow when the top two eigenvalues are close.
+:::

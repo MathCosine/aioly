@@ -92,6 +92,27 @@ import contextlib  # noqa: E402
 import io  # noqa: E402
 
 _NS = {}
+import os  # noqa: E402
+
+os.environ.setdefault("MPLBACKEND", "Agg")      # draw figures off-screen; they are sent back as PNGs
+warnings.filterwarnings("ignore", message=".*non-interactive.*")
+warnings.filterwarnings("ignore", message=".*FigureCanvasAgg.*")
+
+
+def _figures():
+    """PNG images (base64) of the figures a cell left open, then close them."""
+    import sys
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return []
+    import base64
+    out = []
+    for num in plt.get_fignums():
+        buf = io.BytesIO()
+        plt.figure(num).savefig(buf, format="png", dpi=110, bbox_inches="tight")
+        out.append(base64.b64encode(buf.getvalue()).decode("ascii"))
+    plt.close("all")
+    return out
 
 
 def _fmt_cell(e):
@@ -105,9 +126,22 @@ def _fmt_cell(e):
     return f"{where}{type(e).__name__}: {e}"
 
 
+def _fresh_session():
+    """Undo module-level state a previous page may have changed, like a new kernel would."""
+    import sys
+    np = sys.modules.get("numpy")
+    if np is not None:
+        np.set_printoptions(precision=8, threshold=1000, edgeitems=3, linewidth=75, suppress=False,
+                            nanstr="nan", infstr="inf", formatter=None, sign="-", floatmode="maxprec")
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is not None:
+        plt.close("all")
+
+
 def _cells(cells_json, key, reset):
     if reset or key not in _NS:
         _NS[key] = {"__name__": "__main__"}
+        _fresh_session()
     ns = _NS[key]
     res = []
     for src in json.loads(cells_json):
@@ -124,7 +158,12 @@ def _cells(cells_json, key, reset):
                         print(repr(val))
         except BaseException as e:  # noqa: BLE001 - show whatever the cell raises
             err = _fmt_cell(e)
-        res.append({"out": buf.getvalue()[:20000], "err": err})
+        try:
+            imgs = _figures()
+        except Exception as e:  # noqa: BLE001
+            imgs = []
+            err = err or f"Could not draw the figure: {e}"
+        res.append({"out": buf.getvalue()[:20000], "err": err, "imgs": imgs})
         if err:
             break
     return json.dumps(res)

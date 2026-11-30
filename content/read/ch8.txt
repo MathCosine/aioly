@@ -1,0 +1,602 @@
+@intro
+:::start
+**Before you start.** Sums, logarithms and integrals (Appendix A); Chapter 5 for the code.
+
+**In this chapter you will**
+- use Bayes' rule, expectations, variances and covariance matrices;
+- derive maximum-likelihood and MAP estimates, and see where loss functions come from;
+- apply the CLT and the Markov, Chebyshev and Hoeffding inequalities, and handle tables with pandas.
+:::
+
+Data are noisy, and every model trained on data is uncertain. Probability is the language for reasoning about that uncertainty, and statistics turns data into estimates. This chapter covers what the syllabus calls for (Bayes' rule, expectations and variances, the Gaussian, maximum likelihood, and concentration inequalities such as Hoeffding's) and introduces pandas for handling tabular data.
+
+@sec 8.1 Probability and conditional probability
+:::definition 8.1 Probability
+A **sample space** $\Omega$ is the set of possible outcomes of an experiment, and an **event** is a subset $A \subseteq \Omega$. A **probability** assigns each event a number $\Pr(A)$ such that $\Pr(A) \ge 0$, $\Pr(\Omega) = 1$, and $\Pr(A \cup B) = \Pr(A) + \Pr(B)$ whenever $A$ and $B$ are disjoint (and likewise for countably many disjoint events).
+:::
+
+From these axioms follow the familiar rules: $\Pr(A^c) = 1 - \Pr(A)$; $\Pr(A \cup B) = \Pr(A) + \Pr(B) - \Pr(A \cap B)$; and the **union bound** $\Pr(A_1 \cup \cdots \cup A_k) \le \sum_i\Pr(A_i)$, which holds with no assumptions about the events at all.
+
+:::definition 8.2 Conditional probability and independence
+If $\Pr(B) > 0$, the probability of $A$ **given** $B$ is $\Pr(A \mid B) = \dfrac{\Pr(A \cap B)}{\Pr(B)}$. Events are **independent** if $\Pr(A \cap B) = \Pr(A)\Pr(B)$, equivalently $\Pr(A \mid B) = \Pr(A)$: learning $B$ tells you nothing about $A$.
+:::
+
+:::theorem 8.3 Total probability and Bayes' rule
+If $B_1, \ldots, B_k$ partition $\Omega$ (they are disjoint and their union is $\Omega$), each with $\Pr(B_i) > 0$, then
+$$\Pr(A) = \sum_{i=1}^k\Pr(A \mid B_i)\Pr(B_i) \qquad\text{and}\qquad \Pr(B_j \mid A) = \frac{\Pr(A \mid B_j)\Pr(B_j)}{\sum_i\Pr(A \mid B_i)\Pr(B_i)}.$$
+:::
+
+:::proof
+The events $A \cap B_i$ are disjoint with union $A$, so $\Pr(A) = \sum_i\Pr(A \cap B_i) = \sum_i\Pr(A \mid B_i)\Pr(B_i)$. For Bayes' rule, $\Pr(B_j \mid A) = \Pr(A \cap B_j)/\Pr(A) = \Pr(A \mid B_j)\Pr(B_j)/\Pr(A)$; substitute the first formula for $\Pr(A)$.
+:::
+
+In words: *posterior $\propto$ likelihood $\times$ prior*. $\Pr(B_j)$ is the **prior** belief in hypothesis $B_j$, $\Pr(A \mid B_j)$ is the **likelihood** of the evidence under that hypothesis, and $\Pr(B_j \mid A)$ is the **posterior** after seeing the evidence.
+
+:::example 8.4 A medical test
+A disease affects 1% of people. A test detects it 99% of the time when present, and gives a false positive 5% of the time when absent. You test positive. What is the chance you have the disease?
+--- solution
+$$\Pr(D \mid +) = \frac{\Pr(+ \mid D)\Pr(D)}{\Pr(+ \mid D)\Pr(D) + \Pr(+ \mid D^c)\Pr(D^c)} = \frac{0.99\cdot 0.01}{0.99\cdot 0.01 + 0.05\cdot 0.99} = \frac16 \approx 16.7\%.$$
+Out of 10,000 people, about 99 sick people test positive, but so do about 495 healthy ones.
+:::
+
+Each dot below is one person in a group of 1000. Change the prevalence and the error rates and count the dots:
+
+```widget bayes
+{"prior": 0.01, "sens": 0.99, "fpr": 0.05,
+ "caption": "Example 8.4 in natural frequencies. A positive result picks out the red and orange dots; the posterior is the red share of them."}
+```
+
+:::pitfall Ignoring the base rate
+$\Pr(A \mid B)$ and $\Pr(B \mid A)$ can be wildly different: the test above is "99% accurate" on sick people, yet a positive result means only a 17% chance of disease. When a question gives you $\Pr(\text{evidence} \mid \text{cause})$ and asks for $\Pr(\text{cause} \mid \text{evidence})$, reach for Bayes' rule and do not forget the prior.
+:::
+
+:::check
+In Example 8.4 you take a second, independent test, and it is also positive. What is the probability (in percent, one decimal) that you have the disease?
+?num 79.8 0.1
+---
+The first posterior $\frac16$ becomes the new prior: $\frac{0.99\cdot\frac16}{0.99\cdot\frac16 + 0.05\cdot\frac56} = \frac{0.165}{0.165 + 0.0417} \approx 0.798$.
+:::
+
+@sec 8.2 Random variables, expectation, and variance
+A **random variable** $X$ is a numerical quantity determined by the outcome of an experiment. A discrete $X$ has a *probability mass function* $p(x) = \Pr(X = x)$; a continuous $X$ has a *density* $f$ with $\Pr(a \le X \le b) = \int_a^bf(x)\,dx$. Both have a *cumulative distribution function* $F(x) = \Pr(X \le x)$.
+
+:::definition 8.5 Expectation and variance
+The **expectation** (mean) is $\mathbb{E}[X] = \sum_xx\,p(x)$, or $\int x\,f(x)\,dx$ in the continuous case. More generally $\mathbb{E}[g(X)] = \sum_xg(x)\,p(x)$. The **variance** is $\operatorname{Var}(X) = \mathbb{E}\left[(X - \mathbb{E}X)^2\right]$, and the **standard deviation** is $\sqrt{\operatorname{Var}(X)}$. For two random variables, the **covariance** is $\operatorname{Cov}(X, Y) = \mathbb{E}\left[(X - \mathbb{E}X)(Y - \mathbb{E}Y)\right]$.
+:::
+
+:::proposition 8.6 Rules for expectation and variance
+For random variables $X, Y$ and constants $a, b$:
+
+- (a) $\mathbb{E}[aX + bY] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y]$, whether or not $X$ and $Y$ are independent;
+- (b) $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2$ and $\operatorname{Var}(aX + b) = a^2\operatorname{Var}(X)$;
+- (c) $\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)$;
+- (d) if $X$ and $Y$ are independent, then $\mathbb{E}[XY] = \mathbb{E}[X]\,\mathbb{E}[Y]$, so $\operatorname{Cov}(X, Y) = 0$ and $\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y)$.
+:::
+
+:::proof
+(a) For discrete variables with joint pmf $p(x, y)$: $\mathbb{E}[aX + bY] = \sum_{x,y}(ax + by)\,p(x, y) = a\sum_xx\,p(x) + b\sum_yy\,p(y)$, summing out the other variable. (b) With $\mu = \mathbb{E}X$, expand $\mathbb{E}[(X - \mu)^2] = \mathbb{E}[X^2] - 2\mu\,\mathbb{E}[X] + \mu^2 = \mathbb{E}[X^2] - \mu^2$. Also $aX + b - \mathbb{E}[aX + b] = a(X - \mu)$, whose square has mean $a^2\operatorname{Var}X$. (c) Expand $\mathbb{E}\left[\left((X - \mathbb{E}X) + (Y - \mathbb{E}Y)\right)^2\right]$. (d) Independence means $p(x, y) = p(x)\,p(y)$, so $\mathbb{E}[XY] = \sum_xx\,p(x)\sum_yy\,p(y)$; then $\operatorname{Cov}(X, Y) = \mathbb{E}[XY] - \mathbb{E}X\,\mathbb{E}Y = 0$.
+:::
+
+For $n$ independent copies $X_1, \ldots, X_n$ of $X$ (an *i.i.d. sample*), the sample mean $\bar X = \frac1n\sum_iX_i$ therefore has
+$$\mathbb{E}[\bar X] = \mathbb{E}[X], \qquad \operatorname{Var}(\bar X) = \frac{\operatorname{Var}(X)}{n}. \tag{8.1}$$
+Averaging $n$ measurements shrinks the standard deviation by a factor of $\sqrt n$: the single most important fact in statistics. The *correlation* $\rho = \operatorname{Cov}(X, Y)/\sqrt{\operatorname{Var}X\operatorname{Var}Y}$ lies in $[-1, 1]$ by Cauchy–Schwarz. Zero covariance does *not* imply independence (Problem 8.2).
+
+| Distribution | pmf or density | Mean | Variance |
+|---|---|---|---|
+| Bernoulli($p$) | $\Pr(X = 1) = p$, $\Pr(X = 0) = 1 - p$ | $p$ | $p(1 - p)$ |
+| Binomial($n, p$) | $\binom nkp^k(1 - p)^{n-k}$ | $np$ | $np(1 - p)$ |
+| Categorical($\mathbf{p}$) | $\Pr(X = i) = p_i$, $i = 1, \ldots, k$ | — | — |
+| Uniform$[a, b]$ | $\frac{1}{b - a}$ on $[a, b]$ | $\frac{a + b}{2}$ | $\frac{(b - a)^2}{12}$ |
+| Exponential($\lambda$) | $\lambda e^{-\lambda x}$, $x \ge 0$ | $\frac1\lambda$ | $\frac{1}{\lambda^2}$ |
+| Normal $\mathcal{N}(\mu, \sigma^2)$ | $\frac{1}{\sqrt{2\pi\sigma^2}}e^{-(x - \mu)^2/(2\sigma^2)}$ | $\mu$ | $\sigma^2$ |
+
+A Binomial($n, p$) variable is a sum of $n$ independent Bernoulli($p$) variables, so its mean and variance follow from Proposition 8.6. The categorical distribution is what a softmax classifier outputs.
+
+:::check
+$X$ and $Y$ are independent with $\operatorname{Var}X = 4$ and $\operatorname{Var}Y = 1$. What is $\operatorname{Var}(2X - 3Y + 5)$?
+?num 25
+---
+$\operatorname{Var}(2X - 3Y + 5) = 4\operatorname{Var}X + 9\operatorname{Var}Y = 16 + 9 = 25$. Variances add even for a difference, and the constant does not matter.
+:::
+
+@sec 8.3 Random vectors and the multivariate Gaussian
+A **random vector** $\mathbf{X} = (X_1, \ldots, X_d)$ has a mean vector $\boldsymbol\mu = \mathbb{E}[\mathbf{X}]$ (componentwise) and a **covariance matrix**
+$$\Sigma = \mathbb{E}\left[(\mathbf{X} - \boldsymbol\mu)(\mathbf{X} - \boldsymbol\mu)^\top\right], \qquad \Sigma_{ij} = \operatorname{Cov}(X_i, X_j).$$
+
+:::proposition 8.7 Linear transformations
+If $\mathbf{Y} = A\mathbf{X} + \mathbf{b}$, then $\mathbb{E}[\mathbf{Y}] = A\boldsymbol\mu + \mathbf{b}$ and $\operatorname{Cov}(\mathbf{Y}) = A\Sigma A^\top$. In particular, $\operatorname{Var}(\mathbf{w}^\top\mathbf{X}) = \mathbf{w}^\top\Sigma\mathbf{w} \ge 0$, so every covariance matrix is symmetric positive semidefinite.
+:::
+
+:::proof
+Linearity of expectation gives the mean. Then $\mathbf{Y} - \mathbb{E}\mathbf{Y} = A(\mathbf{X} - \boldsymbol\mu)$, so $\operatorname{Cov}(\mathbf{Y}) = \mathbb{E}\left[A(\mathbf{X} - \boldsymbol\mu)(\mathbf{X} - \boldsymbol\mu)^\top A^\top\right] = A\Sigma A^\top$. With $A = \mathbf{w}^\top$ (a $1\times d$ matrix) this is a variance, which is never negative.
+:::
+
+:::definition 8.8 Multivariate Gaussian
+$\mathbf{X} \sim \mathcal{N}(\boldsymbol\mu, \Sigma)$, with $\Sigma \succ 0$, has density
+$$f(\mathbf{x}) = \frac{1}{\sqrt{(2\pi)^d\det\Sigma}}\exp\left(-\tfrac12(\mathbf{x} - \boldsymbol\mu)^\top\Sigma^{-1}(\mathbf{x} - \boldsymbol\mu)\right).$$
+:::
+
+The density is constant on the ellipsoids $(\mathbf{x} - \boldsymbol\mu)^\top\Sigma^{-1}(\mathbf{x} - \boldsymbol\mu) = c$. Writing $\Sigma = Q\Lambda Q^\top$ (Theorem 6.9), their axes point along the eigenvectors of $\Sigma$, with lengths proportional to $\sqrt{\lambda_i}$, just like Figure 6.1. Two facts make the Gaussian the workhorse of machine learning: linear transformations of Gaussians are Gaussian (with the parameters of Proposition 8.7), and if $\mathbf{Z} \sim \mathcal{N}(\mathbf{0}, I)$ then $\boldsymbol\mu + L\mathbf{Z} \sim \mathcal{N}(\boldsymbol\mu, LL^\top)$, which is how Gaussian samples are generated (with $L$ from a Cholesky factorization) and how the "reparameterization trick" of variational autoencoders works (Chapter 23).
+
+```widget gauss2d
+{"s1": 1.5, "s2": 0.7, "rho": 0.6,
+ "caption": "400 samples from N(0, Σ) with standard deviations σ₁, σ₂ and correlation ρ. The covariance ellipses follow the eigenvectors of Σ."}
+```
+
+Generate the samples yourself with a Cholesky factor, and check the sample covariance:
+
+```python
+import numpy as np
+np.set_printoptions(precision=3, suppress=True)
+rng = np.random.default_rng(0)
+Sigma = np.array([[2.25, 0.63], [0.63, 0.49]])
+L = np.linalg.cholesky(Sigma)
+Z = rng.normal(size=(100_000, 2))
+X = Z @ L.T                          # each row is L z
+print(L)
+print(np.cov(X, rowvar=False))
+```
+```output
+[[1.5  0.  ]
+ [0.42 0.56]]
+[[2.26  0.628]
+ [0.628 0.488]]
+```
+
+:::check
+$\mathbf{X}$ has covariance $\Sigma = \begin{bmatrix} 4 & 1 \\ 1 & 2 \end{bmatrix}$. What is $\operatorname{Var}(X_1 - X_2)$?
+?num 4
+---
+With $\mathbf{w} = (1, -1)$: $\mathbf{w}^\top\Sigma\mathbf{w} = 4 - 2\cdot 1 + 2 = 4$.
+:::
+
+@sec 8.4 Estimation: maximum likelihood and MAP
+Given data $x_1, \ldots, x_n$ assumed to be i.i.d. draws from a distribution $p(x \mid \theta)$ with unknown parameter $\theta$, the **likelihood** is $L(\theta) = \prod_ip(x_i \mid \theta)$.
+
+:::definition 8.9 Maximum likelihood
+The **maximum likelihood estimate** (MLE) is $\hat\theta = \arg\max_\theta L(\theta)$. In practice we maximize the **log-likelihood** $\ell(\theta) = \sum_i\log p(x_i \mid \theta)$, which has the same maximizer (log is increasing) and turns products into sums.
+:::
+
+:::example 8.10 Bernoulli
+Find the MLE of $p$ from coin flips $x_i \in \{0, 1\}$ with $\Pr(x_i = 1) = p$.
+--- solution
+Writing $k = \sum_ix_i$ for the number of ones, $\ell(p) = k\log p + (n - k)\log(1 - p)$. Setting $\ell'(p) = \frac kp - \frac{n - k}{1 - p} = 0$ gives $\hat p = \frac kn$: the fraction of heads. (The second derivative is negative, so it is a maximum.) Notice that $-\ell(p)$ is exactly the *binary cross-entropy* loss: maximizing likelihood and minimizing cross-entropy are the same thing.
+:::
+
+```widget mle
+{"n": 10, "k": 7,
+ "caption": "The log-likelihood of Example 8.10 for k heads in n flips. Its peak is at k/n; compare n = 10, k = 7 with n = 50, k = 35."}
+```
+
+:::example 8.11 Gaussian
+Find the MLE of $\mu$ and $\sigma^2$ from $x_i \sim \mathcal{N}(\mu, \sigma^2)$.
+--- solution
+$\ell(\mu, \sigma^2) = -\frac n2\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_i(x_i - \mu)^2$. Setting $\partial\ell/\partial\mu = \frac{1}{\sigma^2}\sum_i(x_i - \mu) = 0$ gives $\hat\mu = \bar x$. Setting $\partial\ell/\partial\sigma^2 = -\frac{n}{2\sigma^2} + \frac{1}{2\sigma^4}\sum_i(x_i - \hat\mu)^2 = 0$ gives $\hat\sigma^2 = \frac1n\sum_i(x_i - \bar x)^2$.
+:::
+
+:::definition 8.12 Bias
+An estimator $\hat\theta$ is **unbiased** if $\mathbb{E}[\hat\theta] = \theta$.
+:::
+
+$\hat\mu = \bar x$ is unbiased by (8.1), but the MLE $\hat\sigma^2$ is biased: $\mathbb{E}[\hat\sigma^2] = \frac{n-1}{n}\sigma^2$ (Problem 8.5). The deviations are measured from $\bar x$, which is fitted to the data and so sits slightly closer to the data than the true $\mu$ does. Dividing by $n - 1$ instead gives the unbiased **sample variance** $s^2$, which is what `ddof=1` computes.
+
+See the bias by simulation: many samples of size 5 from $\mathcal{N}(0, 1)$.
+
+```python
+import numpy as np
+rng = np.random.default_rng(1)
+samples = rng.normal(size=(200_000, 5))
+print(round(samples.var(axis=1).mean(), 3), round(samples.var(axis=1, ddof=1).mean(), 3), 4 / 5)
+```
+```output
+0.798 0.997 0.8
+```
+
+:::bigidea Losses come from likelihoods
+If $y_i = \mathbf{w}^\top\mathbf{x}_i + \varepsilon_i$ with Gaussian noise $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$, the log-likelihood of $\mathbf{w}$ is a constant minus $\frac{1}{2\sigma^2}\sum_i(y_i - \mathbf{w}^\top\mathbf{x}_i)^2$, so the MLE *is* the least-squares estimate (Problem 8.6). Likewise, the MLE for a classifier that outputs probabilities minimizes cross-entropy. Most standard loss functions are negative log-likelihoods in disguise.
+:::
+
+**MAP estimation.** If we also have a *prior* $p(\theta)$, Bayes' rule gives the posterior $p(\theta \mid \text{data}) \propto L(\theta)\,p(\theta)$, and the **maximum a posteriori** (MAP) estimate maximizes $\ell(\theta) + \log p(\theta)$. The log-prior acts as a regularizer: a Gaussian prior on the weights of a linear model turns least squares into ridge regression (Problem 8.8), and a Laplace prior gives the lasso.
+
+:::check
+Waiting times $x_1, \ldots, x_4 = 1, 3, 2, 2$ are modelled as exponential with rate $\lambda$. What is the MLE $\hat\lambda$? (Problem 8.4 gives the formula.)
+?num 0.5
+---
+$\hat\lambda = n/\sum_ix_i = 4/8 = 0.5$, the reciprocal of the sample mean.
+:::
+
+@sec 8.5 Limit theorems and concentration inequalities
+:::theorem 8.13 Law of large numbers and central limit theorem
+Let $X_1, X_2, \ldots$ be i.i.d. with mean $\mu$ and finite variance $\sigma^2$, and let $\bar X_n = \frac1n\sum_{i=1}^nX_i$.
+
+- **LLN:** $\bar X_n \to \mu$ as $n \to \infty$ (with probability 1).
+- **CLT:** $\dfrac{\bar X_n - \mu}{\sigma/\sqrt n}$ is approximately $\mathcal{N}(0, 1)$ for large $n$, whatever the distribution of the $X_i$.
+:::
+
+We state these without proof. The CLT explains why Gaussians appear everywhere: averages of many independent effects are approximately Gaussian. These are statements about the limit, though; for a fixed, finite $n$ we want guaranteed bounds, which the following inequalities provide.
+
+```widget clt
+{"dist": "exp", "n": 1,
+ "caption": "The central limit theorem. Start at n = 1 (the raw distribution) and increase n: the histogram of sample means approaches the normal curve, which narrows like 1/√n."}
+```
+
+:::theorem 8.14 Markov and Chebyshev
+If $X \ge 0$ and $a > 0$, then $\Pr(X \ge a) \le \dfrac{\mathbb{E}[X]}{a}$. Consequently, for any $X$ with mean $\mu$ and variance $\sigma^2$ and any $t > 0$, $\quad\Pr(|X - \mu| \ge t) \le \dfrac{\sigma^2}{t^2}$.
+:::
+
+:::proof
+*Markov:* since $X \ge 0$, we have $X \ge a\cdot\mathbf{1}[X \ge a]$ pointwise, where $\mathbf{1}[\cdot]$ is 1 if the condition holds and 0 otherwise. Take expectations: $\mathbb{E}[X] \ge a\Pr(X \ge a)$. *Chebyshev:* apply Markov to the nonnegative variable $(X - \mu)^2$ with $a = t^2$.
+:::
+
+Applied to $\bar X_n$, whose variance is $\sigma^2/n$, Chebyshev gives $\Pr(|\bar X_n - \mu| \ge \varepsilon) \le \frac{\sigma^2}{n\varepsilon^2}$, which decreases like $1/n$. For bounded variables, a far stronger bound holds.
+
+:::theorem 8.15 Hoeffding's inequality
+Let $X_1, \ldots, X_n$ be independent with $a \le X_i \le b$, and let $\bar X = \frac1n\sum_iX_i$ and $\mu = \mathbb{E}[\bar X]$. Then for every $\varepsilon > 0$,
+$$\Pr\left(|\bar X - \mu| \ge \varepsilon\right) \le 2\exp\left(-\frac{2n\varepsilon^2}{(b - a)^2}\right).$$
+:::
+
+The proof applies Markov's inequality to $e^{s(\bar X - \mu)}$ and bounds the moment generating function of a bounded variable ("Hoeffding's lemma"); we omit it. The point is the rate: the failure probability decays *exponentially* in $n$, not like $1/n$.
+
+```widget hoeffding
+{"eps": 0.1,
+ "caption": "For a fair coin, the exact probability that the mean of n flips is off by at least ε, against the Chebyshev and Hoeffding bounds (log scale). Both bounds hold; Hoeffding's falls exponentially."}
+```
+
+:::example 8.16 How large must a test set be?
+A classifier's test accuracy is the average of $n$ independent 0/1 variables (correct or not). How many test examples guarantee $\Pr(|\text{test accuracy} - \text{true accuracy}| \ge \varepsilon) \le \delta$?
+--- solution
+Here $a = 0$, $b = 1$. It suffices that $2e^{-2n\varepsilon^2} \le \delta$, that is,
+$$n \ge \frac{\ln(2/\delta)}{2\varepsilon^2}.$$
+For $\varepsilon = 0.05$ and $\delta = 0.05$, this gives $n \ge \frac{\ln 40}{0.005} \approx 737.8$, so 738 test examples suffice. If you evaluate $k$ models on the same test set and want all $k$ estimates to be accurate at once, the union bound replaces $\delta$ by $\delta/k$, giving $n \ge \ln(2k/\delta)/(2\varepsilon^2)$: the cost of comparing many models grows only logarithmically in $k$.
+:::
+
+:::tip
+On the contest, Hoeffding questions usually reduce to three steps: identify the bounded variables and their range $[a, b]$; write the bound and set it $\le \delta$; solve for $n$ (or for $\varepsilon$). Use the union bound when several estimates must hold simultaneously.
+:::
+
+:::check
+How many test examples does Hoeffding's inequality require for $\varepsilon = 0.1$ and $\delta = 0.1$? (Round up.)
+?num 150
+---
+$n \ge \frac{\ln 20}{2\cdot 0.01} = \frac{2.9957}{0.02} \approx 149.8$, so 150.
+:::
+
+@sec 8.6 Simulation with NumPy
+Simulation is the quickest way to check a probability calculation.
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+rng = np.random.default_rng(0)
+flips = rng.integers(0, 2, size=100_000)                  # fair coin
+running = np.cumsum(flips) / np.arange(1, flips.size + 1)
+print(running[[9, 99, 999, 9_999, 99_999]])               # LLN: approaches 0.5
+means = rng.exponential(scale=1.0, size=(10_000, 50)).mean(axis=1)   # 10,000 means of 50 draws
+print(means.mean(), means.std(), 1 / np.sqrt(50))        # CLT: sd should be 1/sqrt(50)
+z = (means - 1.0) / (1 / np.sqrt(50))
+print(np.mean(np.abs(z) < 1.96))                          # about 95% for a standard normal
+```
+```output
+[0.4    0.56   0.537  0.503  0.4996]
+0.9989959580456375 0.1416756894686249 0.1414213562373095
+0.9502
+```
+
+The exponential distribution is very skewed, yet averages of just 50 draws already behave like a Gaussian with standard deviation $\sigma/\sqrt n$, as the CLT predicts.
+
+Now compare the true failure probability with the Chebyshev and Hoeffding bounds, for $n = 100$ fair coin flips and $\varepsilon = 0.1$:
+
+```python
+n, eps, trials = 100, 0.1, 100_000
+xbar = rng.binomial(n, 0.5, size=trials) / n                  # 100,000 sample means
+print(np.mean(np.abs(xbar - 0.5) >= eps),                     # simulated probability
+      2 * np.exp(-2 * n * eps**2),                            # Hoeffding bound
+      0.25 / (n * eps**2))                                    # Chebyshev bound
+```
+```output
+0.03503 0.27067056647322524 0.24999999999999994
+```
+
+Both bounds hold, and both are loose here; their value is that they are guarantees, valid for every distribution with the stated properties. As $n$ grows, Hoeffding's exponential bound quickly becomes far smaller than Chebyshev's (see the figure in §8.5).
+
+@sec 8.7 Tabular data with pandas
+pandas stores tables as **DataFrames**: columns with names (each a **Series**), possibly of different types, and a row index. Import it as `import pandas as pd`. In practice you load data with `pd.read_csv("file.csv")`; here we build a small table directly.
+
+```python
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({
+    "student": ["Ana", "Ben", "Chen", "Dev", "Eli", "Fay"],
+    "school":  ["North", "South", "North", "South", "North", "South"],
+    "hours":   [5.0, 2.0, 8.0, np.nan, 6.0, 3.0],       # NaN marks a missing value
+    "score":   [78, 61, 92, 70, 85, 66],
+})
+print(df.head(3))
+print(df.shape, list(df.columns))
+print(df["score"].mean(), df["hours"].isna().sum())
+```
+```output
+  student school  hours  score
+0     Ana  North    5.0     78
+1     Ben  South    2.0     61
+2    Chen  North    8.0     92
+(6, 4) ['student', 'school', 'hours', 'score']
+75.33333333333333 1
+```
+
+**Selecting, filtering, grouping.** `df["col"]` selects a column, `df[["a", "b"]]` several columns, and a boolean mask selects rows, exactly as in NumPy. `groupby` splits the rows by the value of a column, applies a function to each group, and combines the results.
+
+```python
+print(df[df["score"] > 75][["student", "score"]])
+print(df.groupby("school")["score"].mean())
+```
+```output
+  student  score
+0     Ana     78
+2    Chen     92
+4     Eli     85
+school
+North    85.000000
+South    65.666667
+Name: score, dtype: float64
+```
+
+**Missing values and new columns.** `isna()` finds missing values, `dropna()` removes rows that contain them, and `fillna(value)` replaces them, for example with the column mean (a simple form of *imputation*). New columns are created by assignment, and arithmetic on columns is vectorized.
+
+```python
+df["hours"] = df["hours"].fillna(df["hours"].mean())
+df["passed"] = df["score"] >= 70
+print(df["hours"].round(2).tolist())
+print(df["passed"].value_counts())
+print(round(df["hours"].corr(df["score"]), 4))
+X = df[["hours", "score"]].to_numpy()            # hand off to NumPy / scikit-learn
+print(X.shape, X.dtype)
+```
+```output
+[5.0, 2.0, 8.0, 4.8, 6.0, 3.0]
+passed
+True     4
+False    2
+Name: count, dtype: int64
+0.9693
+(6, 2) float64
+```
+
+`df.describe()` summarizes every numeric column (count, mean, standard deviation, quartiles); note that pandas' `std` uses $n - 1$, unlike NumPy's default (§5.1.5). Other everyday tools are `df.sort_values("score")`, `df.loc[row_labels, col_labels]` and `df.iloc[i, j]` for label-based and position-based indexing, and `pd.get_dummies(df["school"])` for one-hot encoding a categorical column. Try them here:
+
+```python
+df.describe()
+```
+
+:::pitfall Imputing before splitting
+Filling missing values with the mean of the whole dataset lets information from the test set leak into training. Compute the imputation statistics (and any scaling) on the training set only, then apply them to the test set.
+:::
+
+:::check
+In the table above (after filling the missing value), what is the mean of `hours` for the South school? (Two decimals.)
+?num 3.27
+---
+South has Ben (2.0), Dev (4.8, the filled value) and Fay (3.0): $(2 + 4.8 + 3)/3 \approx 3.27$. Check with `df.groupby("school")["hours"].mean()`.
+:::
+
+@sec 8.8 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- Bayes' rule says the posterior is proportional to the likelihood times the prior; never ignore the base rate.
+- Expectation is always linear, variances of independent variables add, and the mean of $n$ samples has variance $\sigma^2/n$.
+- For a random vector, $\operatorname{Cov}(A\mathbf{X} + \mathbf{b}) = A\Sigma A^\top$, and covariance matrices are positive semidefinite.
+- Maximum likelihood maximizes $\sum_i\log p(x_i \mid \theta)$; Gaussian noise leads to least squares, and a Gaussian prior leads to ridge regression.
+- The sample variance divides by $n - 1$ so that it is unbiased.
+- Hoeffding's inequality bounds $\Pr(|\bar X - \mu| \ge \varepsilon)$ by $2e^{-2n\varepsilon^2/(b - a)^2}$, so $n \ge \ln(2/\delta)/(2\varepsilon^2)$ samples suffice for 0/1 data.
+:::
+
+@sec 8.9 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 8.1
+A disease has prevalence 1%; a test has a 99% detection rate and a 5% false-positive rate. Given a positive test, the probability of disease is closest to:
+- [ ] 99%
+- [ ] 95%
+- [x] 17%
+- [ ] 1%
+---
+$\frac{0.99\cdot 0.01}{0.99\cdot 0.01 + 0.05\cdot 0.99} = \frac16$. The low base rate dominates.
+:::
+
+:::quiz 8.2
+If $\operatorname{Var}(X) = 4$, then $\operatorname{Var}(3X + 2)$ is:
+- [ ] 12
+- [ ] 14
+- [x] 36
+- [ ] 38
+---
+$\operatorname{Var}(aX + b) = a^2\operatorname{Var}(X)$; shifting does not change the spread.
+:::
+
+:::quiz 8.3
+$\mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]$ holds:
+- [ ] only if $X$ and $Y$ are independent
+- [ ] only if $\operatorname{Cov}(X, Y) = 0$
+- [x] always
+- [ ] only for Gaussians
+---
+Linearity of expectation needs no independence.
+:::
+
+:::quiz 8.4
+If $\operatorname{Cov}(X, Y) = 0$, then $X$ and $Y$ are:
+- [ ] necessarily independent
+- [x] not necessarily independent
+- [ ] necessarily equal
+- [ ] necessarily Gaussian
+---
+For example $X$ uniform on $\{-1, 0, 1\}$ and $Y = X^2$.
+:::
+
+:::quiz 8.5
+For $n$ i.i.d. variables with variance $\sigma^2$, the variance of their mean is:
+- [ ] $\sigma^2$
+- [x] $\sigma^2/n$
+- [ ] $\sigma^2/\sqrt n$
+- [ ] $n\sigma^2$
+---
+Variances of independent terms add, and the $\frac1n$ factor is squared.
+:::
+
+:::quiz 8.6
+A coin shows 7 heads in 10 flips. The maximum likelihood estimate of $\Pr(\text{heads})$ is:
+- [ ] 0.5
+- [x] 0.7
+- [ ] 0.3
+- [ ] 7
+---
+$\hat p = k/n$.
+:::
+
+:::quiz 8.7
+As the number of samples $n$ grows, the bound in Hoeffding's inequality decreases:
+- [ ] like $1/n$
+- [ ] like $1/\sqrt n$
+- [x] exponentially in $n$
+- [ ] not at all
+---
+$2e^{-2n\varepsilon^2/(b - a)^2}$; Chebyshev only gives $1/n$.
+:::
+
+:::quiz 8.8
+Which pandas expression gives the mean score for each school?
+- [ ] `df.mean("school")`
+- [x] `df.groupby("school")["score"].mean()`
+- [ ] `df["score"].groupby().mean()`
+- [ ] `df.school.score.mean()`
+---
+Split by school, select the column, aggregate.
+:::
+
+:::quiz 8.9
+A covariance matrix is always:
+- [ ] diagonal
+- [x] symmetric positive semidefinite
+- [ ] invertible
+- [ ] orthogonal
+---
+$\mathbf{w}^\top\Sigma\mathbf{w} = \operatorname{Var}(\mathbf{w}^\top\mathbf{X}) \ge 0$.
+:::
+
+@sec 8.10 Problems
+Write every derivation as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+:::problem 8.1 1 A spam filter
+20% of emails are spam. The word "free" appears in 40% of spam emails and in 5% of other emails. An email contains "free". What is the probability that it is spam?
+--- hint
+Apply Theorem 8.3 with the partition {spam, not spam}.
+--- solution
+$\Pr(S \mid F) = \dfrac{0.4\cdot 0.2}{0.4\cdot 0.2 + 0.05\cdot 0.8} = \dfrac{0.08}{0.12} = \dfrac23$. A *naive Bayes* spam filter combines many such word likelihoods, assuming the words are conditionally independent given the class.
+:::
+
+:::problem 8.2 2 Uncorrelated but dependent
+Let $X$ be uniform on $\{-1, 0, 1\}$ and $Y = X^2$. Show that $\operatorname{Cov}(X, Y) = 0$ but that $X$ and $Y$ are not independent.
+--- hint
+Compute $\mathbb{E}[XY] = \mathbb{E}[X^3]$. For dependence, compare $\Pr(X = 0, Y = 1)$ with $\Pr(X = 0)\Pr(Y = 1)$.
+--- solution
+$\mathbb{E}[X] = 0$ and $\mathbb{E}[XY] = \mathbb{E}[X^3] = \frac13(-1 + 0 + 1) = 0$, so $\operatorname{Cov}(X, Y) = \mathbb{E}[XY] - \mathbb{E}[X]\,\mathbb{E}[Y] = 0$. But $\Pr(X = 0, Y = 1) = 0$, while $\Pr(X = 0)\Pr(Y = 1) = \frac13\cdot\frac23 = \frac29$, so they are dependent; indeed $Y$ is a function of $X$. Covariance measures only *linear* association.
+:::
+
+:::problem 8.3 2 Variance of a portfolio
+Random returns $\mathbf{X} \in \mathbb{R}^2$ have covariance $\Sigma = \begin{bmatrix} 4 & -1 \\ -1 & 1 \end{bmatrix}$. For weights $\mathbf{w} = (t, 1 - t)$, find $\operatorname{Var}(\mathbf{w}^\top\mathbf{X})$ as a function of $t$, and the $t$ that minimizes it.
+--- hint
+$\operatorname{Var}(\mathbf{w}^\top\mathbf{X}) = \mathbf{w}^\top\Sigma\mathbf{w}$ is a quadratic in $t$.
+--- solution
+$\mathbf{w}^\top\Sigma\mathbf{w} = 4t^2 + 2(-1)t(1 - t) + (1 - t)^2 = 7t^2 - 4t + 1$. This parabola is minimized at $t = \frac{4}{14} = \frac27$, with variance $7\cdot\frac{4}{49} - \frac87 + 1 = \frac37$. The negative covariance makes the mixture less risky than either asset alone (variances 4 and 1).
+:::
+
+:::problem 8.4 2 An exponential MLE
+Find the maximum likelihood estimate of $\lambda$ from i.i.d. samples $x_1, \ldots, x_n > 0$ of the exponential density $\lambda e^{-\lambda x}$, and check that it is a maximum.
+--- hint
+$\ell(\lambda) = n\log\lambda - \lambda\sum_ix_i$.
+--- solution
+$\ell(\lambda) = \sum_i(\log\lambda - \lambda x_i) = n\log\lambda - \lambda\sum_ix_i$. $\ell'(\lambda) = \frac n\lambda - \sum_ix_i = 0$ gives $\hat\lambda = \frac{n}{\sum_ix_i} = \frac{1}{\bar x}$, and $\ell''(\lambda) = -\frac{n}{\lambda^2} < 0$, so it is a maximum. This matches the fact that the mean of the distribution is $1/\lambda$.
+:::
+
+:::problem 8.5 3 Why n − 1?
+Let $X_1, \ldots, X_n$ be i.i.d. with mean $\mu$ and variance $\sigma^2$. Prove that $\mathbb{E}\left[\sum_i(X_i - \bar X)^2\right] = (n - 1)\sigma^2$, so that $s^2 = \frac{1}{n-1}\sum_i(X_i - \bar X)^2$ is unbiased.
+--- hint
+Show $\sum_i(X_i - \bar X)^2 = \sum_i(X_i - \mu)^2 - n(\bar X - \mu)^2$, then use (8.1).
+--- solution
+Write $X_i - \bar X = (X_i - \mu) - (\bar X - \mu)$ and expand, using $\sum_i(X_i - \mu) = n(\bar X - \mu)$:
+$$\sum_i(X_i - \bar X)^2 = \sum_i(X_i - \mu)^2 - 2(\bar X - \mu)\cdot n(\bar X - \mu) + n(\bar X - \mu)^2 = \sum_i(X_i - \mu)^2 - n(\bar X - \mu)^2.$$
+Taking expectations, $\mathbb{E}[(X_i - \mu)^2] = \sigma^2$ and $\mathbb{E}[(\bar X - \mu)^2] = \operatorname{Var}(\bar X) = \sigma^2/n$ by (8.1), so the expectation is $n\sigma^2 - \sigma^2 = (n - 1)\sigma^2$. (The simulation in §8.4 shows the same thing numerically.)
+:::
+
+:::problem 8.6 3 Least squares is maximum likelihood
+Suppose $y_i = \mathbf{w}^\top\mathbf{x}_i + \varepsilon_i$ with $\varepsilon_i$ i.i.d. $\mathcal{N}(0, \sigma^2)$. Show that the MLE of $\mathbf{w}$ minimizes $\|X\mathbf{w} - \mathbf{y}\|^2$, and that the MLE of $\sigma^2$ is the mean squared residual.
+--- hint
+Write out $\ell(\mathbf{w}, \sigma^2)$ as in Example 8.11, with $\mu$ replaced by $\mathbf{w}^\top\mathbf{x}_i$.
+--- solution
+Each $y_i \sim \mathcal{N}(\mathbf{w}^\top\mathbf{x}_i, \sigma^2)$ independently, so
+$$\ell(\mathbf{w}, \sigma^2) = -\frac n2\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_i(y_i - \mathbf{w}^\top\mathbf{x}_i)^2 = -\frac n2\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\|\mathbf{y} - X\mathbf{w}\|^2.$$
+For any fixed $\sigma^2$, maximizing over $\mathbf{w}$ means minimizing $\|\mathbf{y} - X\mathbf{w}\|^2$, so $\hat{\mathbf{w}}$ is the least-squares estimate. Then $\partial\ell/\partial\sigma^2 = -\frac{n}{2\sigma^2} + \frac{1}{2\sigma^4}\|\mathbf{y} - X\hat{\mathbf{w}}\|^2 = 0$ gives $\hat\sigma^2 = \frac1n\|\mathbf{y} - X\hat{\mathbf{w}}\|^2$.
+:::
+
+:::problem 8.7 3 Test-set size
+You want your test accuracy to be within 0.02 of the true accuracy with probability at least 0.99.
+
+(a) How many test examples does Hoeffding's inequality require?
+
+(b) How many if you compare 20 models on the same test set and want all 20 estimates accurate simultaneously?
+
+(c) How many would Chebyshev's inequality require for (a)? (Use $\operatorname{Var} \le \frac14$ for a 0/1 variable.)
+--- hint
+Solve $2e^{-2n\varepsilon^2} \le \delta$ for $n$; for (b) replace $\delta$ by $\delta/20$.
+--- solution
+(a) $n \ge \frac{\ln(2/0.01)}{2(0.02)^2} = \frac{\ln 200}{0.0008} \approx 6622.9$, so 6623 examples. (b) With $\delta/20$: $n \ge \frac{\ln 4000}{0.0008} \approx 10367.6$, so 10368. Twenty times as many models cost only about 57% more data. (c) Chebyshev gives $\Pr \le \frac{1/4}{n\varepsilon^2} \le \delta$, so $n \ge \frac{1}{4\delta\varepsilon^2} = \frac{1}{4(0.01)(0.0004)} = 62500$, almost ten times Hoeffding's answer.
+:::
+
+:::problem 8.8 4 Ridge regression is MAP
+In the model of Problem 8.6, put the prior $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2I)$ on the weights. Show that the MAP estimate minimizes $\|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|^2$ with $\lambda = \sigma^2/\tau^2$, and interpret the limits $\tau \to \infty$ and $\tau \to 0$.
+--- hint
+The log-prior is $-\frac{1}{2\tau^2}\|\mathbf{w}\|^2$ plus a constant. Multiply the whole objective by $-2\sigma^2$.
+--- solution
+Up to additive constants, the log-posterior is
+$$\log p(\mathbf{w} \mid \text{data}) = -\frac{1}{2\sigma^2}\|\mathbf{y} - X\mathbf{w}\|^2 - \frac{1}{2\tau^2}\|\mathbf{w}\|^2.$$
+Multiplying by $-2\sigma^2$ (which turns maximizing into minimizing), the MAP estimate minimizes $\|\mathbf{y} - X\mathbf{w}\|^2 + \frac{\sigma^2}{\tau^2}\|\mathbf{w}\|^2$: ridge regression with $\lambda = \sigma^2/\tau^2$. As $\tau \to \infty$ the prior becomes flat, $\lambda \to 0$, and we recover least squares (the MLE). As $\tau \to 0$ the prior insists that $\mathbf{w} \approx \mathbf{0}$, $\lambda \to \infty$, and $\hat{\mathbf{w}} \to \mathbf{0}$.
+:::
+
+:::problem 8.9 2 Grouped summaries in pandas
+Starting from the DataFrame of §8.7 (after filling the missing value and adding `passed`), produce one table, indexed by school, with the mean hours, the pass rate, and the number of students in each school. Then list the two highest-scoring students.
+
+```python
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({
+    "student": ["Ana", "Ben", "Chen", "Dev", "Eli", "Fay"],
+    "school":  ["North", "South", "North", "South", "North", "South"],
+    "hours":   [5.0, 2.0, 8.0, np.nan, 6.0, 3.0],
+    "score":   [78, 61, 92, 70, 85, 66],
+})
+df["hours"] = df["hours"].fillna(df["hours"].mean())
+df["passed"] = df["score"] >= 70
+```
+--- hint
+Use `groupby("school").agg(...)` with named aggregations, and `sort_values(..., ascending=False).head(2)`.
+--- solution
+```python static
+summary = df.groupby("school").agg(mean_hours=("hours", "mean"),
+                                   pass_rate=("passed", "mean"),
+                                   n=("student", "count"))
+print(summary.round(3))
+print(df.sort_values("score", ascending=False).head(2)[["student", "score"]])
+```
+```output
+        mean_hours  pass_rate  n
+school
+North        6.333      1.000  3
+South        3.267      0.333  3
+  student  score
+2    Chen     92
+4     Eli     85
+```
+
+The mean of a boolean column is the fraction of `True` values, so `("passed", "mean")` is the pass rate.
+:::

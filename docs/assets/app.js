@@ -1961,11 +1961,14 @@
   function cellOutHTML(rs, c, k) {
     const o = rs.out[k];
     if (o && o.busy) return `<div class="run-status busy"><span class="spin"></span>${esc(o.status || "Running…")}</div>`;
+    const imgs = (list) => (list || []).map((b) => `<img class="cell-img" alt="Figure drawn by the cell" src="data:image/png;base64,${b}">`).join("");
     if (o) {
-      if (o.err) return `${o.text ? `<pre class="run-out">${esc(o.text)}</pre>` : ""}<pre class="run-out cell-err">${esc(o.err)}</pre>`;
-      return o.text ? `<pre class="run-out">${esc(o.text.replace(/\n$/, ""))}</pre>` : `<div class="cell-none">No output.</div>`;
+      if (o.err) return `${o.text ? `<pre class="run-out">${esc(o.text)}</pre>` : ""}${imgs(o.imgs)}<pre class="run-out cell-err">${esc(o.err)}</pre>`;
+      if (!o.text && !(o.imgs || []).length) return `<div class="cell-none">No output.</div>`;
+      return `${o.text ? `<pre class="run-out">${esc(o.text.replace(/\n$/, ""))}</pre>` : ""}${imgs(o.imgs)}`;
     }
-    return c.out != null ? `<div class="cell-book"><pre class="run-out">${esc(c.out)}</pre></div>` : "";
+    const pic = c.img ? `<img class="cell-img" alt="Figure drawn by the cell" loading="lazy" src="${esc(c.img)}">` : "";
+    return c.out != null || pic ? `<div class="cell-book">${c.out != null ? `<pre class="run-out">${esc(c.out)}</pre>` : ""}${pic}</div>` : "";
   }
   const cellNum = (rs, k) => { const o = rs.out[k]; return o && o.busy ? "[*]" : o && o.n ? `[${o.n}]` : "[ ]"; };
   function cellHTML(sid, sec, k) {
@@ -2033,7 +2036,7 @@
         const x = list[i];
         if (x) {
           rs.cnt[g] = (rs.cnt[g] || 0) + 1;
-          rs.out[j] = { text: x.out, err: x.err, n: rs.cnt[g] };
+          rs.out[j] = { text: x.out, err: x.err, imgs: x.imgs || [], n: rs.cnt[g] };
         } else {
           if (rs.ran[g]) rs.ran[g].delete(j);
           if (r.timeout) rs.out[j] = j === k ? { err: pyStopped() } : null;

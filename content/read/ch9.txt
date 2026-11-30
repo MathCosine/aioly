@@ -1,0 +1,603 @@
+@intro
+:::start
+**Before you start.** Chapters 6 and 7.
+
+**In this chapter you will**
+- recognize convex functions and know why convexity makes optimization easy;
+- choose step sizes for gradient descent, and use SGD, momentum and Adam;
+- solve constrained problems with Lagrange multipliers, KKT conditions and duality, and plot with matplotlib and seaborn.
+:::
+
+Almost every learning algorithm is an optimization problem: choose the parameters that minimize a loss. This chapter explains when such problems are easy (convexity), how gradient descent and its stochastic variants solve them and how fast, and how constrained problems are handled with Lagrange multipliers and duality, the tool behind support vector machines. Along the way we learn to plot with matplotlib and seaborn, completing the coding toolkit of the syllabus.
+
+The plotting cells in §9.5 draw real figures in your browser. The first one loads matplotlib, and the seaborn cell installs seaborn, so each takes a few seconds the first time.
+
+@sec 9.1 Convex sets and convex functions
+An optimization problem asks for $\min_{\mathbf{x}\in C}f(\mathbf{x})$, where $f$ is the *objective* and $C$ the *feasible set*. A point $\mathbf{x}^*$ is a **global minimum** if $f(\mathbf{x}^*) \le f(\mathbf{x})$ for all feasible $\mathbf{x}$, and a **local minimum** if this holds for all feasible $\mathbf{x}$ near $\mathbf{x}^*$. Local search methods such as gradient descent can only find local minima; convexity is what guarantees that these are global.
+
+:::definition 9.1 Convex set and convex function
+A set $C$ is **convex** if it contains the segment between any two of its points: $\mathbf{x}, \mathbf{y} \in C$ and $t \in [0, 1]$ imply $t\mathbf{x} + (1 - t)\mathbf{y} \in C$. A function $f$ on a convex set is **convex** if for all $\mathbf{x}, \mathbf{y}$ and $t \in [0, 1]$,
+$$f\left(t\mathbf{x} + (1 - t)\mathbf{y}\right) \le t\,f(\mathbf{x}) + (1 - t)\,f(\mathbf{y}),$$
+that is, the graph lies below every chord. It is **strictly convex** if the inequality is strict whenever $\mathbf{x} \ne \mathbf{y}$ and $0 < t < 1$, and **concave** if $-f$ is convex.
+:::
+
+```widget convex
+{"f": "sq", "a": -1.5, "b": 1.2,
+ "caption": "Convexity by pictures: chords above the graph, tangents below. Try x³ and log x, and move the two points until the chord turns red."}
+```
+
+Examples of convex sets: subspaces, affine subspaces such as $\{\mathbf{x} : A\mathbf{x} = \mathbf{b}\}$, half-spaces $\{\mathbf{x} : \mathbf{a}^\top\mathbf{x} \le b\}$, norm balls, and intersections of convex sets. Repeatedly applying the definition gives **Jensen's inequality**: $f\left(\sum_it_i\mathbf{x}_i\right) \le \sum_it_if(\mathbf{x}_i)$ for weights $t_i \ge 0$ summing to 1; in probabilistic form, $f(\mathbb{E}[X]) \le \mathbb{E}[f(X)]$.
+
+:::theorem 9.2 Local minima of convex functions are global
+If $f$ is convex on a convex set $C$, every local minimum is a global minimum. If $f$ is strictly convex, there is at most one minimizer.
+:::
+
+:::proof
+Let $\mathbf{x}^*$ be a local minimum and suppose $f(\mathbf{y}) < f(\mathbf{x}^*)$ for some $\mathbf{y} \in C$. For small $t > 0$, the point $\mathbf{z} = (1 - t)\mathbf{x}^* + t\mathbf{y}$ is in $C$ and close to $\mathbf{x}^*$, and by convexity $f(\mathbf{z}) \le (1 - t)f(\mathbf{x}^*) + tf(\mathbf{y}) < f(\mathbf{x}^*)$, contradicting local minimality. If $\mathbf{x}_1 \ne \mathbf{x}_2$ were both minimizers of a strictly convex $f$, with minimum value $m$, their midpoint would have $f < \frac12m + \frac12m = m$, a contradiction.
+:::
+
+For differentiable functions there are two practical tests.
+
+:::theorem 9.3 First- and second-order conditions
+Let $f$ be differentiable on an open convex set.
+
+- (a) $f$ is convex if and only if $f(\mathbf{y}) \ge f(\mathbf{x}) + \nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x})$ for all $\mathbf{x}, \mathbf{y}$: every tangent plane lies below the graph.
+- (b) If $f$ is twice differentiable, $f$ is convex if and only if $\nabla^2f(\mathbf{x}) \succeq 0$ for all $\mathbf{x}$. If $\nabla^2f(\mathbf{x}) \succ 0$ everywhere, $f$ is strictly convex.
+:::
+
+:::proof
+*Of the main direction of (a).* If $f$ is convex, then for $t \in (0, 1]$, $f(\mathbf{x} + t(\mathbf{y} - \mathbf{x})) \le f(\mathbf{x}) + t\left(f(\mathbf{y}) - f(\mathbf{x})\right)$. Rearranging, $\frac{f(\mathbf{x} + t(\mathbf{y} - \mathbf{x})) - f(\mathbf{x})}{t} \le f(\mathbf{y}) - f(\mathbf{x})$. As $t \to 0$ the left side tends to the directional derivative $\nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x})$ (Theorem 7.4). For (b) in one dimension: $f$ is convex exactly when $f'$ is nondecreasing, that is, when $f'' \ge 0$; the general case applies this to $f$ restricted to every line.
+:::
+
+:::corollary 9.4
+If $f$ is convex and differentiable and $\nabla f(\mathbf{x}^*) = \mathbf{0}$, then $\mathbf{x}^*$ is a global minimizer.
+:::
+
+:::proof
+By Theorem 9.3(a), $f(\mathbf{y}) \ge f(\mathbf{x}^*) + \mathbf{0}^\top(\mathbf{y} - \mathbf{x}^*) = f(\mathbf{x}^*)$ for every $\mathbf{y}$.
+:::
+
+:::proposition 9.5 Building convex functions
+- (a) Nonnegative combinations $\sum_ia_if_i$ (with $a_i \ge 0$) of convex functions are convex.
+- (b) If $f$ is convex, so is $\mathbf{x} \mapsto f(A\mathbf{x} + \mathbf{b})$.
+- (c) The pointwise maximum $\max_if_i(\mathbf{x})$ of convex functions is convex.
+:::
+
+:::proof
+(a) Add the defining inequalities multiplied by $a_i \ge 0$. (b) Affine maps preserve segments: $A(t\mathbf{x} + (1 - t)\mathbf{y}) + \mathbf{b} = t(A\mathbf{x} + \mathbf{b}) + (1 - t)(A\mathbf{y} + \mathbf{b})$; then apply convexity of $f$. (c) This is Problem 9.2.
+:::
+
+| Function | Convex because | Appears in |
+|---|---|---|
+| any norm $\|\mathbf{x}\|$ | triangle inequality and homogeneity | regularization |
+| $\|A\mathbf{x} - \mathbf{b}\|^2$ | Hessian $2A^\top A \succeq 0$ | least squares (Ch. 10) |
+| $\mathbf{x}^\top Q\mathbf{x}$ with $Q \succeq 0$ | Hessian $2Q \succeq 0$ | quadratic programs |
+| $\log(1 + e^{-y\,\mathbf{w}^\top\mathbf{x}})$ | Hessian $\sigma(1 - \sigma)\mathbf{x}\mathbf{x}^\top \succeq 0$ (Problem 7.3) | logistic regression (Ch. 11) |
+| $\log\sum_ie^{z_i}$ | Hessian $\operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top \succeq 0$ (Problem 7.5) | softmax regression |
+| $\max(0, 1 - y\,\mathbf{w}^\top\mathbf{x})$ | maximum of two affine functions | SVM hinge loss (Ch. 12) |
+| $-\log x$, $e^x$ | second derivative positive | likelihoods |
+
+:::bigidea
+Linear regression, ridge, logistic regression, softmax regression, and SVMs all minimize convex objectives, so every critical point is a global minimum and gradient methods find it. Neural networks are *not* convex in their weights, which is why their training is far more delicate: different initializations reach different solutions, and saddle points abound.
+:::
+
+:::check
+For which $c$ is $f(x, y) = x^2 + cxy + y^2$ convex but not strictly convex, with $c > 0$?
+?num 2
+---
+The Hessian $\begin{bmatrix} 2 & c \\ c & 2 \end{bmatrix}$ is PSD exactly when $4 - c^2 \ge 0$. At $c = 2$, $f = (x + y)^2$, which is flat along $x + y = 0$: convex, not strictly.
+:::
+
+@sec 9.2 Gradient descent and its convergence
+:::definition 9.6 Gradient descent
+Starting from $\mathbf{x}_0$, repeat $\mathbf{x}_{k+1} = \mathbf{x}_k - \eta\nabla f(\mathbf{x}_k)$ with *learning rate* (step size) $\eta > 0$.
+:::
+
+How large may $\eta$ be? The answer depends on how fast the gradient can change.
+
+:::definition 9.7 Smoothness and strong convexity
+A twice-differentiable $f$ is **$L$-smooth** if $\nabla^2f(\mathbf{x}) \preceq LI$ for all $\mathbf{x}$ (all Hessian eigenvalues at most $L$), and **$\mu$-strongly convex** if $\nabla^2f(\mathbf{x}) \succeq \mu I$ with $\mu > 0$. The ratio $\kappa = L/\mu$ is the **condition number**.
+:::
+
+:::lemma 9.8 Descent lemma
+If $f$ is $L$-smooth, then $f(\mathbf{y}) \le f(\mathbf{x}) + \nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x}) + \frac L2\|\mathbf{y} - \mathbf{x}\|^2$ for all $\mathbf{x}, \mathbf{y}$. Consequently, one gradient step with $\eta = 1/L$ decreases $f$ by at least $\frac{1}{2L}\|\nabla f(\mathbf{x})\|^2$.
+:::
+
+:::proof
+By Taylor's theorem with the mean-value form of the remainder, $f(\mathbf{y}) = f(\mathbf{x}) + \nabla f(\mathbf{x})^\top\mathbf{h} + \frac12\mathbf{h}^\top\nabla^2f(\boldsymbol\xi)\mathbf{h}$ with $\mathbf{h} = \mathbf{y} - \mathbf{x}$ and some $\boldsymbol\xi$ on the segment; and $\mathbf{h}^\top\nabla^2f(\boldsymbol\xi)\mathbf{h} \le L\|\mathbf{h}\|^2$ by Theorem 6.15. Now put $\mathbf{y} = \mathbf{x} - \frac1L\nabla f(\mathbf{x})$: the bound becomes $f(\mathbf{x}) - \frac1L\|\nabla f\|^2 + \frac{1}{2L}\|\nabla f\|^2 = f(\mathbf{x}) - \frac{1}{2L}\|\nabla f\|^2$.
+:::
+
+So with $\eta = 1/L$ gradient descent never increases $f$, and it makes progress whenever the gradient is not small. For convex problems, more is true. We state the standard rates without proof.
+
+:::theorem 9.9 Convergence rates
+Let $f$ be $L$-smooth and convex with minimizer $\mathbf{x}^*$, and run gradient descent with $\eta = 1/L$.
+
+- $f(\mathbf{x}_k) - f(\mathbf{x}^*) \le \dfrac{L\|\mathbf{x}_0 - \mathbf{x}^*\|^2}{2k}$: the error decreases like $1/k$.
+- If $f$ is also $\mu$-strongly convex, $\|\mathbf{x}_k - \mathbf{x}^*\|^2 \le (1 - \mu/L)^k\|\mathbf{x}_0 - \mathbf{x}^*\|^2$: *linear convergence*, a constant factor per step.
+:::
+
+**The quadratic case, exactly.** For $f(\mathbf{x}) = \frac12\mathbf{x}^\top A\mathbf{x} - \mathbf{b}^\top\mathbf{x}$ with $A \succ 0$, the minimizer solves $A\mathbf{x}^* = \mathbf{b}$, and the error $\mathbf{e}_k = \mathbf{x}_k - \mathbf{x}^*$ obeys
+$$\mathbf{e}_{k+1} = \mathbf{e}_k - \eta A\mathbf{e}_k = (I - \eta A)\,\mathbf{e}_k, \qquad\text{so}\qquad \mathbf{e}_k = (I - \eta A)^k\mathbf{e}_0.$$
+In the eigenbasis of $A$, the component along eigenvector $\mathbf{q}_i$ is multiplied by $(1 - \eta\lambda_i)$ at each step (Problem 6.8).
+
+:::theorem 9.10 Step sizes for a quadratic
+Gradient descent on $f(\mathbf{x}) = \frac12\mathbf{x}^\top A\mathbf{x} - \mathbf{b}^\top\mathbf{x}$, $A \succ 0$, converges from every starting point if and only if $0 < \eta < 2/\lambda_{\max}(A)$. The best fixed step is $\eta = 2/(\lambda_{\min} + \lambda_{\max})$, which shrinks the error by the factor $\frac{\kappa - 1}{\kappa + 1}$ per step, where $\kappa = \lambda_{\max}/\lambda_{\min}$.
+:::
+
+:::proof
+Convergence for every $\mathbf{e}_0$ requires $|1 - \eta\lambda_i| < 1$ for every eigenvalue, that is, $0 < \eta\lambda_i < 2$; the binding constraint is $\lambda_{\max}$. The worst factor $\max_i|1 - \eta\lambda_i| = \max(|1 - \eta\lambda_{\min}|, |1 - \eta\lambda_{\max}|)$ is smallest when the two are equal, $1 - \eta\lambda_{\min} = \eta\lambda_{\max} - 1$, giving $\eta = \frac{2}{\lambda_{\min} + \lambda_{\max}}$ and factor $\frac{\lambda_{\max} - \lambda_{\min}}{\lambda_{\max} + \lambda_{\min}} = \frac{\kappa - 1}{\kappa + 1}$.
+:::
+
+:::example 9.11
+For $A = \operatorname{diag}(1, 10)$, which step sizes converge, and which is best?
+--- solution
+Here $\kappa = 10$: steps must satisfy $\eta < 0.2$, and the best fixed step $\eta = \frac{2}{11} \approx 0.18$ gives the factor $\frac{9}{11} \approx 0.82$ per step. Figure 9.1 (in §9.5) shows the behaviour. With a tiny step ($\eta = 0.02$) progress along the flat direction $x_1$ is slow; near the limit ($\eta = 0.19$) the iterates zigzag across the steep direction $x_2$; just past it ($\eta = 0.21$) they diverge.
+:::
+
+Run Example 9.11 yourself: drag the start point, change $\eta$ and the condition number, and compare plain gradient descent with momentum and Adam (§9.3).
+
+```widget gd
+{"kappa": 10, "lr": 0.1, "x0": [-9, 1.5], "steps": 30,
+ "caption": "Gradient descent on f = ½(x₁² + κx₂²) from (−9, 1.5), with the loss on a log scale. Try η = 0.02, 0.18, 0.19 and 0.21 with κ = 10."}
+```
+
+:::pitfall Ill-conditioning
+When features have very different scales, the loss surface is a long narrow valley ($\kappa \gg 1$), and gradient descent crawls: the step must be small enough for the steepest direction, which makes it tiny for the flattest. This is why we standardize features before training (Example 5.4), and part of why normalization layers help neural networks.
+:::
+
+:::check
+Gradient descent on $f(\mathbf{x}) = \frac12\mathbf{x}^\top A\mathbf{x}$ with $A = \operatorname{diag}(2, 8)$: what is the largest learning rate (exclusive) that still converges from every start?
+?num 0.25
+---
+$\eta < 2/\lambda_{\max} = 2/8 = 0.25$. The best fixed step is $2/(2 + 8) = 0.2$.
+:::
+
+@sec 9.3 Stochastic gradients, momentum, and Adam
+Machine-learning losses are averages over $n$ examples, $f(\mathbf{w}) = \frac1n\sum_{i=1}^n\ell_i(\mathbf{w})$, and computing the full gradient costs a pass over all the data. **Stochastic gradient descent** (SGD) instead uses a random *minibatch* $B$ of examples:
+$$\mathbf{w} \leftarrow \mathbf{w} - \eta\,\mathbf{g}, \qquad \mathbf{g} = \frac{1}{|B|}\sum_{i\in B}\nabla\ell_i(\mathbf{w}).$$
+If $B$ is chosen uniformly at random, $\mathbb{E}[\mathbf{g}] = \nabla f(\mathbf{w})$: the minibatch gradient is an unbiased but noisy estimate, whose variance shrinks like $1/|B|$ by (8.1). One pass through the data in shuffled minibatches is an *epoch*.
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+n, d = 1000, 5
+X = rng.normal(size=(n, d)); w_true = rng.normal(size=d)
+y = X @ w_true + 0.1 * rng.normal(size=n)
+mse = lambda w: np.mean((X @ w - y) ** 2)
+print("optimal", mse(np.linalg.lstsq(X, y, rcond=None)[0]))
+w, lr, batch = np.zeros(d), 0.05, 32
+for epoch in range(5):
+    perm = rng.permutation(n)                          # reshuffle every epoch
+    for start in range(0, n, batch):
+        idx = perm[start:start + batch]
+        g = 2 * X[idx].T @ (X[idx] @ w - y[idx]) / len(idx)   # minibatch gradient
+        w -= lr * g
+    print(epoch, round(mse(w), 5))
+```
+```output
+optimal 0.009885998357710996
+0 0.01316
+1 0.0099
+2 0.00994
+3 0.00996
+4 0.00994
+```
+
+After a single epoch SGD is close to optimal, but it then hovers around the minimum instead of converging exactly, because the gradient noise never vanishes at a fixed learning rate. In practice the learning rate is decreased over time (a *learning-rate schedule*). Change `batch` to 1 or 256 and `lr` and watch the trade-off.
+
+**Momentum.** Keep a running "velocity" that accumulates past gradients: $\mathbf{v} \leftarrow \beta\mathbf{v} + \mathbf{g}$, $\mathbf{w} \leftarrow \mathbf{w} - \eta\mathbf{v}$, typically with $\beta = 0.9$. Along consistent directions the steps build up speed; across a zigzagging valley the oscillating components cancel. Momentum greatly improves progress on ill-conditioned problems like Example 9.11 (switch the figure in §9.2 to momentum).
+
+**Adam.** Adam keeps exponential moving averages of the gradient and of its elementwise square,
+$$\mathbf{m} \leftarrow \beta_1\mathbf{m} + (1 - \beta_1)\mathbf{g}, \qquad \mathbf{s} \leftarrow \beta_2\mathbf{s} + (1 - \beta_2)\,\mathbf{g} \odot \mathbf{g}, \qquad \mathbf{w} \leftarrow \mathbf{w} - \eta\frac{\hat{\mathbf{m}}}{\sqrt{\hat{\mathbf{s}}} + \epsilon},$$
+where $\hat{\mathbf{m}} = \mathbf{m}/(1 - \beta_1^t)$ and $\hat{\mathbf{s}} = \mathbf{s}/(1 - \beta_2^t)$ correct the bias from initializing at zero ($t$ is the step count), and the division and square root are elementwise. Dividing by $\sqrt{\hat{\mathbf{s}}}$ gives each parameter its own effective step size, which counteracts poor scaling. Typical defaults are $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$. Adam is the default optimizer for transformers (Chapters 16 and 20).
+
+Write the three optimizers in a few lines each and race them on the valley of Example 9.11:
+
+```python
+A = np.diag([1.0, 10.0])
+grad = lambda x: A @ x
+f = lambda x: 0.5 * x @ A @ x
+
+def run(step, x0=(-9.0, 1.5), n=60):
+    x, state = np.array(x0), {}
+    for t in range(1, n + 1):
+        x = step(x, grad(x), state, t)
+    return f(x)
+
+def sgd(x, g, s, t, lr=0.18):                    # the best fixed step, 2 / (1 + kappa)
+    return x - lr * g
+
+def momentum(x, g, s, t, lr=0.23, beta=0.27):   # the classical best settings for this valley
+    s["v"] = beta * s.get("v", 0) + g
+    return x - lr * s["v"]
+
+def adam(x, g, s, t, lr=0.5, b1=0.9, b2=0.999, eps=1e-8):
+    s["m"] = b1 * s.get("m", 0) + (1 - b1) * g
+    s["s"] = b2 * s.get("s", 0) + (1 - b2) * g * g
+    mh, sh = s["m"] / (1 - b1 ** t), s["s"] / (1 - b2 ** t)
+    return x - lr * mh / (np.sqrt(sh) + eps)
+
+for name, step in [("gd", sgd), ("momentum", momentum), ("adam", adam)]:
+    print(f"{name:9s} f after 60 steps: {run(step):.2e}")
+```
+```output
+gd        f after 60 steps: 1.87e-09
+momentum  f after 60 steps: 1.41e-29
+adam      f after 60 steps: 6.41e-02
+```
+
+Tuned for this valley ($\eta = 4/(\sqrt L + \sqrt\mu)^2$, $\beta = \left(\frac{\sqrt\kappa - 1}{\sqrt\kappa + 1}\right)^2$), momentum shrinks the error by about $\frac{\sqrt\kappa - 1}{\sqrt\kappa + 1} \approx 0.52$ per step instead of $\frac{\kappa - 1}{\kappa + 1} \approx 0.82$, which is why it wins by many orders of magnitude. Adam, with a fixed learning rate, keeps jittering around the minimum at a distance set by its step size: its strength is robustness on badly scaled, noisy problems, not precise convergence on a clean quadratic. Try other settings, for example momentum with the common default `beta=0.9`.
+
+:::check
+An unbiased minibatch gradient with batch size 16 has variance $V$ in some direction. Roughly what variance does batch size 64 give, as a multiple of $V$?
+?num 0.25
+---
+The variance of an average of independent terms shrinks like $1/|B|$ (8.1): four times the batch, a quarter of the variance (half the standard deviation).
+:::
+
+@sec 9.4 Constrained optimization and duality
+Consider the problem
+$$\min_{\mathbf{x}}f(\mathbf{x}) \quad\text{subject to}\quad g_i(\mathbf{x}) \le 0\ \ (i = 1, \ldots, m), \qquad h_j(\mathbf{x}) = 0\ \ (j = 1, \ldots, p), \tag{9.1}$$
+with optimal value $p^*$. Its **Lagrangian** attaches a multiplier to each constraint:
+$$\mathcal{L}(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu) = f(\mathbf{x}) + \sum_i\lambda_ig_i(\mathbf{x}) + \sum_j\nu_jh_j(\mathbf{x}), \qquad \boldsymbol\lambda \ge \mathbf{0}.$$
+
+:::example 9.12 Closest point on a hyperplane
+Minimize $\|\mathbf{x}\|^2$ subject to $\mathbf{a}^\top\mathbf{x} = b$ (with $\mathbf{a} \ne \mathbf{0}$).
+--- solution
+$\mathcal{L} = \|\mathbf{x}\|^2 + \nu(\mathbf{a}^\top\mathbf{x} - b)$, and $\nabla_{\mathbf{x}}\mathcal{L} = 2\mathbf{x} + \nu\mathbf{a} = \mathbf{0}$ gives $\mathbf{x} = -\frac\nu2\mathbf{a}$. The constraint then forces $-\frac\nu2\|\mathbf{a}\|^2 = b$, so $\mathbf{x}^* = \frac{b}{\|\mathbf{a}\|^2}\mathbf{a}$, the projection of the origin onto the hyperplane, at distance $|b|/\|\mathbf{a}\|$. At the optimum $\nabla f$ is parallel to the constraint's normal $\mathbf{a}$: that is the geometric meaning of a Lagrange multiplier.
+:::
+
+```widget lagrange
+{"a": [1, 2], "b": 2, "t": -1.5,
+ "caption": "Example 9.12 in the plane. Slide the orange point along the line: f decreases until the gradient (green) is parallel to the normal a. Drag a, or change b, to move the line."}
+```
+
+:::definition 9.13 Dual function and dual problem
+The **dual function** is $q(\boldsymbol\lambda, \boldsymbol\nu) = \inf_{\mathbf{x}}\mathcal{L}(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu)$, and the **dual problem** is $\max_{\boldsymbol\lambda\ge\mathbf{0},\,\boldsymbol\nu}q(\boldsymbol\lambda, \boldsymbol\nu)$, with optimal value $d^*$.
+:::
+
+:::theorem 9.14 Weak duality
+For every $\boldsymbol\lambda \ge \mathbf{0}$ and every $\boldsymbol\nu$, $q(\boldsymbol\lambda, \boldsymbol\nu) \le p^*$. Hence $d^* \le p^*$.
+:::
+
+:::proof
+For any feasible $\mathbf{x}$, we have $\lambda_ig_i(\mathbf{x}) \le 0$ and $h_j(\mathbf{x}) = 0$, so $\mathcal{L}(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu) \le f(\mathbf{x})$. Then $q(\boldsymbol\lambda, \boldsymbol\nu) = \inf_{\mathbf{z}}\mathcal{L}(\mathbf{z}, \boldsymbol\lambda, \boldsymbol\nu) \le \mathcal{L}(\mathbf{x}, \boldsymbol\lambda, \boldsymbol\nu) \le f(\mathbf{x})$; take the infimum over feasible $\mathbf{x}$.
+:::
+
+The dual function is a pointwise infimum of affine functions of $(\boldsymbol\lambda, \boldsymbol\nu)$, so it is always concave, and the dual problem is convex even when the primal is not. For convex problems the bound is usually tight.
+
+:::theorem 9.15 Strong duality and KKT conditions
+Suppose (9.1) is convex ($f$ and the $g_i$ convex, the $h_j$ affine) and *Slater's condition* holds: some $\mathbf{x}$ satisfies $g_i(\mathbf{x}) < 0$ for all $i$ and $h_j(\mathbf{x}) = 0$ for all $j$. Then $d^* = p^*$, and for differentiable functions $\mathbf{x}^*$ is optimal if and only if there exist $\boldsymbol\lambda^*, \boldsymbol\nu^*$ satisfying the **KKT conditions**:
+
+1. *stationarity:* $\nabla f(\mathbf{x}^*) + \sum_i\lambda_i^*\nabla g_i(\mathbf{x}^*) + \sum_j\nu_j^*\nabla h_j(\mathbf{x}^*) = \mathbf{0}$;
+2. *primal feasibility:* $g_i(\mathbf{x}^*) \le 0$ and $h_j(\mathbf{x}^*) = 0$;
+3. *dual feasibility:* $\lambda_i^* \ge 0$;
+4. *complementary slackness:* $\lambda_i^*g_i(\mathbf{x}^*) = 0$ for each $i$.
+:::
+
+We state this without proof. Complementary slackness says that each inequality constraint is either *active* ($g_i = 0$) or has a zero multiplier: constraints that are not binding do not matter at the optimum.
+
+:::example 9.16
+Minimize $x^2$ subject to $x \ge 1$, that is, $g(x) = 1 - x \le 0$. Find the dual and check the KKT conditions.
+--- solution
+The answer is obviously $x^* = 1$, $p^* = 1$. The Lagrangian $x^2 + \lambda(1 - x)$ is minimized over $x$ at $x = \lambda/2$, so $q(\lambda) = \lambda - \frac{\lambda^2}{4}$. Maximizing over $\lambda \ge 0$ gives $\lambda^* = 2$ and $d^* = 1 = p^*$. KKT check: stationarity $2x^* - \lambda^* = 0$ holds; the constraint is active and $\lambda^* = 2 > 0$, consistent with complementary slackness.
+:::
+
+:::bigidea
+In the dual of the support vector machine (Chapter 12), the data appear only through dot products $\mathbf{x}_i\cdot\mathbf{x}_j$, which can then be replaced by a kernel; and complementary slackness shows that only the training points on the margin, the *support vectors*, have nonzero multipliers.
+:::
+
+:::check
+Minimize $x^2$ subject to $x \ge -3$. What is the optimal multiplier $\lambda^*$?
+?num 0
+---
+The unconstrained minimum $x = 0$ is feasible, so the constraint is not active; complementary slackness then forces $\lambda^* = 0$.
+:::
+
+@sec 9.5 Plotting with matplotlib and seaborn
+`matplotlib.pyplot` (imported as `plt`) is the standard plotting library. The reliable pattern is to create a *figure* and one or more *axes* objects, and draw on each axes:
+
+```python
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(0)
+
+def gradient_descent(grad, x0, lr, num_steps):
+    """Plain gradient descent; returns the array of iterates."""
+    xs = [np.asarray(x0, dtype=float)]
+    for _ in range(num_steps):
+        xs.append(xs[-1] - lr * grad(xs[-1]))
+    return np.array(xs)
+```
+
+```python
+A = np.diag([1.0, 10.0])
+f = lambda x: 0.5 * x @ A @ x
+grad = lambda x: A @ x
+x0 = np.array([-9.0, 1.5])
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))        # one row, two panels
+g1, g2 = np.meshgrid(np.linspace(-10, 10, 200), np.linspace(-3, 3, 200))
+axes[0].contour(g1, g2, 0.5 * (g1**2 + 10 * g2**2), levels=np.logspace(-1, 2, 12))
+for lr in [0.02, 0.1, 0.19]:
+    xs = gradient_descent(grad, x0, lr, 30)
+    axes[0].plot(xs[:, 0], xs[:, 1], "o-", ms=2.5, label=f"lr = {lr}")
+for lr in [0.02, 0.1, 0.19, 0.21]:
+    xs = gradient_descent(grad, x0, lr, 50)
+    axes[1].semilogy([f(x) for x in xs], label=f"lr = {lr}")   # log-scale y axis
+axes[0].set_xlabel("$x_1$"); axes[0].set_ylabel("$x_2$"); axes[0].legend()
+axes[1].set_xlabel("step"); axes[1].set_ylabel("f (log scale)"); axes[1].legend()
+fig.tight_layout()
+plt.show()                                               # or fig.savefig("gd.pdf")
+```
+
+**Figure 9.1.** Gradient descent on $f(\mathbf{x}) = \frac12(x_1^2 + 10x_2^2)$ from $(-9, 1.5)$. Left: paths for three learning rates over the contour lines. Right: $f(\mathbf{x}_k)$ on a log scale; a straight line means linear convergence, and $\eta = 0.21 > 2/\lambda_{\max}$ diverges.
+
+This code (with a few cosmetic options added in the book) produced Figure 9.1. The pieces to know: `ax.plot(x, y)` for lines and markers; `ax.scatter(x, y)` for point clouds; `ax.hist(data, bins=30)` for histograms; `ax.contour(X, Y, Z)` for level curves on a grid from `np.meshgrid`; `ax.set_xlabel`, `ax.set_title`, `ax.legend`; `ax.set_yscale("log")` or `ax.semilogy`; and `fig.savefig`. Matplotlib accepts LaTeX math in labels, as in `"$x_1$"`.
+
+**seaborn** (imported as `sns`) builds statistical plots on top of matplotlib and works directly with DataFrames:
+
+```python
+import seaborn as sns
+means = rng.exponential(size=(10_000, 50)).mean(axis=1)
+dfp = pd.DataFrame({"hours": [5, 2, 8, 4.8, 6, 3],
+                    "score": [78, 61, 92, 70, 85, 66],
+                    "sleep": [7, 6, 8, 5, 7, 6]})
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+sns.histplot(means, bins=50, stat="density", kde=True, ax=axes[0])
+sns.heatmap(dfp.corr(), annot=True, fmt=".2f", cmap="RdBu_r", vmin=-1, vmax=1, ax=axes[1])
+fig.tight_layout()
+```
+
+**Figure 9.2.** Left: a histogram with a kernel density estimate of 10,000 sample means, showing the CLT of §8.6. Right: a correlation matrix drawn as an annotated heatmap.
+
+Other seaborn functions you will use: `sns.scatterplot(data=df, x="hours", y="score", hue="school")` colours points by a categorical column; `sns.boxplot` and `sns.violinplot` compare distributions across groups; `sns.pairplot(df)` shows all pairwise scatter plots; and `sns.lineplot` draws training curves with confidence bands.
+
+Your turn: add a title to each panel of Figure 9.1, give the right panel a grid with `axes[1].grid(True)`, and run the cell again.
+
+:::tip
+Label every axis, include units, use a log scale for losses that span orders of magnitude, and add a legend whenever a plot has more than one line. A plot that cannot be read without the code is not finished.
+:::
+
+@sec 9.6 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- A differentiable function is convex exactly when its tangent planes lie below its graph, and a twice-differentiable one exactly when its Hessian is positive semidefinite.
+- For convex functions every local minimum is global, and a point with zero gradient is a global minimizer.
+- Gradient descent on a quadratic converges exactly when $0 < \eta < 2/\lambda_{\max}$, and a large condition number makes it slow.
+- SGD uses unbiased mini-batch gradients, and momentum and Adam make it faster and more robust.
+- The KKT conditions are stationarity, primal feasibility, nonnegative multipliers and complementary slackness; weak duality always gives $d^* \le p^*$.
+- Every plot needs labelled axes and, when it has several lines, a legend.
+:::
+
+@sec 9.7 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 9.1
+For a convex differentiable function, a point with $\nabla f(\mathbf{x}^*) = \mathbf{0}$ is:
+- [ ] possibly a saddle point
+- [x] a global minimizer
+- [ ] a local maximum
+- [ ] only a local minimizer
+---
+Every tangent plane lies below the graph, so $f(\mathbf{y}) \ge f(\mathbf{x}^*)$.
+:::
+
+:::quiz 9.2
+Which function is *not* convex on its domain?
+- [ ] $e^x$
+- [ ] $\vert x\vert$
+- [x] $\log x$ on $(0, \infty)$
+- [ ] $\|\mathbf{x}\|^2$
+---
+$\log$ is concave: its second derivative is $-1/x^2 < 0$.
+:::
+
+:::quiz 9.3
+A twice-differentiable function is convex exactly when its Hessian is everywhere:
+- [ ] invertible
+- [x] positive semidefinite
+- [ ] diagonal
+- [ ] symmetric
+---
+This is the second-order condition.
+:::
+
+:::quiz 9.4
+Gradient descent on $\frac12\mathbf{x}^\top A\mathbf{x}$ with $A \succ 0$ converges from every start exactly when:
+- [ ] $0 < \eta < 1/\lambda_{\max}$
+- [x] $0 < \eta < 2/\lambda_{\max}$
+- [ ] $0 < \eta < 2/\lambda_{\min}$
+- [ ] $\eta > 0$
+---
+Each eigen-component is multiplied by $1 - \eta\lambda_i$, which needs absolute value below 1.
+:::
+
+:::quiz 9.5
+A large condition number $\kappa = L/\mu$ makes gradient descent:
+- [ ] faster
+- [x] slower
+- [ ] diverge for every step size
+- [ ] exact in one step
+---
+The best fixed rate is $\frac{\kappa - 1}{\kappa + 1}$, close to 1 when $\kappa$ is large.
+:::
+
+:::quiz 9.6
+A minibatch stochastic gradient is:
+- [ ] an exact gradient
+- [x] an unbiased but noisy estimate of the full gradient
+- [ ] always larger than the full gradient
+- [ ] biased toward zero
+---
+Its expectation is the full gradient; its variance shrinks like $1/|B|$.
+:::
+
+:::quiz 9.7
+Weak duality states that the dual optimal value $d^*$ and primal optimal value $p^*$ satisfy:
+- [ ] $d^* \ge p^*$
+- [x] $d^* \le p^*$
+- [ ] $d^* = p^*$ always
+- [ ] $d^* = -p^*$
+---
+It holds for every problem; equality (strong duality) needs conditions such as convexity plus Slater's condition.
+:::
+
+:::quiz 9.8
+Complementary slackness says that at the optimum, for each inequality constraint:
+- [ ] $\lambda_i > 0$
+- [ ] $g_i(\mathbf{x}^*) < 0$
+- [x] $\lambda_ig_i(\mathbf{x}^*) = 0$
+- [ ] $\lambda_i = g_i(\mathbf{x}^*)$
+---
+Either the constraint is active or its multiplier is zero.
+:::
+
+:::quiz 9.9
+In matplotlib, to draw two side-by-side plots you would typically start with:
+- [x] `plt.subplots(1, 2)`
+- [ ] `plt.plot(1, 2)`
+- [ ] `plt.figure(2)`
+- [ ] `sns.subplots(2)`
+---
+It returns a figure and an array of two axes to draw on.
+:::
+
+@sec 9.8 Problems
+Write every proof as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+def gradient_descent(grad, x0, lr, num_steps):
+    xs = [np.asarray(x0, dtype=float)]
+    for _ in range(num_steps):
+        xs.append(xs[-1] - lr * grad(xs[-1]))
+    return np.array(xs)
+```
+
+:::problem 9.1 1 Convex or not?
+Which of these functions are convex on the given domain? Justify each answer briefly. (a) $e^x$ on $\mathbb{R}$; (b) $\log x$ on $(0, \infty)$; (c) $x^3$ on $\mathbb{R}$; (d) $\vert x\vert$ on $\mathbb{R}$; (e) $\max(0, 1 - x)$ on $\mathbb{R}$; (f) $\|A\mathbf{x} - \mathbf{b}\|_1$ on $\mathbb{R}^n$.
+--- hint
+Use the second derivative where it exists; otherwise use Proposition 9.5.
+--- solution
+(a) Convex: $(e^x)'' = e^x > 0$. (b) Not convex: $(\log x)'' = -1/x^2 < 0$; it is concave. (c) Not convex: $(x^3)'' = 6x < 0$ for $x < 0$ (the chord from $-2$ to 0 lies below the graph). (d) Convex: $|x| = \max(x, -x)$, a maximum of linear functions (or: any norm is convex). (e) Convex: a maximum of the affine functions 0 and $1 - x$. (f) Convex: the norm $\|\cdot\|_1$ composed with the affine map $\mathbf{x} \mapsto A\mathbf{x} - \mathbf{b}$ (Proposition 9.5(b)).
+:::
+
+:::problem 9.2 2 Maxima of convex functions
+Prove Proposition 9.5(c): the pointwise maximum of convex functions is convex. Deduce that the hinge loss $\max(0, 1 - y\,\mathbf{w}^\top\mathbf{x})$ is convex in $\mathbf{w}$.
+--- hint
+For each $i$, $f_i(t\mathbf{x} + (1 - t)\mathbf{y}) \le t\max_jf_j(\mathbf{x}) + (1 - t)\max_jf_j(\mathbf{y})$.
+--- solution
+Let $f = \max_if_i$. For any $i$, convexity of $f_i$ and $f_i \le f$ give $f_i(t\mathbf{x} + (1 - t)\mathbf{y}) \le tf_i(\mathbf{x}) + (1 - t)f_i(\mathbf{y}) \le tf(\mathbf{x}) + (1 - t)f(\mathbf{y})$. The right side does not depend on $i$, so taking the maximum over $i$ on the left gives $f(t\mathbf{x} + (1 - t)\mathbf{y}) \le tf(\mathbf{x}) + (1 - t)f(\mathbf{y})$. The hinge loss is the maximum of 0 and $1 - y\,\mathbf{w}^\top\mathbf{x}$, both affine (hence convex) in $\mathbf{w}$.
+:::
+
+:::problem 9.3 2 AM–GM from Jensen
+Use Jensen's inequality for the concave function $\log$ to prove that $\frac1n\sum_ix_i \ge \left(\prod_ix_i\right)^{1/n}$ for positive $x_i$.
+--- hint
+For concave $f$, Jensen's inequality reverses: $f\left(\frac1n\sum_ix_i\right) \ge \frac1n\sum_if(x_i)$.
+--- solution
+Jensen for the concave $\log$ gives $\log\left(\frac1n\sum_ix_i\right) \ge \frac1n\sum_i\log x_i = \log\left(\prod_ix_i\right)^{1/n}$. Since $e^t$ is increasing, exponentiating both sides preserves the inequality.
+:::
+
+:::problem 9.4 2 Step sizes in one dimension
+Run gradient descent on $f(x) = \frac L2x^2$ with step $\eta$. Find $x_k$ in closed form, and describe the behaviour for $\eta = \frac1L$, for $\frac1L < \eta < \frac2L$, for $\eta = \frac2L$, and for $\eta > \frac2L$.
+--- hint
+$x_{k+1} = (1 - \eta L)x_k$.
+--- solution
+$x_{k+1} = x_k - \eta Lx_k = (1 - \eta L)x_k$, so $x_k = (1 - \eta L)^kx_0$. For $0 < \eta < \frac1L$ the factor is in $(0, 1)$: monotone convergence. For $\eta = \frac1L$ the factor is 0: the minimum is reached in one step (this is Newton's method for a quadratic). For $\frac1L < \eta < \frac2L$ the factor is in $(-1, 0)$: the iterates alternate in sign but converge. For $\eta = \frac2L$ the factor is $-1$: the iterates bounce between $\pm x_0$ forever. For $\eta > \frac2L$, $|1 - \eta L| > 1$: the iterates oscillate with growing size and diverge. This is Theorem 9.10 with a single eigenvalue $L$.
+:::
+
+:::problem 9.5 3 KKT by hand
+Minimize $x_1^2 + x_2^2$ subject to $x_1 + x_2 \ge 2$. Find the optimum by solving the KKT conditions, verify complementary slackness, and compute the dual function to confirm that $d^* = p^*$.
+--- hint
+Write the constraint as $g(\mathbf{x}) = 2 - x_1 - x_2 \le 0$. Guess that it is active.
+--- solution
+With $g = 2 - x_1 - x_2 \le 0$, stationarity reads $2x_1 - \lambda = 0$ and $2x_2 - \lambda = 0$, so $x_1 = x_2 = \lambda/2$. If $\lambda = 0$ then $\mathbf{x} = \mathbf{0}$, which is infeasible; so $\lambda > 0$, and complementary slackness forces the constraint to be active: $x_1 + x_2 = 2$. Hence $\lambda^* = 2$, $\mathbf{x}^* = (1, 1)$, and $p^* = 2$. Dual: minimizing $\mathcal{L} = x_1^2 + x_2^2 + \lambda(2 - x_1 - x_2)$ over $\mathbf{x}$ gives $x_1 = x_2 = \lambda/2$, so $q(\lambda) = \frac{\lambda^2}{2} + \lambda(2 - \lambda) = 2\lambda - \frac{\lambda^2}{2}$, maximized at $\lambda = 2$ with $q = 2 = p^*$. The answer is also the projection of the origin onto the line $x_1 + x_2 = 2$, as in Example 9.12: drag $\mathbf{a}$ to $(1, 1)$ in the figure of §9.4 to see it.
+:::
+
+:::problem 9.6 3 The minimum-norm solution
+Let $A \in \mathbb{R}^{m\times n}$ have full row rank ($m < n$). Use the Lagrangian of $\min\frac12\|\mathbf{x}\|^2$ subject to $A\mathbf{x} = \mathbf{b}$ to show that the solution is $\mathbf{x}^* = A^\top(AA^\top)^{-1}\mathbf{b}$, and find the dual problem.
+--- hint
+Stationarity gives $\mathbf{x} = -A^\top\boldsymbol\nu$; substitute into the constraint. $AA^\top$ is invertible by Problem 4.5.
+--- solution
+$\mathcal{L} = \frac12\|\mathbf{x}\|^2 + \boldsymbol\nu^\top(A\mathbf{x} - \mathbf{b})$, so $\nabla_{\mathbf{x}}\mathcal{L} = \mathbf{x} + A^\top\boldsymbol\nu = \mathbf{0}$ gives $\mathbf{x} = -A^\top\boldsymbol\nu$. Substituting into $A\mathbf{x} = \mathbf{b}$: $-AA^\top\boldsymbol\nu = \mathbf{b}$. Since $A$ has full row rank, $AA^\top$ is invertible (Problem 4.5), so $\boldsymbol\nu^* = -(AA^\top)^{-1}\mathbf{b}$ and $\mathbf{x}^* = A^\top(AA^\top)^{-1}\mathbf{b}$. The dual function is $q(\boldsymbol\nu) = \frac12\|A^\top\boldsymbol\nu\|^2 - \|A^\top\boldsymbol\nu\|^2 - \boldsymbol\nu^\top\mathbf{b} = -\frac12\|A^\top\boldsymbol\nu\|^2 - \mathbf{b}^\top\boldsymbol\nu$, a concave quadratic whose maximizer is the same $\boldsymbol\nu^*$; strong duality holds because the constraints are affine and feasible. Among the infinitely many solutions of the underdetermined system $A\mathbf{x} = \mathbf{b}$, $\mathbf{x}^*$ is the one of smallest norm; it lies in the row space of $A$. It equals $A^+\mathbf{b}$, the pseudoinverse solution of §6.5.
+:::
+
+:::problem 9.7 3 Backtracking line search
+Instead of a fixed $\eta$, *backtracking* starts each step with $\eta = 1$ and halves it until the *Armijo condition* $f(\mathbf{x} - \eta\nabla f) \le f(\mathbf{x}) - \frac\eta2\|\nabla f\|^2$ holds. Implement it, apply it to the logistic regression loss of Problem 7.9, and confirm that the loss decreases at every step. Why must the halving loop terminate for an $L$-smooth $f$?
+
+```python
+def sigmoid(t):
+    return 1 / (1 + np.exp(-t))
+
+def logistic_loss(w, X, y):
+    return np.sum(np.logaddexp(0, -y * (X @ w)))
+
+def logistic_grad(w, X, y):
+    return -X.T @ (y * sigmoid(-y * (X @ w)))
+
+def gd_backtracking(f, grad, x0, num_steps=50):
+    ...
+```
+--- hint
+By Lemma 9.8, the condition holds as soon as $\eta \le 1/L$.
+--- solution
+```python static
+def gd_backtracking(f, grad, x0, num_steps=50):
+    x = np.asarray(x0, dtype=float)
+    history = [f(x)]
+    for _ in range(num_steps):
+        g = grad(x)
+        eta = 1.0
+        while f(x - eta * g) > f(x) - 0.5 * eta * (g @ g):    # Armijo condition
+            eta /= 2
+        x = x - eta * g
+        history.append(f(x))
+    return x, np.array(history)
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(30, 4)); y = rng.choice([-1., 1.], size=30)
+f = lambda w: logistic_loss(w, X, y)
+grad = lambda w: logistic_grad(w, X, y)
+w, hist = gd_backtracking(f, grad, np.zeros(4))
+print(np.round(hist[[0, 1, 5, 20, 50]], 4))
+print(bool(np.all(np.diff(hist) <= 0)), np.linalg.norm(grad(w)))
+```
+```output
+[20.7944 19.1691 18.4787 18.4779 18.4779]
+True 1.4397972368032648e-07
+```
+
+The starting loss is $30\log 2 \approx 20.79$, since every $\mathbf{w}^\top\mathbf{x}_i = 0$. The loss decreases at every step, and the final gradient is about $10^{-7}$. The loop terminates because, by Lemma 9.8, any $\eta \le 1/L$ satisfies $f(\mathbf{x} - \eta\mathbf{g}) \le f(\mathbf{x}) - \eta\|\mathbf{g}\|^2 + \frac{L\eta^2}{2}\|\mathbf{g}\|^2 \le f(\mathbf{x}) - \frac\eta2\|\mathbf{g}\|^2$; halving reaches such an $\eta$ after finitely many steps, and the accepted step is never smaller than $\frac{1}{2L}$. Backtracking needs no knowledge of $L$, which is why it is used in practice.
+:::
+
+:::problem 9.8 2 Plot a descent path
+For $f(x, y) = (x - 1)^2 + 5(y + 0.5)^2$, run gradient descent from $(-2, 2)$ with $\eta = 0.15$ for 50 steps. Plot the contour lines with the path overlaid, report the final iterate, and explain from Theorem 9.10 why $\eta = 0.15$ converges but $\eta = 0.25$ would not.
+
+```python
+grad2 = lambda v: np.array([2 * (v[0] - 1), 10 * (v[1] + 0.5)])
+# your code: run gradient_descent, then draw contours and the path
+```
+--- hint
+The Hessian is $\operatorname{diag}(2, 10)$.
+--- solution
+```python static
+grad2 = lambda v: np.array([2 * (v[0] - 1), 10 * (v[1] + 0.5)])
+xs = gradient_descent(grad2, [-2.0, 2.0], 0.15, 50)
+print(xs[-1])
+gx, gy = np.meshgrid(np.linspace(-3, 3, 200), np.linspace(-2, 3, 200))
+fig, ax = plt.subplots(figsize=(5, 4))
+ax.contour(gx, gy, (gx - 1)**2 + 5 * (gy + 0.5)**2, levels=20)
+ax.plot(xs[:, 0], xs[:, 1], "o-", ms=3)
+ax.set_xlabel("x"); ax.set_ylabel("y")
+plt.show()
+```
+```output
+[ 1.  -0.5]
+```
+
+The minimizer is $(1, -0.5)$. The Hessian is $\operatorname{diag}(2, 10)$, so convergence requires $\eta < 2/10 = 0.2$. With $\eta = 0.15$ the error factors are $1 - 0.3 = 0.7$ and $1 - 1.5 = -0.5$, both of absolute value less than 1 (the $y$-coordinate oscillates while converging). With $\eta = 0.25$ the $y$-factor is $1 - 2.5 = -1.5$, so the $y$-error grows by 50% each step and the iterates diverge. Paste the solution into the cell above to see the plot.
+:::

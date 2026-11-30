@@ -192,7 +192,13 @@ def md(text, ctx, highlight_py, diagrams):
     while k < len(blocks):
         b = blocks[k]
         if b[0] == "p":
-            out.append(f"<p>{inl(' '.join(b[1]))}</p>")
+            text = " ".join(b[1])
+            fm = re.match(r"\*\*Figure (\d+\.\d+)\.\*\*", text)
+            if fm:
+                ctx.anchors["fig:" + fm.group(1)] = "fig-" + fm.group(1)
+                out.append(f'<p class="figcap" id="fig-{fm.group(1)}">{inl(text)}</p>')
+            else:
+                out.append(f"<p>{inl(text)}</p>")
         elif b[0] == "h":
             m = re.match(r"^(\d+\.\d+\.\d+)\s+(.*)$", b[2])
             if b[1] == 3 and m:
@@ -421,7 +427,11 @@ def parse_chapter(path, highlight_py, diagrams):
     ch = int(re.search(r"ch(\d+)", path.name).group(1))
     errors, secs, intro = [], [], None
     cur = None
-    for raw in path.read_text(encoding="utf-8").split("\n"):
+    text = path.read_text(encoding="utf-8")
+    for n, line in enumerate(text.split("\n"), 1):
+        if re.search(r"[\x00-\x08\x0b-\x1f\x7f]", line):
+            errors.append(f"{path.name}:{n}: control character in the source (a mangled backslash escape?)")
+    for raw in text.split("\n"):
         m = re.match(r"^@(intro|sec)\b\s*(.*)$", raw)
         if m:
             if m.group(1) == "intro":
@@ -483,6 +493,46 @@ def resolve(s, anchors, learn_chs, read_secs):
     return re.sub("\x01([^\x03]*)\x03([^\x02]*)\x02", rep, s)
 
 
+PLOT = re.compile(r"\b(plt|sns)\.|matplotlib")
+
+
+def render_figures(chapters, out_dir, errors):
+    """Run the cells of pages that draw figures (with local Python) and save the figures as PNGs,
+    so a page shows each figure before the reader runs anything. Cached by the code that leads up
+    to each figure."""
+    import base64
+    img_dir = out_dir / "img"
+    harness = None
+    for ch, data in chapters.items():
+        for s in data["secs"]:
+            groups = {}
+            for k, c in enumerate(s["cells"]):
+                if c["t"] == "py" and not c["norun"]:
+                    groups.setdefault(("f", k) if c["fresh"] else c["g"], []).append(k)
+            for g, ks in groups.items():
+                if not any(PLOT.search(s["cells"][k]["code"]) for k in ks):
+                    continue
+                names, prefix = {}, ""
+                for k in ks:
+                    prefix += s["cells"][k]["code"] + "\n#--\n"
+                    names[k] = hashlib.md5(prefix.encode()).hexdigest()[:12] + ".png"
+                todo = [k for k in ks if PLOT.search(s["cells"][k]["code"]) and not (img_dir / names[k]).exists()]
+                if todo:
+                    if harness is None:
+                        harness = {}
+                        exec((out_dir.parent.parent / "assets" / "harness.py").read_text(), harness)
+                    res = json.loads(harness["_cells"](json.dumps([s["cells"][k]["code"] for k in ks]), f"build:{s['id']}#{g}", True))
+                    img_dir.mkdir(parents=True, exist_ok=True)
+                    for k, r in zip(ks, res):
+                        if r["err"]:
+                            errors.append(f"read: {s['id']} cell {k} raised while drawing figures: {r['err']}")
+                        if r["imgs"] and k in todo:
+                            (img_dir / names[k]).write_bytes(base64.b64decode(r["imgs"][0]))
+                for k in ks:
+                    if (img_dir / names[k]).exists():
+                        s["cells"][k]["img"] = f"data/read/img/{names[k]}"
+
+
 def build(content, out_dir, learn_chs, highlight_py, diagrams):
     chapters, anchors, errors = {}, {}, []
     for path in sorted((content / "read").glob("ch*.txt"), key=lambda p: int(re.search(r"\d+", p.name).group())):
@@ -494,6 +544,7 @@ def build(content, out_dir, learn_chs, highlight_py, diagrams):
         errors += [f"read/{e}" for e in errs]
         chapters[ch] = data
         anchors.update(anc)
+    render_figures(chapters, out_dir, errors)
     read_secs = {s["id"] for d in chapters.values() for s in d["secs"]}
     toc, vers = {}, {}
     out_dir.mkdir(parents=True, exist_ok=True)

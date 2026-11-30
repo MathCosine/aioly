@@ -3,6 +3,9 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 importScripts(PYODIDE + "pyodide.js");
 
 let booting = null;
+// pure-Python packages that Pyodide does not bundle: installed from wheels served with the site
+const WHEELS = { seaborn: "wheels/seaborn-0.13.2-py3-none-any.whl" };
+const FROM_PYPI = new Set(Object.keys(WHEELS));
 const loaded = new Set();
 
 async function boot() {
@@ -24,7 +27,15 @@ self.onmessage = async (e) => {
     const need = (packages || []).filter((p) => !loaded.has(p));
     if (need.length) {
       postMessage({ id, status: "packages", detail: need.join(", ") });
-      await py.loadPackage(need);
+      const fromPyPI = need.filter((p) => FROM_PYPI.has(p));
+      const bundled = need.filter((p) => !FROM_PYPI.has(p));
+      if (bundled.length) await py.loadPackage(bundled);
+      if (fromPyPI.length) {
+        await py.loadPackage("micropip");
+        const mp = py.pyimport("micropip");
+        await mp.install(fromPyPI.map((p) => new URL(WHEELS[p], self.location.href).href));
+        mp.destroy();
+      }
       need.forEach((p) => loaded.add(p));
     }
     py.setStdout({ batched: (s) => { if (out.length < 20000) out += s + "\n"; } });

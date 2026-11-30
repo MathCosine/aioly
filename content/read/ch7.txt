@@ -1,0 +1,635 @@
+@intro
+:::start
+**Before you start.** Chapters 3 and 4, and single-variable derivatives (§A.4).
+
+**In this chapter you will**
+- compute gradients, Jacobians and Hessians;
+- apply the multivariable chain rule, the core of backpropagation;
+- derive matrix gradients with the differential method, and check gradients numerically.
+:::
+
+Training a model means adjusting its parameters to make a loss smaller, and the tool that says which way to adjust them is the derivative. Models have thousands or billions of parameters, so we need derivatives of functions of many variables, organized as vectors and matrices. This chapter builds that machinery: gradients, Jacobians, the multivariable chain rule (which is all that backpropagation is), a toolkit of matrix-calculus identities, Hessians, and numerical gradient checking.
+
+@sec 7.1 Derivatives as linear approximations
+For $f : \mathbb{R} \to \mathbb{R}$, the derivative $f'(x) = \lim_{h\to 0}\frac{f(x+h) - f(x)}{h}$ is the slope of the best linear approximation near $x$:
+$$f(x + h) = f(x) + f'(x)\,h + o(h),$$
+where $o(h)$ denotes an error that shrinks faster than $h$. This "best linear approximation" viewpoint is the one that generalizes to many variables. If $f$ is twice differentiable, Taylor's theorem adds a quadratic term: $f(x + h) = f(x) + f'(x)h + \frac12f''(x)h^2 + o(h^2)$.
+
+```widget tangent
+{"f": "sin", "x": 1,
+ "caption": "The tangent line is the best linear approximation; the secant through x and x + h tends to it as h shrinks. Its slope is the finite difference of §7.6."}
+```
+
+The chain rule says $(g\circ f)'(x) = g'(f(x))\,f'(x)$: the linear approximation of a composition is the composition (product) of the linear approximations.
+
+| $f(x)$ | $f'(x)$ | $f(x)$ | $f'(x)$ |
+|---|---|---|---|
+| $x^n$ | $nx^{n-1}$ | $\sigma(x) = \frac{1}{1 + e^{-x}}$ | $\sigma(x)\left(1 - \sigma(x)\right)$ |
+| $e^x$ | $e^x$ | $\tanh x$ | $1 - \tanh^2x$ |
+| $\ln x$ | $1/x$ | $\operatorname{ReLU}(x) = \max(x, 0)$ | 1 if $x > 0$, 0 if $x < 0$ |
+| $\ln(1 + e^x)$ | $\sigma(x)$ | $\vert x\vert$ | $\operatorname{sign}(x)$ for $x \ne 0$ |
+
+:::proposition 7.1
+The logistic sigmoid $\sigma(x) = 1/(1 + e^{-x})$ satisfies $\sigma' = \sigma(1 - \sigma)$ and $\sigma(-x) = 1 - \sigma(x)$.
+:::
+
+:::proof
+By the chain rule, $\sigma'(x) = \frac{e^{-x}}{(1 + e^{-x})^2} = \frac{1}{1 + e^{-x}}\cdot\frac{e^{-x}}{1 + e^{-x}}$, and $\frac{e^{-x}}{1 + e^{-x}} = 1 - \frac{1}{1 + e^{-x}} = 1 - \sigma(x)$. Also $\sigma(-x) = \frac{1}{1 + e^x} = \frac{e^{-x}}{e^{-x} + 1} = 1 - \sigma(x)$.
+:::
+
+Expressing a derivative through the function's own value is convenient in backpropagation: the forward pass has already computed $\sigma(x)$, so $\sigma'(x)$ costs one multiplication. ReLU is not differentiable at 0; in practice libraries use the value 0 there, and since landing exactly on 0 is rare, this causes no trouble.
+
+:::check
+What is $\sigma'(0)$?
+?num 0.25
+---
+$\sigma(0) = \frac12$, so $\sigma'(0) = \frac12\cdot\frac12 = \frac14$, the steepest slope of the sigmoid.
+:::
+
+@sec 7.2 Partial derivatives and the gradient
+:::definition 7.2 Partial derivative and gradient
+For $f : \mathbb{R}^n \to \mathbb{R}$, the **partial derivative** $\frac{\partial f}{\partial x_i}$ is the derivative of $f$ with respect to $x_i$ with all other variables held fixed. The **gradient** is the column vector of all partial derivatives:
+$$\nabla f(\mathbf{x}) = \begin{bmatrix} \partial f/\partial x_1 \\ \vdots \\ \partial f/\partial x_n \end{bmatrix} \in \mathbb{R}^n.$$
+:::
+
+:::example 7.3
+Find the gradient of $f(x, y) = x^2y + \sin y$, and evaluate it at $(1, 0)$.
+--- solution
+Treating $y$ as a constant, $\partial f/\partial x = 2xy$; treating $x$ as a constant, $\partial f/\partial y = x^2 + \cos y$. So $\nabla f(x, y) = (2xy, x^2 + \cos y)$, and $\nabla f(1, 0) = (0, 2)$.
+:::
+
+When $f$ is *differentiable* (which holds, for example, whenever all partial derivatives exist and are continuous), the gradient gives the best linear approximation:
+$$f(\mathbf{x} + \mathbf{h}) = f(\mathbf{x}) + \nabla f(\mathbf{x})^\top\mathbf{h} + o(\|\mathbf{h}\|). \tag{7.1}$$
+
+:::theorem 7.4 Directional derivatives and steepest ascent
+Let $f$ be differentiable at $\mathbf{x}$, and let $\mathbf{u}$ be a unit vector. The rate of change of $f$ in direction $\mathbf{u}$ is
+$$D_{\mathbf{u}}f(\mathbf{x}) := \lim_{t\to 0}\frac{f(\mathbf{x} + t\mathbf{u}) - f(\mathbf{x})}{t} = \nabla f(\mathbf{x})\cdot\mathbf{u}.$$
+Consequently, if $\nabla f(\mathbf{x}) \ne \mathbf{0}$, $f$ increases fastest in the direction $\nabla f(\mathbf{x})/\|\nabla f(\mathbf{x})\|$, at rate $\|\nabla f(\mathbf{x})\|$, and decreases fastest in the opposite direction.
+:::
+
+:::proof
+Put $\mathbf{h} = t\mathbf{u}$ in (7.1): $f(\mathbf{x} + t\mathbf{u}) - f(\mathbf{x}) = t\,\nabla f(\mathbf{x})\cdot\mathbf{u} + o(t)$; divide by $t$ and let $t \to 0$. By Cauchy–Schwarz, $\nabla f\cdot\mathbf{u} \le \|\nabla f\|\,\|\mathbf{u}\| = \|\nabla f\|$, with equality exactly when $\mathbf{u}$ is the unit vector in the direction of $\nabla f$.
+:::
+
+Drag the point over the contour map and turn the direction $\mathbf{u}$. The gradient (green) always crosses the level curves at right angles.
+
+```widget gradient
+{"f": "bowl", "at": [1, 1], "angle": 53.13, "fs": ["bowl", "ex73", "tilt"],
+ "caption": "Contours of f with the gradient at the handle. The start is Problem 7.2: f = x² + 3y² at (1, 1), with u at angle 53.13°, the direction of (3, 4)."}
+```
+
+:::bigidea Gradient descent
+To make a loss $L(\mathbf{w})$ smaller, take a small step against the gradient: $\mathbf{w} \leftarrow \mathbf{w} - \eta\,\nabla L(\mathbf{w})$, with a *learning rate* $\eta > 0$. By (7.1), $L$ then changes by about $-\eta\|\nabla L\|^2 \le 0$. Nearly every model in this book is trained by some version of this update; Chapter 9 studies when and how fast it converges.
+:::
+
+The gradient is also perpendicular to the level sets $\{\mathbf{x} : f(\mathbf{x}) = c\}$: along a level set $f$ is constant, so its directional derivative along any tangent direction is 0, that is, $\nabla f\cdot\mathbf{u} = 0$.
+
+:::tip
+The gradient of a scalar with respect to a vector has the same shape as that vector, and in general the gradient with respect to any array has the same shape as the array. Checking shapes catches a large fraction of errors in gradient derivations.
+:::
+
+:::check
+For $f(x, y) = 3x - 4y + 7$, what is the largest possible directional derivative at any point?
+?num 5
+---
+$\nabla f = (3, -4)$ everywhere, so the maximum rate of increase is $\|\nabla f\| = 5$, in the direction $(3, -4)/5$.
+:::
+
+@sec 7.3 Jacobians and the chain rule
+:::definition 7.5 Jacobian
+For $\mathbf{f} : \mathbb{R}^n \to \mathbb{R}^m$ with components $f_1, \ldots, f_m$, the **Jacobian** at $\mathbf{x}$ is the $m\times n$ matrix of partial derivatives
+$$J_{\mathbf{f}}(\mathbf{x}) = \left[\frac{\partial f_i}{\partial x_j}\right]_{i,j} = \begin{bmatrix} \nabla f_1(\mathbf{x})^\top \\ \vdots \\ \nabla f_m(\mathbf{x})^\top \end{bmatrix}.$$
+Row $i$ is the gradient of output $i$; column $j$ records how all outputs respond to input $j$. The linear approximation is $\mathbf{f}(\mathbf{x} + \mathbf{h}) \approx \mathbf{f}(\mathbf{x}) + J_{\mathbf{f}}(\mathbf{x})\mathbf{h}$. For scalar $f$ ($m = 1$), $J_f = \nabla f^\top$.
+:::
+
+:::example 7.6 Two Jacobians every network uses
+Find the Jacobians of (a) an affine map $\mathbf{f}(\mathbf{x}) = W\mathbf{x} + \mathbf{b}$ and (b) an elementwise function $\mathbf{f}(\mathbf{z}) = (\phi(z_1), \ldots, \phi(z_n))$.
+--- solution
+(a) $f_i = \sum_jw_{ij}x_j + b_i$, so $\partial f_i/\partial x_j = w_{ij}$ and $J_{\mathbf{f}} = W$. The best linear approximation of an affine map is its own linear part.
+
+(b) For an elementwise function, such as ReLU or sigmoid applied to a vector, output $i$ depends only on input $i$, so $J_{\mathbf{f}} = \operatorname{diag}\left(\phi'(z_1), \ldots, \phi'(z_n)\right)$.
+:::
+
+:::theorem 7.7 Multivariable chain rule
+If $\mathbf{f} : \mathbb{R}^n \to \mathbb{R}^m$ is differentiable at $\mathbf{x}$ and $\mathbf{g} : \mathbb{R}^m \to \mathbb{R}^p$ is differentiable at $\mathbf{f}(\mathbf{x})$, then
+$$J_{\mathbf{g}\circ\mathbf{f}}(\mathbf{x}) = J_{\mathbf{g}}\left(\mathbf{f}(\mathbf{x})\right)J_{\mathbf{f}}(\mathbf{x}).$$
+In particular, for a scalar function $L(\mathbf{y})$ of $\mathbf{y} = \mathbf{f}(\mathbf{x})$,
+$$\nabla_{\mathbf{x}}L = J_{\mathbf{f}}(\mathbf{x})^\top\nabla_{\mathbf{y}}L. \tag{7.2}$$
+:::
+
+:::proof
+*Idea.* Composing the linear approximations $\mathbf{f}(\mathbf{x} + \mathbf{h}) \approx \mathbf{f}(\mathbf{x}) + J_{\mathbf{f}}\mathbf{h}$ and $\mathbf{g}(\mathbf{y} + \mathbf{k}) \approx \mathbf{g}(\mathbf{y}) + J_{\mathbf{g}}\mathbf{k}$ gives $\mathbf{g}(\mathbf{f}(\mathbf{x} + \mathbf{h})) \approx \mathbf{g}(\mathbf{f}(\mathbf{x})) + J_{\mathbf{g}}J_{\mathbf{f}}\mathbf{h}$, and the error terms can be shown to remain $o(\|\mathbf{h}\|)$. Composition of linear maps is matrix multiplication (Theorem 3.48). The scalar case: $J_{L\circ\mathbf{f}} = \nabla_{\mathbf{y}}L^\top J_{\mathbf{f}}$; transpose both sides. In coordinates, (7.2) reads $\frac{\partial L}{\partial x_j} = \sum_i\frac{\partial L}{\partial y_i}\frac{\partial y_i}{\partial x_j}$: add up the effect of $x_j$ through every intermediate $y_i$.
+:::
+
+:::example 7.8 Least squares by the chain rule
+Find the gradient of $L(\mathbf{w}) = \frac12\|X\mathbf{w} - \mathbf{y}\|^2$.
+--- solution
+Introduce the residual $\mathbf{r} = X\mathbf{w} - \mathbf{y}$, so $L = \frac12\|\mathbf{r}\|^2$. Then $\nabla_{\mathbf{r}}L = \mathbf{r}$, and the Jacobian of $\mathbf{r}$ with respect to $\mathbf{w}$ is $X$ (Example 7.6(a)). By (7.2),
+$$\nabla_{\mathbf{w}}L = X^\top\mathbf{r} = X^\top(X\mathbf{w} - \mathbf{y}).$$
+Setting this to $\mathbf{0}$ gives $X^\top X\mathbf{w} = X^\top\mathbf{y}$, the normal equations of Theorem 4.37, now derived with calculus.
+:::
+
+:::example 7.9 One neuron
+A neuron with weights $\mathbf{w}$, bias $b$ and sigmoid activation predicts $\hat y = \sigma(z)$ with $z = \mathbf{w}\cdot\mathbf{x} + b$. Find the gradients of the loss $L = \frac12(\hat y - t)^2$ for a target $t$.
+--- solution
+The chain rule through $z$ gives
+$$\frac{\partial L}{\partial\mathbf{w}} = \underbrace{(\hat y - t)}_{\partial L/\partial\hat y}\underbrace{\sigma(z)(1 - \sigma(z))}_{\partial\hat y/\partial z}\underbrace{\mathbf{x}}_{\partial z/\partial\mathbf{w}}, \qquad \frac{\partial L}{\partial b} = (\hat y - t)\,\sigma(z)(1 - \sigma(z)).$$
+:::
+
+Check Example 7.9 numerically by nudging each weight a little:
+
+```python
+import numpy as np
+sigma = lambda z: 1 / (1 + np.exp(-z))
+x, t, w, b = np.array([1.0, -2.0, 0.5]), 1.0, np.array([0.3, 0.1, -0.4]), 0.2
+L = lambda w, b: 0.5 * (sigma(w @ x + b) - t) ** 2
+yhat = sigma(w @ x + b)
+grad_w = (yhat - t) * yhat * (1 - yhat) * x       # Example 7.9
+h = 1e-6
+numeric = [(L(w + h * e, b) - L(w - h * e, b)) / (2 * h) for e in np.eye(3)]
+print(np.round(grad_w, 6), np.round(numeric, 6))
+```
+```output
+[-0.118459  0.236918 -0.059229] [-0.118459  0.236918 -0.059229]
+```
+
+:::bigidea Backpropagation is the chain rule
+A neural network is a composition $L = \ell\circ\mathbf{f}_K\circ\cdots\circ\mathbf{f}_1$. By Theorem 7.7, $\nabla_{\mathbf{x}}L = J_1^\top J_2^\top\cdots J_K^\top\nabla\ell$. Evaluating this product from the right, starting with the gradient of the loss and multiplying by one transposed Jacobian per layer, needs only matrix–vector products and never forms a full Jacobian product. That right-to-left evaluation is *backpropagation* (Chapter 15). It is efficient because the loss is a single number, so every intermediate quantity is a vector.
+:::
+
+:::check
+$\mathbf{f}(\mathbf{x}) = W\mathbf{x}$ with $W = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$, and $L(\mathbf{y}) = y_1 + y_2^2$. At $\mathbf{x} = (1, 1)$, what is $\partial L/\partial x_2$?
+?num 20
+---
+$\mathbf{y} = W\mathbf{x} = (3, 3)$ and $\nabla_{\mathbf{y}}L = (1, 2y_2) = (1, 6)$. By (7.2), $\nabla_{\mathbf{x}}L = W^\top(1, 6) = (1, 2 + 18) = (1, 20)$.
+:::
+
+@sec 7.4 A matrix-calculus toolkit
+:::proposition 7.10 Basic vector gradients
+For $\mathbf{a}, \mathbf{x} \in \mathbb{R}^n$, $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{m\times n}$ and $\mathbf{b} \in \mathbb{R}^m$:
+$$\nabla_{\mathbf{x}}(\mathbf{a}^\top\mathbf{x}) = \mathbf{a}, \qquad \nabla_{\mathbf{x}}(\mathbf{x}^\top A\mathbf{x}) = (A + A^\top)\mathbf{x},$$
+$$\nabla_{\mathbf{x}}\|\mathbf{x}\|^2 = 2\mathbf{x}, \qquad \nabla_{\mathbf{x}}\|B\mathbf{x} - \mathbf{b}\|^2 = 2B^\top(B\mathbf{x} - \mathbf{b}).$$
+If $A$ is symmetric, the second formula becomes $2A\mathbf{x}$, the analogue of $\frac{d}{dx}ax^2 = 2ax$.
+:::
+
+:::proof
+$\partial\left(\sum_ia_ix_i\right)/\partial x_k = a_k$. For the quadratic form, $\mathbf{x}^\top A\mathbf{x} = \sum_{i,j}a_{ij}x_ix_j$; differentiating with respect to $x_k$ picks up the terms with $i = k$ and with $j = k$: $\sum_ja_{kj}x_j + \sum_ia_{ik}x_i = (A\mathbf{x})_k + (A^\top\mathbf{x})_k$. The third is the second with $A = I$. The fourth is Example 7.8 without the factor $\frac12$.
+:::
+
+**Gradients with respect to matrices.** For a scalar function $f(W)$ of a matrix $W \in \mathbb{R}^{m\times n}$, the gradient $\nabla_Wf$ is the $m\times n$ matrix with entries $\partial f/\partial w_{ij}$. The cleanest way to compute such gradients is the *differential method*.
+
+:::theorem 7.11 Differential method
+Suppose that, for every small change $dW$,
+$$f(W + dW) = f(W) + \operatorname{tr}(G^\top dW) + o(\|dW\|_F)$$
+for some matrix $G$ of the same shape as $W$. Then $\nabla_Wf = G$.
+:::
+
+:::proof
+$\operatorname{tr}(G^\top dW) = \sum_{i,j}g_{ij}\,dw_{ij} = \langle G, dW\rangle_F$ (Proposition 3.44). Comparing with the linear approximation $f(W + dW) \approx f(W) + \sum_{i,j}\frac{\partial f}{\partial w_{ij}}dw_{ij}$, entry by entry, gives $g_{ij} = \partial f/\partial w_{ij}$.
+:::
+
+To use it: expand $f(W + dW)$, keep only the terms that are linear in $dW$, and use the cyclic property of the trace to move $dW$ to the right, in the form $\operatorname{tr}(G^\top dW)$.
+
+:::example 7.12
+Find (a) $\nabla_W\,\mathbf{a}^\top W\mathbf{b}$ and (b) $\nabla_W\|XW - Y\|_F^2$.
+--- solution
+(a) $f(W + dW) - f(W) = \mathbf{a}^\top dW\,\mathbf{b} = \operatorname{tr}(\mathbf{a}^\top dW\,\mathbf{b}) = \operatorname{tr}(\mathbf{b}\mathbf{a}^\top dW)$, so $G^\top = \mathbf{b}\mathbf{a}^\top$ and $\nabla_Wf = \mathbf{a}\mathbf{b}^\top$.
+
+(b) $f(W) = \|XW - Y\|_F^2 = \operatorname{tr}\left((XW - Y)^\top(XW - Y)\right)$, the squared error of a linear model with several outputs. With $R = XW - Y$, the change is $X\,dW$, so
+$$f(W + dW) = \operatorname{tr}\left((R + X\,dW)^\top(R + X\,dW)\right) = f(W) + 2\operatorname{tr}(R^\top X\,dW) + O(\|dW\|^2),$$
+using $\operatorname{tr}(M^\top) = \operatorname{tr}(M)$ to combine the two cross terms. So $G^\top = 2R^\top X$ and $\nabla_Wf = 2X^\top(XW - Y)$, the matrix version of Proposition 7.10.
+:::
+
+**Softmax and cross-entropy.** Classification models turn a vector of scores $\mathbf{z} \in \mathbb{R}^k$ into probabilities with the **softmax** function,
+$$\operatorname{softmax}(\mathbf{z})_i = p_i = \frac{e^{z_i}}{\sum_je^{z_j}},$$
+and are trained with the **cross-entropy** loss $\ell = -\log p_c$ for the correct class $c$.
+
+:::proposition 7.13 Softmax derivatives
+Let $\operatorname{LSE}(\mathbf{z}) = \log\sum_je^{z_j}$ ("log-sum-exp") and $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$. Then:
+
+- (a) $\nabla\operatorname{LSE}(\mathbf{z}) = \mathbf{p}$;
+- (b) the Jacobian of the softmax is $J = \operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$, that is, $\partial p_i/\partial z_j = p_i(\delta_{ij} - p_j)$;
+- (c) for the cross-entropy $\ell = -\log p_c$ with one-hot label $\mathbf{y} = \mathbf{e}_c$, $\nabla_{\mathbf{z}}\ell = \mathbf{p} - \mathbf{y}$.
+:::
+
+:::proof
+(a) $\partial\operatorname{LSE}/\partial z_i = e^{z_i}/\sum_je^{z_j} = p_i$. (b) Since $\log p_i = z_i - \operatorname{LSE}(\mathbf{z})$, differentiating gives $\frac{1}{p_i}\frac{\partial p_i}{\partial z_j} = \delta_{ij} - p_j$ by (a). (c) $\ell = -z_c + \operatorname{LSE}(\mathbf{z})$, so $\partial\ell/\partial z_j = -\delta_{cj} + p_j$.
+:::
+
+Part (c) is one of the most important formulas in machine learning: the gradient of softmax-plus-cross-entropy with respect to the scores is simply *prediction minus truth*.
+
+```widget softmax
+{"z": [2, 1, 0.1], "c": 0,
+ "caption": "Softmax probabilities (top) and the cross-entropy gradient p − y (bottom). Move the scores, change the correct class, or the temperature."}
+```
+
+:::pitfall Overflow in softmax
+$e^{1000}$ overflows to infinity in floating point, so the formula as written returns `nan` for large scores. Since $\operatorname{softmax}(\mathbf{z} - c\mathbf{1}) = \operatorname{softmax}(\mathbf{z})$ for any constant $c$ (the factor $e^{-c}$ cancels), always subtract $\max_iz_i$ first:
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+
+def softmax(z):
+    z = z - np.max(z)        # shift for numerical stability (does not change the result)
+    e = np.exp(z)
+    return e / e.sum()
+
+print(softmax(np.array([1000., 1001., 1002.])))
+```
+```output
+[0.09   0.2447 0.6652]
+```
+
+The same trick, $\operatorname{LSE}(\mathbf{z}) = m + \log\sum_je^{z_j - m}$ with $m = \max_jz_j$, computes log-sum-exp safely.
+:::
+
+Remove the line `z = z - np.max(z)` and run the cell again to see the overflow.
+
+:::check
+For scores $\mathbf{z} = (\ln 3, 0, 0)$ and correct class 1, what is $\partial\ell/\partial z_1$?
+?num -0.4
+---
+$\mathbf{p} = (3, 1, 1)/5 = (0.6, 0.2, 0.2)$, so $\partial\ell/\partial z_1 = p_1 - 1 = -0.4$.
+:::
+
+@sec 7.5 Second derivatives and the Hessian
+:::definition 7.14 Hessian
+The **Hessian** of $f : \mathbb{R}^n \to \mathbb{R}$ is the $n\times n$ matrix of second partial derivatives, $\left(\nabla^2f(\mathbf{x})\right)_{ij} = \frac{\partial^2f}{\partial x_i\partial x_j}$; it is the Jacobian of the gradient. If the second partials are continuous, the order of differentiation does not matter (*Clairaut's theorem*), so the Hessian is symmetric.
+:::
+
+The second-order Taylor expansion of $f$ near $\mathbf{x}$ is
+$$f(\mathbf{x} + \mathbf{h}) = f(\mathbf{x}) + \nabla f(\mathbf{x})^\top\mathbf{h} + \tfrac12\mathbf{h}^\top\nabla^2f(\mathbf{x})\,\mathbf{h} + o(\|\mathbf{h}\|^2). \tag{7.3}$$
+For a quadratic $f(\mathbf{x}) = \frac12\mathbf{x}^\top A\mathbf{x} + \mathbf{b}^\top\mathbf{x} + c$ with $A$ symmetric, $\nabla f = A\mathbf{x} + \mathbf{b}$ and $\nabla^2f = A$, and (7.3) holds exactly.
+
+:::theorem 7.15 Second-derivative test
+Let $\nabla f(\mathbf{x}^*) = \mathbf{0}$ (a *critical point*) and let $H = \nabla^2f(\mathbf{x}^*)$ have continuous entries near $\mathbf{x}^*$.
+
+- If $H \succ 0$ (all eigenvalues positive), $\mathbf{x}^*$ is a strict local minimum.
+- If $H \prec 0$ (all eigenvalues negative), $\mathbf{x}^*$ is a strict local maximum.
+- If $H$ has eigenvalues of both signs, $\mathbf{x}^*$ is a saddle point.
+- If $H$ is only semidefinite, the test is inconclusive.
+:::
+
+:::proof
+*Idea.* At a critical point, (7.3) gives $f(\mathbf{x}^* + \mathbf{h}) - f(\mathbf{x}^*) \approx \frac12\mathbf{h}^\top H\mathbf{h}$. If $H \succ 0$, this is at least $\frac12\lambda_{\min}\|\mathbf{h}\|^2 > 0$ by Theorem 6.15, which dominates the error term for small $\mathbf{h}$. If $H$ has a negative eigenvalue, moving along its eigenvector decreases $f$, and moving along an eigenvector with positive eigenvalue increases it.
+:::
+
+:::example 7.16
+Classify the critical point at the origin of (a) $f(x, y) = x^2 + xy + y^2$ and (b) $f(x, y) = x^2 - y^2$.
+--- solution
+(a) $\nabla f = (2x + y, x + 2y)$, which vanishes only at $\mathbf{0}$, and $\nabla^2f = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with eigenvalues 1 and 3 (Example 6.2). So $\mathbf{0}$ is a minimum.
+
+(b) $f$ has a critical point at $\mathbf{0}$ with Hessian $\operatorname{diag}(2, -2)$: a saddle. It is a minimum along the $x$-axis and a maximum along the $y$-axis.
+:::
+
+Drag the point onto each critical point (where the gradient arrow vanishes) and read the Hessian's eigenvalues:
+
+```widget gradient
+{"f": "sad", "at": [0.5, 1], "angle": 0, "fs": ["tilt", "sad", "cub"],
+ "caption": "Critical points and the second-derivative test. The third function is Problem 7.7: one minimum and one saddle."}
+```
+
+:::remark 7.17
+The Hessian of $L(\mathbf{w}) = \frac12\|X\mathbf{w} - \mathbf{y}\|^2$ is $X^\top X$, which is PSD at every point (it is a Gram matrix). A function whose Hessian is PSD everywhere is *convex*, so every critical point is a global minimum. This is why least squares has no bad local minima, and it is the starting point of Chapter 9. In high-dimensional deep learning, by contrast, most critical points are saddle points.
+:::
+
+:::check
+$f(x, y) = x^2 + 4xy + y^2$ has a critical point at the origin. Its Hessian has eigenvalues $a > b$. What is $a + b$?
+?num 4
+---
+$\nabla^2f = \begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}$, with trace 4 (so $a + b = 4$) and determinant $-12$: the eigenvalues are 6 and $-2$, so the origin is a saddle.
+:::
+
+@sec 7.6 Checking gradients numerically
+Hand-derived gradients are easy to get wrong, and a wrong gradient often still lets training run, just badly. *Always check a new gradient against a numerical approximation.*
+
+:::proposition 7.18 Finite differences
+For smooth $f : \mathbb{R} \to \mathbb{R}$,
+$$\frac{f(x + h) - f(x)}{h} = f'(x) + O(h), \qquad \frac{f(x + h) - f(x - h)}{2h} = f'(x) + O(h^2).$$
+:::
+
+:::proof
+By Taylor, $f(x \pm h) = f(x) \pm f'(x)h + \frac12f''(x)h^2 \pm \frac16f'''(x)h^3 + O(h^4)$. Then $\frac{f(x+h) - f(x)}{h} = f'(x) + \frac12f''(x)h + O(h^2)$. In the central difference, the even-order terms cancel: $\frac{f(x+h) - f(x-h)}{2h} = f'(x) + \frac16f'''(x)h^2 + O(h^4)$.
+:::
+
+```python
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+f, df, x0 = np.sin, np.cos, 1.0
+for h in [1e-1, 1e-3, 1e-5, 1e-8, 1e-11]:
+    fwd = (f(x0 + h) - f(x0)) / h
+    ctr = (f(x0 + h) - f(x0 - h)) / (2 * h)
+    print(f"h={h:.0e}   forward error {abs(fwd - df(x0)):.1e}   central error {abs(ctr - df(x0)):.1e}")
+```
+```output
+h=1e-01   forward error 4.3e-02   central error 9.0e-04
+h=1e-03   forward error 4.2e-04   central error 9.0e-08
+h=1e-05   forward error 4.2e-06   central error 1.1e-11
+h=1e-08   forward error 3.0e-09   central error 2.6e-09
+h=1e-11   forward error 1.2e-06   central error 1.2e-06
+```
+
+Each factor of 100 in $h$ shrinks the forward error by 100 and the central error by $10^4$, as predicted. But for very small $h$ the error grows again: $f(x + h)$ and $f(x - h)$ agree in almost all their digits, and subtracting them loses precision (*cancellation*). A step around $h = 10^{-5}$ is a good default for central differences. The slider $h$ in the figure of §7.1 shows the same thing.
+
+```python
+def numerical_gradient(f, x, h=1e-5):
+    """Central-difference estimate of the gradient of a scalar function f at x."""
+    x = np.asarray(x, dtype=float)
+    grad = np.zeros_like(x)
+    for i in range(x.size):           # works for vectors and matrices alike
+        e = np.zeros_like(x)
+        e.flat[i] = h
+        grad.flat[i] = (f(x + e) - f(x - e)) / (2 * h)
+    return grad
+
+def rel_error(a, b):
+    return np.linalg.norm(a - b) / max(np.linalg.norm(a), np.linalg.norm(b))
+
+rng = np.random.default_rng(0)
+X, y, w = rng.normal(size=(20, 3)), rng.normal(size=20), rng.normal(size=3)
+loss = lambda w: 0.5 * np.sum((X @ w - y) ** 2)
+grad = X.T @ (X @ w - y)                       # the least-squares gradient
+print(grad)
+print(numerical_gradient(loss, w))
+print(f"{rel_error(grad, numerical_gradient(loss, w)):.1e}")
+```
+```output
+[-5.8494 -8.8227  1.0524]
+[-5.8494 -8.8227  1.0524]
+1.1e-11
+```
+
+A relative error around $10^{-7}$ or smaller means the analytic gradient is almost certainly right; an error near 1 means it is wrong. The same check confirms Proposition 7.13: with $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$, `rel_error(numerical_gradient(logsumexp, z), p)` is about $3\times 10^{-11}$ for $\mathbf{z} = (1, 2, 0.5)$. Try it:
+
+```python nocheck
+def logsumexp(z):
+    m = np.max(z)
+    return m + np.log(np.sum(np.exp(z - m)))
+
+z = np.array([1.0, 2.0, 0.5])
+p = np.exp(z - z.max()) / np.exp(z - z.max()).sum()
+print(f"{rel_error(numerical_gradient(logsumexp, z), p):.0e}")
+```
+
+:::tip
+Gradient checking costs two function evaluations per parameter, so use it on small test inputs, never inside a training loop. In the contest, a numerical check is a quick way to confirm a hand-derived gradient before you build on it.
+:::
+
+@sec 7.7 Things to Remember
+The main ideas of this chapter, for quick review.
+
+:::remember
+- The gradient collects the partial derivatives, has the shape of the variable, and points in the direction of steepest increase.
+- The chain rule multiplies Jacobians, and for a scalar loss $\nabla_{\mathbf{x}}L = J^\top\nabla_{\mathbf{y}}L$; this is backpropagation.
+- Key identities are $\nabla(\mathbf{a}^\top\mathbf{x}) = \mathbf{a}$, $\nabla(\mathbf{x}^\top A\mathbf{x}) = (A + A^\top)\mathbf{x}$ and $\nabla\|A\mathbf{x} - \mathbf{b}\|^2 = 2A^\top(A\mathbf{x} - \mathbf{b})$.
+- If a small change $dW$ changes $f$ by $\operatorname{tr}(G^\top dW)$, then $\nabla_Wf = G$.
+- The sigmoid satisfies $\sigma' = \sigma(1 - \sigma)$, and softmax followed by cross-entropy has gradient $\mathbf{p} - \mathbf{y}$.
+- At a critical point, a positive definite Hessian means a minimum and an indefinite one a saddle; always check hand-derived gradients with central differences.
+:::
+
+@sec 7.8 Check Your Understanding
+Answer each question before you look at the explanation. If you miss one, reread the section it comes from before attempting the problems.
+
+:::quiz 7.1
+The derivative of the sigmoid $\sigma(x) = 1/(1 + e^{-x})$ is:
+- [ ] $\sigma(x)^2$
+- [x] $\sigma(x)(1 - \sigma(x))$
+- [ ] $1 - \sigma(x)^2$
+- [ ] $e^{-x}$
+---
+It is expressed through $\sigma$ itself, which is convenient in backpropagation.
+:::
+
+:::quiz 7.2
+At a point where $\nabla f \ne \mathbf{0}$, $f$ increases fastest in the direction of:
+- [ ] $-\nabla f$
+- [x] $\nabla f$
+- [ ] any direction orthogonal to $\nabla f$
+- [ ] $\mathbf{e}_1$
+---
+$D_{\mathbf{u}}f = \nabla f\cdot\mathbf{u}$ is maximized by Cauchy–Schwarz when $\mathbf{u} \parallel \nabla f$.
+:::
+
+:::quiz 7.3
+For a general (not necessarily symmetric) $A$, $\nabla_{\mathbf{x}}(\mathbf{x}^\top A\mathbf{x})$ is:
+- [ ] $2A\mathbf{x}$
+- [x] $(A + A^\top)\mathbf{x}$
+- [ ] $A^\top\mathbf{x}$
+- [ ] $\mathbf{x}^\top A$
+---
+It reduces to $2A\mathbf{x}$ only when $A$ is symmetric.
+:::
+
+:::quiz 7.4
+The Jacobian of $\mathbf{f}(\mathbf{x}) = W\mathbf{x} + \mathbf{b}$ is:
+- [ ] $W^\top$
+- [x] $W$
+- [ ] $\mathbf{b}$
+- [ ] $I$
+---
+$\partial f_i/\partial x_j = w_{ij}$.
+:::
+
+:::quiz 7.5
+For softmax probabilities $\mathbf{p}$ and one-hot label $\mathbf{y}$, the gradient of the cross-entropy with respect to the scores is:
+- [ ] $\mathbf{y} - \mathbf{p}$
+- [x] $\mathbf{p} - \mathbf{y}$
+- [ ] $\mathbf{p} \odot (1 - \mathbf{p})$
+- [ ] $-\log\mathbf{p}$
+---
+"Prediction minus truth".
+:::
+
+:::quiz 7.6
+A critical point whose Hessian has eigenvalues 3 and $-2$ is:
+- [ ] a local minimum
+- [ ] a local maximum
+- [x] a saddle point
+- [ ] impossible to classify
+---
+The Hessian is indefinite.
+:::
+
+:::quiz 7.7
+The error of the central difference $\frac{f(x+h) - f(x-h)}{2h}$ is of order:
+- [ ] $h$
+- [x] $h^2$
+- [ ] $h^3$
+- [ ] $1/h$
+---
+The even-order Taylor terms cancel.
+:::
+
+:::quiz 7.8
+If $\mathbf{y} = \mathbf{f}(\mathbf{x})$ and $L$ is a scalar function of $\mathbf{y}$, then $\nabla_{\mathbf{x}}L$ equals:
+- [ ] $J_{\mathbf{f}}\nabla_{\mathbf{y}}L$
+- [x] $J_{\mathbf{f}}^\top\nabla_{\mathbf{y}}L$
+- [ ] $\nabla_{\mathbf{y}}L$
+- [ ] $J_{\mathbf{f}}^\top J_{\mathbf{f}}$
+---
+This vector–Jacobian product is the step backpropagation repeats at every layer.
+:::
+
+:::quiz 7.9
+We subtract $\max_iz_i$ before computing a softmax because:
+- [ ] it changes the probabilities to be more accurate
+- [x] it avoids overflow and leaves the result unchanged
+- [ ] it makes the probabilities sum to 1
+- [ ] it is required for differentiability
+---
+The common factor $e^{-\max_iz_i}$ cancels.
+:::
+
+@sec 7.9 Problems
+Write every derivation as you would in a Markdown cell. Each problem has a hint and a full solution.
+
+```python
+import numpy as np
+
+def numerical_gradient(f, x, h=1e-5):
+    x = np.asarray(x, dtype=float)
+    grad = np.zeros_like(x)
+    for i in range(x.size):
+        e = np.zeros_like(x)
+        e.flat[i] = h
+        grad.flat[i] = (f(x + e) - f(x - e)) / (2 * h)
+    return grad
+
+def rel_error(a, b):
+    return np.linalg.norm(a - b) / max(np.linalg.norm(a), np.linalg.norm(b))
+```
+
+:::problem 7.1 1 Warm-up gradients
+Compute the gradient and Hessian of $f(x, y, z) = x\,e^{yz}$, and the gradient of $g(\mathbf{x}) = \|\mathbf{x}\|$ for $\mathbf{x} \ne \mathbf{0}$.
+--- hint
+For $g$, write $\|\mathbf{x}\| = (\mathbf{x}^\top\mathbf{x})^{1/2}$ and use the chain rule with Proposition 7.10.
+--- solution
+$\nabla f = e^{yz}(1, xz, xy)$, and differentiating each component again,
+$$\nabla^2f = e^{yz}\begin{bmatrix} 0 & z & y \\ z & xz^2 & x(1 + yz) \\ y & x(1 + yz) & xy^2 \end{bmatrix},$$
+which is symmetric, as Clairaut's theorem promises. For $g$, the outer function $t \mapsto t^{1/2}$ has derivative $\frac12t^{-1/2}$ and $\nabla(\mathbf{x}^\top\mathbf{x}) = 2\mathbf{x}$, so $\nabla g = \frac12(\mathbf{x}^\top\mathbf{x})^{-1/2}\cdot 2\mathbf{x} = \mathbf{x}/\|\mathbf{x}\|$: the unit vector pointing away from the origin, which is indeed the direction in which the distance from the origin grows fastest.
+:::
+
+:::problem 7.2 2 Steepest ascent
+Let $f(x, y) = x^2 + 3y^2$. At $(1, 1)$, find the direction of steepest ascent and the rate of increase in that direction, and the directional derivative in the direction of $(3, 4)$. Show that the gradient at $(1, 1)$ is perpendicular to the level curve $x^2 + 3y^2 = 4$.
+--- hint
+Normalize $(3, 4)$ before taking the dot product. Parametrize the level curve near $(1, 1)$, or find its tangent direction.
+--- solution
+$\nabla f = (2x, 6y) = (2, 6)$ at $(1, 1)$. Steepest ascent is along $\frac{(2, 6)}{\|(2, 6)\|} = \frac{1}{\sqrt{10}}(1, 3)$, at rate $\|(2, 6)\| = 2\sqrt{10} \approx 6.32$. In the direction $\mathbf{u} = \frac15(3, 4)$, $D_{\mathbf{u}}f = (2, 6)\cdot\frac15(3, 4) = \frac{6 + 24}{5} = 6$, slightly less than the maximum, as it must be. Differentiating $x^2 + 3y^2 = 4$ along the curve gives $2x\,dx + 6y\,dy = 0$, so at $(1, 1)$ the tangent direction is $(3, -1)$; and $(2, 6)\cdot(3, -1) = 0$. (The first figure of §7.2 shows exactly this situation.)
+:::
+
+:::problem 7.3 2 Logistic loss
+For a label $y \in \{-1, +1\}$, features $\mathbf{x}$ and weights $\mathbf{w}$, the *logistic loss* is $\ell(\mathbf{w}) = \log\left(1 + e^{-y\,\mathbf{w}^\top\mathbf{x}}\right)$. Show that $\nabla\ell = -y\,\sigma(-y\,\mathbf{w}^\top\mathbf{x})\,\mathbf{x}$ and $\nabla^2\ell = \sigma(m)(1 - \sigma(m))\,\mathbf{x}\mathbf{x}^\top$ with $m = y\,\mathbf{w}^\top\mathbf{x}$, and conclude that $\nabla^2\ell \succeq 0$.
+--- hint
+Write $\ell = s(-m)$ with $s(t) = \log(1 + e^t)$, whose derivative is $\sigma(t)$; use $y^2 = 1$.
+--- solution
+Let $s(t) = \log(1 + e^t)$, so $s'(t) = \sigma(t)$, and let $m = y\,\mathbf{w}^\top\mathbf{x}$, so $\nabla m = y\mathbf{x}$. Then $\ell = s(-m)$ and
+$$\nabla\ell = s'(-m)(-\nabla m) = -y\,\sigma(-m)\,\mathbf{x}.$$
+Differentiating again, with $\sigma' = \sigma(1 - \sigma)$ and $\nabla(-m) = -y\mathbf{x}$:
+$$\nabla^2\ell = -y\mathbf{x}\,\sigma'(-m)(-y\mathbf{x})^\top = y^2\sigma(-m)\left(1 - \sigma(-m)\right)\mathbf{x}\mathbf{x}^\top = \sigma(m)\left(1 - \sigma(m)\right)\mathbf{x}\mathbf{x}^\top,$$
+using $y^2 = 1$ and $\sigma(-m) = 1 - \sigma(m)$ (Proposition 7.1). The scalar is positive and $\mathbf{v}^\top\mathbf{x}\mathbf{x}^\top\mathbf{v} = (\mathbf{x}\cdot\mathbf{v})^2 \ge 0$, so $\nabla^2\ell \succeq 0$. Summing over examples, the logistic regression loss has a PSD Hessian everywhere: it is convex (Chapters 9 and 11).
+:::
+
+:::problem 7.4 2 Ridge regression
+Let $L(\mathbf{w}) = \|X\mathbf{w} - \mathbf{y}\|^2 + \lambda\|\mathbf{w}\|^2$ with $\lambda > 0$. Find $\nabla L$ and $\nabla^2L$, prove that $X^\top X + \lambda I$ is positive definite (hence invertible) for every $X$, and conclude that $\hat{\mathbf{w}} = (X^\top X + \lambda I)^{-1}X^\top\mathbf{y}$ is the unique minimizer.
+--- hint
+$\mathbf{v}^\top(X^\top X + \lambda I)\mathbf{v} = \|X\mathbf{v}\|^2 + \lambda\|\mathbf{v}\|^2$. Use Theorem 7.15, or better, write $L$ as an exact quadratic.
+--- solution
+By Proposition 7.10, $\nabla L = 2X^\top(X\mathbf{w} - \mathbf{y}) + 2\lambda\mathbf{w}$ and $\nabla^2L = 2(X^\top X + \lambda I)$. For $\mathbf{v} \ne \mathbf{0}$, $\mathbf{v}^\top(X^\top X + \lambda I)\mathbf{v} = \|X\mathbf{v}\|^2 + \lambda\|\mathbf{v}\|^2 \ge \lambda\|\mathbf{v}\|^2 > 0$, so $X^\top X + \lambda I$ is PD and invertible, even when $X^\top X$ is singular (for example when $d > n$). The unique critical point solves $(X^\top X + \lambda I)\mathbf{w} = X^\top\mathbf{y}$. Since $L$ is quadratic, its Taylor expansion (7.3) around $\hat{\mathbf{w}}$ is exact: $L(\hat{\mathbf{w}} + \mathbf{h}) = L(\hat{\mathbf{w}}) + \mathbf{0}^\top\mathbf{h} + \mathbf{h}^\top(X^\top X + \lambda I)\mathbf{h} > L(\hat{\mathbf{w}})$ for every $\mathbf{h} \ne \mathbf{0}$. So $\hat{\mathbf{w}}$ is the unique global minimizer. This is ridge regression (Chapter 10).
+:::
+
+:::problem 7.5 3 The softmax Jacobian
+Let $J = \operatorname{diag}(\mathbf{p}) - \mathbf{p}\mathbf{p}^\top$ with $p_i > 0$ and $\sum_ip_i = 1$. Prove that $J$ is symmetric, that $J\mathbf{1} = \mathbf{0}$, and that $J \succeq 0$. Interpret $\mathbf{v}^\top J\mathbf{v}$ as the variance of a random variable.
+--- hint
+$\mathbf{v}^\top J\mathbf{v} = \sum_ip_iv_i^2 - \left(\sum_ip_iv_i\right)^2$. If a random variable equals $v_i$ with probability $p_i$, what is this?
+--- solution
+$\operatorname{diag}(\mathbf{p})$ and $\mathbf{p}\mathbf{p}^\top$ are symmetric, so $J$ is. $J\mathbf{1} = \mathbf{p} - \mathbf{p}(\mathbf{p}^\top\mathbf{1}) = \mathbf{p} - \mathbf{p} = \mathbf{0}$; this reflects the fact that adding the same constant to every score does not change the softmax. For any $\mathbf{v}$,
+$$\mathbf{v}^\top J\mathbf{v} = \sum_ip_iv_i^2 - \left(\sum_ip_iv_i\right)^2.$$
+If $V$ is a random variable taking the value $v_i$ with probability $p_i$, this is $\mathbb{E}[V^2] - (\mathbb{E}[V])^2 = \operatorname{Var}(V) \ge 0$. So $J \succeq 0$. (Without probability: by Cauchy–Schwarz with the vectors $(\sqrt{p_i})$ and $(\sqrt{p_i}v_i)$, $\left(\sum_ip_iv_i\right)^2 \le \left(\sum_ip_i\right)\left(\sum_ip_iv_i^2\right)$.) Since $J$ is the Hessian of log-sum-exp, this proves that LSE is convex.
+:::
+
+:::problem 7.6 3 Matrix gradients
+Using the differential method, find $\nabla_W\operatorname{tr}(W^\top AW)$ for $W \in \mathbb{R}^{n\times k}$ and $A \in \mathbb{R}^{n\times n}$, and $\nabla_W\frac12\|\sigma(XW) - Y\|_F^2$, where $\sigma$ is applied elementwise.
+--- hint
+For the second, the change in $\sigma(XW)$ is $\sigma'(XW) \odot (X\,dW)$, and $\operatorname{tr}(A^\top(B \odot C)) = \operatorname{tr}((A \odot B)^\top C)$.
+--- solution
+(a) Keeping the terms linear in $dW$: $\operatorname{tr}\left((W + dW)^\top A(W + dW)\right) - \operatorname{tr}(W^\top AW) \approx \operatorname{tr}(dW^\top AW) + \operatorname{tr}(W^\top A\,dW)$. The first term equals its transpose, $\operatorname{tr}(W^\top A^\top dW)$. So the change is $\operatorname{tr}\left(W^\top(A + A^\top)\,dW\right)$, giving $\nabla_W = (A + A^\top)W$, or $2AW$ for symmetric $A$.
+
+(b) Let $Z = XW$, $S = \sigma(Z)$ and $R = S - Y$. Then $dZ = X\,dW$ and $dS = \sigma'(Z) \odot dZ$, and
+$$df = \operatorname{tr}(R^\top dS) = \operatorname{tr}\left(R^\top(\sigma'(Z) \odot X\,dW)\right) = \operatorname{tr}\left((R \odot \sigma'(Z))^\top X\,dW\right),$$
+using $\operatorname{tr}(A^\top(B \odot C)) = \sum_{ij}a_{ij}b_{ij}c_{ij} = \operatorname{tr}((A \odot B)^\top C)$. Hence
+$$\nabla_W = X^\top\left((\sigma(XW) - Y) \odot \sigma'(XW)\right).$$
+This is exactly what backpropagation computes for a one-layer network: the error is multiplied elementwise by the activation's derivative, then passed back through $X^\top$.
+:::
+
+:::problem 7.7 2 Classifying critical points
+Find and classify all critical points of $f(x, y) = x^3 - 3x + y^2$ and of $g(x, y) = x^4 + y^4$. For $g$, explain why Theorem 7.15 is inconclusive and settle the question directly.
+--- hint
+For $g$, the Hessian at $\mathbf{0}$ is the zero matrix; compare $g$ with $g(\mathbf{0})$ directly.
+--- solution
+$\nabla f = (3x^2 - 3, 2y)$ vanishes at $(\pm 1, 0)$, and $\nabla^2f = \operatorname{diag}(6x, 2)$. At $(1, 0)$ the Hessian is $\operatorname{diag}(6, 2) \succ 0$: a strict local minimum, with $f = -2$. (It is not global, since $f \to -\infty$ as $x \to -\infty$.) At $(-1, 0)$ it is $\operatorname{diag}(-6, 2)$, which is indefinite: a saddle point.
+
+$\nabla g = (4x^3, 4y^3)$ vanishes only at $\mathbf{0}$, where $\nabla^2g = \operatorname{diag}(12x^2, 12y^2)$ is the zero matrix, which is semidefinite, so the test says nothing. Directly, $g(x, y) = x^4 + y^4 > 0 = g(\mathbf{0})$ for $(x, y) \ne \mathbf{0}$, so $\mathbf{0}$ is a strict global minimum. (The function $x^4 - y^4$ has the same zero Hessian at $\mathbf{0}$ but a saddle there, which is why the test must be inconclusive.)
+:::
+
+:::problem 7.8 4 Gradient of the log-determinant
+Let $X$ be an invertible matrix with $\det X > 0$. Prove that $\nabla_X\log\det X = X^{-\top}$ (the inverse transpose), so that $\nabla_X\log\det X = X^{-1}$ when $X$ is symmetric.
+
+Check the claim numerically first:
+
+```python
+rng = np.random.default_rng(3)
+B = rng.normal(size=(3, 3))
+X0 = B @ B.T + 3 * np.eye(3)                         # a positive definite matrix
+num = numerical_gradient(lambda M: np.log(np.linalg.det(M)), X0)
+print(rel_error(num, np.linalg.inv(X0).T) < 1e-8)
+```
+```output
+True
+```
+--- hint
+Write $\det(X + dX) = \det X\det(I + X^{-1}dX)$ and show that $\det(I + E) = 1 + \operatorname{tr}E + O(\|E\|^2)$, for example via Theorem 6.8.
+--- solution
+Write $\det(X + dX) = \det X\cdot\det(I + E)$ with $E = X^{-1}dX$. If $E$ has eigenvalues $\mu_1, \ldots, \mu_n$, then $I + E$ has eigenvalues $1 + \mu_i$, so by Theorem 6.8,
+$$\det(I + E) = \prod_i(1 + \mu_i) = 1 + \sum_i\mu_i + (\text{products of two or more } \mu_i) = 1 + \operatorname{tr}E + O(\|E\|^2),$$
+because every eigenvalue satisfies $|\mu_i| \le \|E\|_2$. Taking logarithms and using $\log(1 + t) = t + O(t^2)$,
+$$\log\det(X + dX) = \log\det X + \operatorname{tr}(X^{-1}dX) + O(\|dX\|^2).$$
+By Theorem 7.11 with $G^\top = X^{-1}$, $\nabla_X\log\det X = X^{-\top}$. A numerical check with `numerical_gradient` on a random $3\times 3$ PD matrix agrees to a relative error of about $10^{-10}$. This formula is the key step in deriving the maximum-likelihood covariance of a Gaussian (Chapter 8).
+:::
+
+:::problem 7.9 3 Checking a logistic-regression gradient
+For data $X \in \mathbb{R}^{n\times d}$ with labels $y_i \in \{-1, +1\}$, let $L(\mathbf{w}) = \sum_{i=1}^n\log\left(1 + e^{-y_i\mathbf{w}^\top\mathbf{x}_i}\right)$. Write vectorized NumPy functions for $L$ and $\nabla L$ (using Problem 7.3), and verify the gradient with `numerical_gradient`. Why is `np.logaddexp(0, t)` better than `np.log(1 + np.exp(t))` here?
+
+```python
+def logistic_loss(w, X, y):
+    ...
+
+def logistic_grad(w, X, y):
+    ...
+```
+--- hint
+Stack the per-example gradients: $\nabla L = -X^\top\left(\mathbf{y} \odot \sigma(-\mathbf{y} \odot X\mathbf{w})\right)$.
+--- solution
+```python static
+def sigmoid(t):
+    return 1 / (1 + np.exp(-t))
+
+def logistic_loss(w, X, y):
+    return np.sum(np.logaddexp(0, -y * (X @ w)))          # sum of log(1 + e^{-y w.x})
+
+def logistic_grad(w, X, y):
+    return -X.T @ (y * sigmoid(-y * (X @ w)))             # (d,n) @ (n,) -> (d,)
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(30, 4))
+y = rng.choice([-1., 1.], size=30)
+w = rng.normal(size=4)
+num = numerical_gradient(lambda v: logistic_loss(v, X, y), w)
+print(f"{rel_error(logistic_grad(w, X, y), num):.1e}")
+```
+```output
+2.5e-11
+```
+
+Each row of `X` contributes $-y_i\sigma(-y_i\mathbf{w}^\top\mathbf{x}_i)\mathbf{x}_i$, and stacking these contributions is the matrix–vector product $X^\top(\cdot)$. For large $t$, `np.exp(t)` overflows: `np.log(1 + np.exp(800.))` returns `inf`, while `np.logaddexp(0, 800.)` returns 800, computing $\log(e^0 + e^t)$ with the max-subtraction trick of §7.4.
+:::

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Run every cell of the reading pages and compare with the book's output.
 
-    python3 tools/check_read.py [chapters...]
+    python3 tools/check_read.py [chapters...] [--fill]
+
+With --fill, a cell whose output block is just "?" gets its real output
+written into the source file (use this for new cells, never for the book's).
 
 Cells run in page order in one namespace per section (notebook boxes get
 their own), as in the browser. Cells marked nocheck are run but not compared.
@@ -20,8 +23,19 @@ def norm(s):
     return "\n".join(l.rstrip() for l in s.strip("\n").split("\n")).strip()
 
 
+def fill(ch, code, got):
+    path = ROOT / "content" / "read" / f"ch{ch}.txt"
+    src = path.read_text(encoding="utf-8")
+    key = code + "\n```\n```output\n?\n```"
+    if src.count(key) != 1:
+        return False
+    path.write_text(src.replace(key, code + "\n```\n```output\n" + got.rstrip("\n") + "\n```"), encoding="utf-8")
+    return True
+
+
 def main():
-    want = set(sys.argv[1:])
+    do_fill = "--fill" in sys.argv
+    want = {a for a in sys.argv[1:] if not a.startswith("--")}
     bad = 0
     total = 0
     for path in sorted((ROOT / "docs" / "data" / "read").glob("ch*.js"), key=lambda p: int(re.search(r"\d+", p.name).group())):
@@ -42,6 +56,13 @@ def main():
                     c = sec["cells"][k]
                     total += 1
                     got = r["out"] + (r["err"] or "")
+                    if c["out"] is not None and c["out"].strip() == "?":
+                        if do_fill and not r["err"] and fill(ch, c["code"], r["out"]):
+                            print(f"{sec['id']} cell {k}: filled in")
+                        else:
+                            print(f"{sec['id']} cell {k}: output is a placeholder" + (f" ({r['err']})" if r["err"] else ""))
+                            bad += 1
+                        continue
                     if r["err"] and not (c["out"] and "Error" in c["out"]):
                         print(f"{sec['id']} cell {k}: raised {r['err']}")
                         bad += 1
