@@ -95,7 +95,8 @@
   if (!U.contestChs.length) U.contestChs = ROUND_CHS[U.contestRound].slice();
   if (!CH[U.reviewCh]) U.reviewCh = MAX_CH;
 
-  const saveP = () => { writeJSON(KEY_P, P); updateBadge(); };
+  let syncDirty = null; // set by the account-sync section: called with "progress", "learn" or "code" after a local save
+  const saveP = () => { writeJSON(KEY_P, P); updateBadge(); if (syncDirty) syncDirty("progress"); };
   const saveS = () => writeJSON(KEY_S, S);
   const saveU = () => writeJSON(KEY_U, U);
 
@@ -983,7 +984,7 @@
   if (!L || typeof L !== "object" || typeof L.done !== "object" || !L.done) L = { done: {}, at: {} };
   if (!L.at || typeof L.at !== "object") L.at = {};
   for (const id of Object.keys(L.at)) if (!EX[id] || !Array.isArray(L.at[id].log)) delete L.at[id];
-  const saveL = () => writeJSON(KEY_L, L);
+  const saveL = () => { writeJSON(KEY_L, L); if (syncDirty) syncDirty("learn"); };
   const learnParts = () => location.hash.replace(/^#\/?/, "").split(/[/?]/).slice(1);
   const exState = (id) => L.at[id] || (L.at[id] = { open: 0, log: [], miss: {}, cur: null });
   function learnChStats(n) {
@@ -1241,7 +1242,9 @@
   if (!CP || typeof CP !== "object" || typeof CP.code !== "object" || !CP.code) CP = { code: {}, done: {}, tried: {} };
   CP.done = CP.done || {};
   CP.tried = CP.tried || {};
-  const saveC = () => writeJSON(KEY_C, CP);
+  CP.ct = CP.ct || {}; // when each exercise's code last changed, so sync keeps the newest copy
+  const saveC = () => { writeJSON(KEY_C, CP); if (syncDirty) syncDirty("code"); };
+  const setCode = (id, code) => { CP.code[id] = code; CP.ct[id] = Date.now(); };
   const codeStats = (n) => { const l = CODE[n] || []; return { n: l.length, done: l.filter((e) => CP.done[e.id]).length }; };
   let codeId = null;
   const CS = {}; // per-exercise session state: { status, out, res, fatal, hint, sol, busy }
@@ -1436,7 +1439,7 @@
     if (s.busy) return;
     const ta = app.querySelector(".ed-ta");
     const code = ta ? ta.value : CP.code[e.id] || e.starter;
-    CP.code[e.id] = code;
+    if (CP.code[e.id] !== code) setCode(e.id, code);
     CP.tried[e.id] = Date.now();
     saveC();
     const id = e.id;
@@ -1533,7 +1536,7 @@
     syncEditor(ta);
     clearTimeout(codeSaveTimer);
     const id = codeId;
-    codeSaveTimer = setTimeout(() => { CP.code[id] = ta.value; saveC(); }, 400);
+    codeSaveTimer = setTimeout(() => { if (CP.code[id] !== ta.value) { setCode(id, ta.value); saveC(); } }, 400);
   });
   app.addEventListener("keydown", (ev) => { if (ev.target.matches && ev.target.matches(".ed-ta")) edKey(ev); });
   app.addEventListener("scroll", (ev) => {
@@ -2230,7 +2233,7 @@
 
     app.innerHTML = `
       <div class="page-head${A()}"><div><div class="eyebrow">Progress</div><h1>Where you stand</h1>
-      <p>A question counts as mastered after two correct answers in a row without a hint. Everything here is stored in this browser.</p></div></div>
+      <p>A question counts as mastered after two correct answers in a row without a hint. Everything here is stored in this browser${sbUser ? " and synced to your account" : ""}.</p></div></div>
       <div class="tiles${A()}">
         <div class="tile glass"><div class="tv">${all.seen}<span class="muted" style="font-size:15px;font-weight:500"> / ${all.total}</span></div><div class="tl">Questions seen</div></div>
         <div class="tile glass"><div class="tv">${all.n ? pct(all.c, all.n) + "%" : "—"}</div><div class="tl">Accuracy, all attempts</div></div>
@@ -2246,7 +2249,7 @@
         <section class="card glass${A()}"><div class="card-head"><h2>Recent sessions</h2></div>
           ${hist ? `<div class="hist">${hist}</div>` : `<p class="muted small" style="margin:0">No sessions yet.</p>`}</section>
         <section class="card glass${A()}"><div class="card-head"><h2>Your data</h2></div>
-          <p class="muted small" style="margin:0 0 16px">Progress lives in this browser only. Export a file to back it up or move it to another device. Importing merges, keeping the most recent record of each question.</p>
+          <p class="muted small" style="margin:0 0 16px">${sbUser ? `Synced to your account (${esc(sbUser.email)}), ${agoText(SY.at)}.` : `Saved in this browser. <button type="button" class="linkbtn" data-act="account">Sign in</button> to sync it across devices.`} Export a file for a backup; importing merges, keeping the most recent record of each question.</p>
           <div class="data-actions">
             <button class="btn" data-act="export">${I.down}Export</button>
             <button class="btn" data-act="import">${I.up}Import</button>
@@ -2273,26 +2276,9 @@
         const obj = JSON.parse(r.result);
         const inc = obj.progress || obj;
         if (!inc || typeof inc.q !== "object") throw new Error("bad");
-        let k = 0;
-        for (const [id, s] of Object.entries(inc.q)) {
-          if (!s || typeof s.t !== "number") continue;
-          if (!P.q[id] || s.t > P.q[id].t) { P.q[id] = s; k++; }
-        }
-        const seen = new Set(P.hist.map((h) => h.t));
-        for (const h of inc.hist || []) if (h && typeof h.t === "number" && !seen.has(h.t)) P.hist.push(h);
-        P.hist.sort((a, b) => a.t - b.t);
-        if (P.hist.length > 200) P.hist = P.hist.slice(-200);
-        if (obj.code && typeof obj.code.done === "object" && obj.code.done) {
-          for (const [id, t] of Object.entries(obj.code.done)) if (CX[id] && typeof t === "number" && !CP.done[id]) CP.done[id] = t;
-          if (obj.code.code && typeof obj.code.code === "object") for (const [id, c] of Object.entries(obj.code.code)) if (CX[id] && typeof c === "string" && CP.code[id] == null) CP.code[id] = c;
-          saveC();
-        }
-        if (obj.learn && typeof obj.learn.done === "object" && obj.learn.done) {
-          for (const [id, t] of Object.entries(obj.learn.done)) if (EX[id] && typeof t === "number" && !L.done[id]) L.done[id] = t;
-          if (obj.learn.read && typeof obj.learn.read === "object") for (const [id, t] of Object.entries(obj.learn.read)) if (READ_SEC[id] && typeof t === "number" && !L.read[id]) L.read[id] = t;
-          if (obj.learn.qz && typeof obj.learn.qz === "object") for (const [id, v] of Object.entries(obj.learn.qz)) if (v && typeof v === "object" && !L.qz[id]) L.qz[id] = v;
-          saveL();
-        }
+        const k = mergeProgress(P, inc).q;
+        if (isObj(obj.code)) { mergeCode(CP, obj.code); saveC(); }
+        if (isObj(obj.learn)) { mergeLearn(L, obj.learn); saveL(); }
         saveP();
         render();
         toast(`Imported ${plural(k, "question record")}.`);
@@ -2301,6 +2287,363 @@
       }
     };
     r.readAsText(file);
+  }
+
+  // ------------------------------------------------------------ merging (file import and account sync)
+  // Each merge copies into dst whatever src has that dst lacks or has an older copy of, and returns how many
+  // records changed, so merging the other way round tells whether the cloud copy needs an update.
+  const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+  const normP = (o) => ({ v: 1, q: isObj(o && o.q) ? o.q : {}, hist: Array.isArray(o && o.hist) ? o.hist : [] });
+  const normL = (o) => ({ done: isObj(o && o.done) ? o.done : {}, at: isObj(o && o.at) ? o.at : {}, read: isObj(o && o.read) ? o.read : {}, qz: isObj(o && o.qz) ? o.qz : {} });
+  const normC = (o) => ({ code: isObj(o && o.code) ? o.code : {}, done: isObj(o && o.done) ? o.done : {}, tried: isObj(o && o.tried) ? o.tried : {}, ct: isObj(o && o.ct) ? o.ct : {} });
+  function mergeProgress(dst, src) {
+    let q = 0, h = 0;
+    if (!isObj(src)) return { q, n: 0 };
+    if (isObj(src.q)) for (const [id, s] of Object.entries(src.q)) {
+      if (!isObj(s) || typeof s.t !== "number") continue;
+      if (!dst.q[id] || s.t > dst.q[id].t) { dst.q[id] = s; q++; }
+    }
+    if (Array.isArray(src.hist)) {
+      const seen = new Set(dst.hist.map((x) => x.t));
+      const added = new Set();
+      for (const x of src.hist) if (isObj(x) && typeof x.t === "number" && !seen.has(x.t)) { dst.hist.push(x); seen.add(x.t); added.add(x); }
+      if (added.size) {
+        dst.hist.sort((a, b) => a.t - b.t);
+        if (dst.hist.length > 200) dst.hist = dst.hist.slice(-200);
+        h = dst.hist.filter((x) => added.has(x)).length;
+      }
+    }
+    return { q, n: q + h };
+  }
+  function mergeLearn(dst, src) {
+    let n = 0;
+    if (!isObj(src)) return 0;
+    const ok = { done: (id) => EX[id], read: (id) => READ_SEC[id], qz: () => true, at: (id) => EX[id] };
+    for (const f of ["done", "read"]) if (isObj(src[f])) for (const [id, t] of Object.entries(src[f])) if (typeof t === "number" && !dst[f][id] && ok[f](id)) { dst[f][id] = t; n++; }
+    for (const f of ["qz", "at"]) if (isObj(src[f])) for (const [id, v] of Object.entries(src[f])) if (isObj(v) && !dst[f][id] && ok[f](id) && (f !== "at" || Array.isArray(v.log))) { dst[f][id] = v; n++; }
+    return n;
+  }
+  function mergeCode(dst, src) {
+    let n = 0;
+    if (!isObj(src)) return 0;
+    const sct = isObj(src.ct) ? src.ct : {};
+    if (isObj(src.code)) for (const [id, c] of Object.entries(src.code)) {
+      if (!CX[id] || (c !== null && typeof c !== "string")) continue;
+      const st = typeof sct[id] === "number" ? sct[id] : 0, dt = dst.ct[id] || 0;
+      if (dst.code[id] === undefined || st > dt) {
+        if (dst.code[id] !== c || dst.ct[id] !== st) n++;
+        dst.code[id] = c;
+        if (st) dst.ct[id] = st;
+      }
+    }
+    if (isObj(src.done)) for (const [id, t] of Object.entries(src.done)) if (CX[id] && typeof t === "number" && !dst.done[id]) { dst.done[id] = t; n++; }
+    if (isObj(src.tried)) for (const [id, t] of Object.entries(src.tried)) if (CX[id] && typeof t === "number" && !(dst.tried[id] >= t)) { dst.tried[id] = t; n++; }
+    return n;
+  }
+
+  // ------------------------------------------------------------ account sync (Supabase, email + password)
+  // One row per user and kind ("progress", "learn", "code") in table aio_sync; row-level security limits
+  // every account to its own rows. The client library loads only when someone has signed in on this browser.
+  const SB_URL = "https://vglajyqjrhxxurdkovpy.supabase.co";
+  const SB_KEY = "sb_publishable_1XhNMv-JqezIzh5Tbp-yBg_8WCS_4ek";
+  const SB_LIB = "assets/vendor/supabase-2.119.2.min.js";
+  const SB_STORE = "aio-auth";
+  const KEY_SY = "aio-sync-v1"; // { uid: account whose data this browser holds, at: last good sync, epoch: last reset seen }
+  const SYNC_KINDS = ["progress", "learn", "code"];
+  const SY = Object.assign({ uid: null, at: 0, epoch: 0 }, readJSON(KEY_SY, {}));
+  const saveSY = () => writeJSON(KEY_SY, SY);
+  let sb = null, sbLoad = null, sbUser = null, recovering = false;
+  const sync = { busy: false, again: false, timer: null, err: "", dirty: false, fresh: false };
+  const siteURL = () => location.origin + location.pathname;
+  const authInHash = () => /(^#|&)(access_token|error_description)=/.test(location.hash);
+  const localBlob = (k) => (k === "progress" ? P : k === "learn" ? L : CP);
+  const normOf = { progress: normP, learn: normL, code: normC };
+  const mergeOf = { progress: (d, s) => mergeProgress(d, s).n, learn: mergeLearn, code: mergeCode };
+  const hasLocalData = () => Object.keys(P.q).length + P.hist.length + Object.keys(L.done).length + Object.keys(L.read || {}).length + Object.keys(CP.code).length + Object.keys(CP.done).length > 0;
+
+  function loadSb() {
+    if (sbLoad) return sbLoad;
+    sbLoad = new Promise((res, rej) => {
+      const el = document.createElement("script");
+      el.src = SB_LIB;
+      el.onload = res;
+      el.onerror = () => rej(new Error("Could not load the sign-in library."));
+      document.head.appendChild(el);
+    }).then(() => {
+      sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: SB_STORE, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sb.auth.onAuthStateChange((ev, session) => setTimeout(() => onAuth(ev, session), 0));
+      return sb;
+    });
+    sbLoad.catch(() => { sbLoad = null; });
+    return sbLoad;
+  }
+  function onAuth(ev, session) {
+    const u = session ? session.user : null;
+    const was = sbUser && sbUser.id;
+    sbUser = u;
+    if (authInHash()) history.replaceState(null, "", location.pathname + location.search + (current === "practice" ? "#/practice" : "#/" + current));
+    if (ev === "PASSWORD_RECOVERY") { recovering = true; acctModal(); }
+    if (u && u.id !== was) signedIn(u);
+    if (!u && was) { clearTimeout(sync.timer); sync.err = ""; }
+    acctBtn();
+    if (current === "progress") render();
+  }
+  async function signedIn(u) {
+    if (SY.uid && SY.uid !== u.id && hasLocalData()) {
+      const merge = await confirmModal({ title: "Progress from another account", body: "This browser holds progress from a different account. Add it to this account, or replace it with this account's progress?", ok: "Add it to this account", cancel: "Replace it" });
+      if (!merge) wipeLocal();
+    }
+    if (SY.uid !== u.id) sync.fresh = true; // this browser's data predates the account: merge it, never wipe it
+    SY.uid = u.id;
+    saveSY();
+    syncNow();
+  }
+  function wipeLocal() {
+    P = { v: 1, q: {}, hist: [] };
+    L = { done: {}, at: {}, read: {}, qz: {} };
+    CP = { code: {}, done: {}, tried: {}, ct: {} };
+    CT = null;
+    writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP); saveCT();
+    updateBadge();
+  }
+  syncDirty = () => {
+    if (!sbUser) return;
+    sync.dirty = true;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(syncNow, 4000);
+    acctBtn();
+  };
+  async function syncNow() {
+    clearTimeout(sync.timer);
+    if (!sbUser || !sb) return;
+    if (sync.busy) { sync.again = true; return; }
+    sync.busy = true;
+    sync.dirty = false;
+    acctBtn();
+    try {
+      for (let tries = 0; ; tries++) {
+        if (await syncOnce()) break;
+        if (tries >= 3) throw new Error("Another device kept changing the data. Try again.");
+      }
+      sync.err = "";
+      SY.at = Date.now();
+      saveSY();
+    } catch (e) {
+      sync.err = errText(e);
+      sync.dirty = true;
+    } finally {
+      sync.busy = false;
+      acctBtn();
+      if (document.querySelector(".acct")) acctModal();
+      if (sync.again) { sync.again = false; syncNow(); }
+    }
+  }
+  async function syncOnce() {
+    const uid = sbUser.id;
+    const { data: rows, error } = await sb.from("aio_sync").select("key,data,rev");
+    if (error) throw error;
+    const remote = {};
+    for (const r of rows) remote[r.key] = r;
+    // A reset on another device leaves {epoch} in the "meta" row; data here older than that reset is dropped.
+    const epoch = remote.meta && isObj(remote.meta.data) && typeof remote.meta.data.epoch === "number" ? remote.meta.data.epoch : 0;
+    if (epoch > SY.epoch) {
+      if (!sync.fresh) { wipeLocal(); refreshView(); }
+      SY.epoch = epoch;
+      saveSY();
+    }
+    sync.fresh = false;
+    let pulled = 0;
+    for (const k of SYNC_KINDS) if (remote[k]) pulled += mergeOf[k](localBlob(k), remote[k].data);
+    if (pulled) {
+      writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP);
+      updateBadge();
+      refreshView();
+    }
+    for (const k of SYNC_KINDS) {
+      const r = remote[k];
+      if (r && mergeOf[k](normOf[k](JSON.parse(JSON.stringify(r.data))), localBlob(k)) === 0) continue;
+      if (!r && !mergeOf[k](normOf[k]({}), localBlob(k))) continue;
+      if (r) {
+        const { data, error: e2 } = await sb.from("aio_sync").update({ data: localBlob(k), rev: r.rev + 1, updated_at: new Date().toISOString() }).eq("user_id", uid).eq("key", k).eq("rev", r.rev).select("rev");
+        if (e2) throw e2;
+        if (!data.length) return false; // changed elsewhere since we read it: read again and merge
+      } else {
+        const { error: e2 } = await sb.from("aio_sync").insert({ user_id: uid, key: k, data: localBlob(k) });
+        if (e2) { if (e2.code === "23505") return false; throw e2; }
+      }
+    }
+    return true;
+  }
+  function refreshView() {
+    if (document.querySelector(".modal-back")) return;
+    const [a] = learnParts();
+    const safe = ["practice", "review", "mistakes", "progress"].includes(current) || (current === "contest" && !CT) || (current === "learn" && (!a || /^\d+$/.test(a)));
+    if (safe) render();
+  }
+  function errText(e) {
+    const m = String((e && (e.message || e.error_description)) || e || "");
+    if (/invalid login credentials/i.test(m)) return "Wrong email or password.";
+    if (/email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in.";
+    if (/already registered|already been registered/i.test(m)) return "That email already has an account. Sign in instead.";
+    if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a few minutes and try again.";
+    if (/password should be|weak password/i.test(m)) return m.replace(/\.$/, "") + ".";
+    if (/failed to fetch|network|load failed|could not load/i.test(m)) return "Can't reach the sync server. Check your connection.";
+    return m || "Something went wrong.";
+  }
+  const agoText = (t) => {
+    if (!t) return "never";
+    const s = Math.round((Date.now() - t) / 1000);
+    if (s < 45) return "just now";
+    if (s < 3600) return plural(Math.round(s / 60), "minute") + " ago";
+    if (s < 86400) return plural(Math.round(s / 3600), "hour") + " ago";
+    return fmtWhen(t);
+  };
+
+  const acctEl = document.getElementById("acct-btn");
+  function acctBtn() {
+    if (!acctEl) return;
+    const st = !sbUser ? "" : sync.err ? "err" : sync.busy || sync.dirty ? "busy" : "ok";
+    acctEl.dataset.st = st;
+    const t = !sbUser ? "Sign in to sync your progress" : sync.err ? "Sync problem: " + sync.err : sync.busy ? "Syncing…" : `Signed in as ${sbUser.email}. Synced ${agoText(SY.at)}.`;
+    acctEl.title = t;
+    acctEl.setAttribute("aria-label", t);
+  }
+  if (acctEl) acctEl.addEventListener("click", () => acctModal());
+
+  async function acctModal(msg) {
+    const root = document.getElementById("modal-root");
+    if (document.querySelector(".modal-back") && !document.querySelector(".acct")) return;
+    if (!sb) {
+      root.innerHTML = `<div class="modal-back"><div class="modal glass acct" role="dialog" aria-modal="true" aria-label="Account"><p class="muted">Loading…</p></div></div>`;
+      try { await loadSb(); await sb.auth.getSession(); } catch (e) { root.innerHTML = ""; toast(errText(e)); return; }
+    }
+    let body;
+    if (recovering && sbUser) {
+      body = `<h3 id="acct-t">Set a new password</h3>
+        <form class="acct-form" data-f="newpw" novalidate>
+          <label class="acct-l">New password<input class="acct-in" type="password" name="pw" autocomplete="new-password" minlength="6" required></label>
+          <div class="acct-msg" role="alert">${msg ? esc(msg) : ""}</div>
+          <div class="row"><button type="button" class="btn btn-ghost" data-a="close">Cancel</button><button type="submit" class="btn btn-primary">Save password</button></div>
+        </form>`;
+    } else if (sbUser) {
+      const st = sync.err ? `<span class="acct-err">Sync problem: ${esc(sync.err)}</span>` : sync.busy ? "Syncing…" : `Last synced ${agoText(SY.at)}.`;
+      body = `<h3 id="acct-t">Account</h3>
+        <p>Signed in as <b>${esc(sbUser.email)}</b>.<br>${st}</p>
+        <p class="small muted">Answers, worked examples, reading and code sync to every browser you sign in on.</p>
+        <div class="row"><button type="button" class="btn btn-ghost" data-a="signout">Sign out</button><button type="button" class="btn btn-primary" data-a="sync" ${sync.busy ? "disabled" : ""}>Sync now</button></div>`;
+    } else {
+      body = `<h3 id="acct-t">Sign in to sync</h3>
+        <p class="small muted">Keep your progress on every device. New here? Enter an email and a password, then Create account.</p>
+        <form class="acct-form" data-f="signin" novalidate>
+          <label class="acct-l">Email<input class="acct-in" type="email" name="email" autocomplete="email" required></label>
+          <label class="acct-l">Password<input class="acct-in" type="password" name="pw" autocomplete="current-password" minlength="6" required></label>
+          <div class="acct-aux"><button type="button" class="linkbtn" data-a="forgot">Forgot password?</button></div>
+          <div class="acct-msg" role="alert">${msg ? esc(msg) : ""}</div>
+          <div class="row"><button type="button" class="btn btn-ghost" data-a="signup">Create account</button><button type="submit" class="btn btn-primary">Sign in</button></div>
+        </form>`;
+    }
+    const prev = root.querySelector(".acct");
+    const keep = prev && prev.querySelector('[name="email"]') ? prev.querySelector('[name="email"]').value : "";
+    root.innerHTML = `<div class="modal-back"><div class="modal glass acct" role="dialog" aria-modal="true" aria-labelledby="acct-t">${body}</div></div>`;
+    const back = root.firstElementChild;
+    const em = back.querySelector('[name="email"]');
+    if (em && keep) em.value = keep;
+    const first = back.querySelector("input") || back.querySelector(".btn-primary");
+    if (first) first.focus();
+    const close = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey, true); recovering = false; };
+    const onKey = (e) => { if (e.key === "Escape" && root.contains(back)) { e.preventDefault(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    const say = (t, good) => { const m = back.querySelector(".acct-msg"); if (m) { m.textContent = t; m.classList.toggle("good", !!good); } };
+    const busy = (on) => back.querySelectorAll("button, input").forEach((b) => (b.disabled = on));
+    const creds = () => {
+      const f = back.querySelector("form");
+      const email = f.email.value.trim(), pw = f.pw.value;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say("Enter your email address."); f.email.focus(); return null; }
+      if (pw.length < 6) { say("Passwords have at least 6 characters."); f.pw.focus(); return null; }
+      return { email, password: pw };
+    };
+    back.addEventListener("click", async (e) => {
+      if (e.target === back) { close(); return; }
+      const b = e.target.closest("[data-a]");
+      if (!b) return;
+      const a = b.dataset.a;
+      if (a === "close") close();
+      else if (a === "sync") syncNow();
+      else if (a === "signout") {
+        busy(true);
+        await syncNow();
+        await sb.auth.signOut({ scope: "local" });
+        close();
+        toast("Signed out. Your progress stays in this browser.");
+      } else if (a === "signup") {
+        const c = creds();
+        if (!c) return;
+        busy(true);
+        const { data, error } = await sb.auth.signUp({ email: c.email, password: c.password, options: { emailRedirectTo: siteURL() } });
+        busy(false);
+        if (error) say(errText(error));
+        else if (data.session) close();
+        else if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) say("That email already has an account. Sign in instead.");
+        else say(`Check ${c.email} for a confirmation link, then sign in here.`, true);
+      } else if (a === "forgot") {
+        const f = back.querySelector("form");
+        const email = f.email.value.trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say("Enter your email first, then press Forgot password."); f.email.focus(); return; }
+        busy(true);
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: siteURL() });
+        busy(false);
+        say(error ? errText(error) : "If that email has an account, a reset link is on its way.", !error);
+      }
+    });
+    back.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.dataset.f === "signin") {
+        const c = creds();
+        if (!c) return;
+        busy(true);
+        const { error } = await sb.auth.signInWithPassword(c);
+        busy(false);
+        if (error) say(errText(error));
+        else { close(); toast("Signed in. Syncing your progress…"); }
+      } else if (f.dataset.f === "newpw") {
+        const pw = f.pw.value;
+        if (pw.length < 6) { say("Passwords have at least 6 characters."); return; }
+        busy(true);
+        const { error } = await sb.auth.updateUser({ password: pw });
+        busy(false);
+        if (error) say(errText(error));
+        else { close(); toast("Password changed."); }
+      }
+    });
+  }
+  async function wipeCloud() {
+    if (!sbUser || !sb) return;
+    const uid = sbUser.id, epoch = Date.now();
+    const { error } = await sb.from("aio_sync").upsert({ user_id: uid, key: "meta", data: { epoch }, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    const { error: e2 } = await sb.from("aio_sync").delete().eq("user_id", uid).neq("key", "meta");
+    if (e2) throw e2;
+    SY.epoch = epoch;
+    saveSY();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!sbUser) return;
+    if (document.visibilityState === "hidden" && sync.dirty) syncNow();
+    if (document.visibilityState === "visible" && Date.now() - SY.at > 60000) syncNow();
+  });
+  window.addEventListener("online", () => { if (sbUser) syncNow(); });
+  {
+    const m = location.hash.match(/(?:^#|&)error_description=([^&]*)/);
+    if (m) {
+      const t = decodeURIComponent(m[1].replace(/\+/g, " "));
+      history.replaceState(null, "", location.pathname + location.search + "#/practice");
+      setTimeout(() => toast(/expired|invalid/i.test(t) ? "That email link has expired. Ask for a new one." : t), 300);
+    }
+    let stored = false;
+    try { stored = !!localStorage.getItem(SB_STORE); } catch (e) { /* no storage */ }
+    if (stored || authInHash()) loadSb().catch(() => {});
+    acctBtn();
   }
 
   // ------------------------------------------------------------ actions
@@ -2464,7 +2807,7 @@
     async creset() {
       const ok = await confirmModal({ title: "Reset the code?", body: "Your code for this exercise is replaced by the starter code.", ok: "Reset", danger: true });
       if (!ok) return;
-      delete CP.code[codeId];
+      setCode(codeId, null); // a dated blank, so sync does not bring the old code back
       saveC();
       Object.assign(cs(codeId), { out: "", res: null, fatal: null, status: "" });
       render();
@@ -2472,7 +2815,7 @@
     async cuse() {
       const ok = await confirmModal({ title: "Replace your code?", body: "The editor will contain the reference solution instead of your code.", ok: "Replace" });
       if (!ok) return;
-      CP.code[codeId] = CX[codeId].solution;
+      setCode(codeId, CX[codeId].solution);
       saveC();
       render();
     },
@@ -2593,19 +2936,17 @@
       el.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
       app.querySelectorAll(".ritem").forEach((d) => (d.hidden = miss && d.dataset.st === "ok"));
     },
+    account() { acctModal(); },
     export: exportData,
     import() { document.getElementById("import-file").click(); },
     async reset() {
-      const ok = await confirmModal({ title: "Reset all progress?", body: "This erases every answer record, your mistake list, your session history, your worked-example progress and your saved code in this browser. Export first if you might want it back.", ok: "Reset", danger: true });
+      const acct = sbUser ? ` It also clears your account (${esc(sbUser.email)}) and every device signed in to it.` : "";
+      const ok = await confirmModal({ title: "Reset all progress?", body: `This erases every answer record, your mistake list, your session history, your worked-example and reading progress and your saved code in this browser.${acct} Export first if you might want it back.`, ok: "Reset", danger: true });
       if (!ok) return;
-      P = { v: 1, q: {}, hist: [] };
-      L = { done: {}, at: {} };
-      CP = { code: {}, done: {}, tried: {} };
-      CT = null;
-      saveCT();
-      saveC();
-      saveP();
-      saveL();
+      if (sbUser) {
+        try { await wipeCloud(); } catch (e) { toast("Could not clear your account: " + errText(e)); return; }
+      }
+      wipeLocal();
       render();
       toast("Progress reset.");
     },

@@ -1212,3 +1212,24 @@ figure.wfig figcaption, .read-prose .dg figcaption { margin-top: 8px; font-size:
 .wdot.wkm { stroke: var(--bg); stroke-width: .8; }
 .wkm-c { fill: none; stroke-width: 3.2; stroke-linecap: round; filter: drop-shadow(0 0 1.5px var(--bg)); }
 .wpca-line { fill: none; stroke: var(--accent); stroke-width: 1.6; opacity: .8; }
+
+/* ---------- account ---------- */
+.acct-btn { position: relative; }
+.acct-dot { position: absolute; right: 7px; bottom: 7px; width: 8px; height: 8px; border-radius: 50%; display: none; box-shadow: 0 0 0 2px var(--bg, #fff); }
+.acct-btn[data-st="ok"] .acct-dot { display: block; background: var(--ok); }
+.acct-btn[data-st="busy"] .acct-dot { display: block; background: var(--accent); animation: acctpulse 1s ease-in-out infinite alternate; }
+.acct-btn[data-st="err"] .acct-dot { display: block; background: var(--bad); }
+@keyframes acctpulse { from { opacity: .35; } to { opacity: 1; } }
+.acct p { margin: 0 0 14px; }
+.acct-form { display: grid; gap: 12px; }
+.acct-l { display: grid; gap: 6px; font-size: 13px; font-weight: 550; color: var(--text-2); }
+.acct-in { height: 42px; border-radius: 12px; border: 0; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--glass-2); box-shadow: inset 0 0 0 1.5px var(--line-2), inset 0 1px 0 var(--inner-hi); }
+.acct-in:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.acct-msg { min-height: 18px; font-size: 13.5px; color: var(--bad); }
+.acct-msg.good { color: var(--ok); }
+.acct-msg:empty { min-height: 0; }
+.acct-err { color: var(--bad); }
+.acct .row { align-items: center; }
+.acct-aux { margin-top: -4px; }
+.linkbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; color: var(--accent); cursor: pointer; }
+.linkbtn:hover { text-decoration: underline; }
