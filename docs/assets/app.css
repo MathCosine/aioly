@@ -1233,3 +1233,37 @@ figure.wfig figcaption, .read-prose .dg figcaption { margin-top: 8px; font-size:
 .acct-aux { margin-top: -4px; }
 .linkbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; color: var(--accent); cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; }
+
+/* ---------- olympiad problems ---------- */
+.ph-stat { text-align: right; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.ph-stat b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
+.prow .ext { display: flex; flex-direction: column; gap: 2px; }
+.prow-sub { font-size: 12.5px; color: var(--text-3); }
+.pcard { margin-top: 18px; }
+.pc-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.pc-head .spacer, .pc-act .spacer { flex: 1; }
+.pc-label { font-weight: 650; font-size: 15px; }
+.pc-st { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; }
+.pc-st svg { width: 14px; height: 14px; }
+.pc-st.ok { color: var(--ok); }
+.pc-st.bad { color: var(--text-3); }
+.pc-act { margin-top: 14px; flex-wrap: wrap; gap: 8px; }
+.pc-act:empty { display: none; }
+.pc-res:empty, .pc-extra:empty { display: none; }
+.prules { margin: 14px 0 8px; font-size: 13px; color: var(--warn); font-weight: 550; }
+.pcard .editor { margin-top: 14px; }
+.psetup { margin-top: 16px; }
+.psetup .panel-title { display: flex; align-items: center; gap: 6px; }
+.psetup .panel-title .muted { text-transform: none; letter-spacing: 0; font-weight: 450; }
+.pcopy { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.psetup pre.code { margin: 0; }
+.pfree-ta { display: block; width: 100%; margin-top: 14px; min-height: 96px; resize: vertical; border: 0; border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 15px; line-height: 1.55; color: var(--text); background: var(--glass-2); box-shadow: inset 0 0 0 1.5px var(--line-2), inset 0 1px 0 var(--inner-hi); }
+.pfree-ta:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.pscore { display: grid; grid-template-columns: auto minmax(80px, 1fr); align-items: center; gap: 6px 14px; margin-top: 14px; font-size: 14px; }
+.pscore .muted { grid-column: 1 / -1; }
+.choice.is-tried { opacity: .55; }
+@media (max-width: 720px) {
+  .ph-stat { text-align: left; }
+  .pc-act .btn { flex: 1 1 auto; }
+}
+.pscore .mbar { width: 100%; height: 6px; }

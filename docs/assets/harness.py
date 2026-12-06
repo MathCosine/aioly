@@ -1,5 +1,8 @@
 # Runs a coding exercise: the user's code, then (optionally) the tests.
 # Used by assets/py-worker.js in the browser and by tools/check_code.py locally.
+import ast
+import contextlib
+import io
 import json
 import traceback
 import warnings
@@ -65,9 +68,77 @@ def _fmt(e):
     return f"{where}{type(e).__name__}: {e}"
 
 
-def _run(code, tests_json, do_tests):
+# ---- rules for constrained tasks ("no loops", "no @", ...), checked on the syntax tree before running
+_RULES = {
+    "loops": "loops (for, while, comprehensions, map, np.vectorize)",
+    "matmul": "matrix products (@, dot, matmul, einsum, tensordot, inner)",
+    "transpose": ".T or transpose",
+    "linalg": "np.linalg",
+    "imports": "extra imports",
+}
+
+
+def _rule_breaks(code, forbid, allow_imports=("numpy",)):
+    """Return a list of 'Line n: ...' messages for every forbidden construct in the code."""
+    try:
+        tree = ast.parse(code, "<your code>", "exec")
+    except SyntaxError:
+        return []  # the run reports the syntax error itself
+    bad = []
+
+    def add(node, what):
+        bad.append(f"Line {getattr(node, 'lineno', '?')}: {what}")
+
+    loops = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+    loop_calls = {"map", "filter", "vectorize", "apply_along_axis", "frompyfunc", "fromiter", "reduce"}
+    mm_calls = {"dot", "matmul", "einsum", "tensordot", "inner", "vdot", "multi_dot"}
+    for node in ast.walk(tree):
+        if "loops" in forbid:
+            if isinstance(node, loops):
+                add(node, "uses a loop (" + type(node).__name__.replace("Comp", " comprehension").replace("GeneratorExp", "generator") + ")")
+            elif isinstance(node, ast.Call):
+                f = node.func
+                name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+                if name in loop_calls:
+                    add(node, f"calls {name}, which loops for you")
+        if "matmul" in forbid:
+            if isinstance(node, (ast.BinOp, ast.AugAssign)) and isinstance(node.op, ast.MatMult):
+                add(node, "uses @")
+            elif isinstance(node, ast.Attribute) and node.attr in mm_calls:
+                add(node, f"uses {node.attr}")
+        if "transpose" in forbid and isinstance(node, ast.Attribute) and node.attr in ("T", "transpose", "mT", "swapaxes", "moveaxis"):
+            add(node, f"uses .{node.attr}")
+        if "linalg" in forbid:
+            if isinstance(node, ast.Attribute) and node.attr == "linalg":
+                add(node, "uses np.linalg")
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
+                if any("linalg" in n for n in names):
+                    add(node, "imports linalg")
+        if "imports" in forbid and isinstance(node, (ast.Import, ast.ImportFrom)):
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+            for m in mods:
+                if m.split(".")[0] not in allow_imports or (m != m.split(".")[0] and "linalg" in m):
+                    add(node, f"imports {m}")
+    return bad
+
+
+def _run(code, tests_json, do_tests, prelude="", forbid_json="[]"):
     ns = {"__name__": "__main__"}
-    out = {"error": None, "tests": []}
+    out = {"error": None, "tests": [], "scores": []}
+    forbid = json.loads(forbid_json or "[]")
+    if prelude:
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                exec(compile(prelude, "<setup>", "exec"), ns)
+        except BaseException as e:  # noqa: BLE001
+            out["error"] = f"The problem's setup code failed: {type(e).__name__}: {e}"
+            return json.dumps(out)
+    breaks = _rule_breaks(code, forbid) if forbid else []
+    if breaks:
+        out["tests"].append(["Rules: no " + ", no ".join(_RULES.get(r, r) for r in forbid), False, "\n".join(breaks)])
+        if do_tests:
+            return json.dumps(out)
     try:
         exec(compile(code, "<your code>", "exec"), ns)
     except BaseException as e:  # noqa: BLE001 - report anything the user's code raises
@@ -75,6 +146,16 @@ def _run(code, tests_json, do_tests):
         return json.dumps(out)
     if do_tests:
         ns["check"] = check
+
+        def report(value, zero, full, label="score"):
+            """Open-ended tasks: map a metric linearly from `zero` (0 points) to `full` (all points)."""
+            v = float(value)
+            frac = 1.0 if v >= full else 0.0 if v <= zero else (v - zero) / (full - zero)
+            out["scores"].append([label, v, zero, full, frac])
+            if frac < 1.0:
+                raise AssertionError(f"{label} = {v:.4f}: full marks from {full}, nothing at {zero} or below")
+
+        ns["report"] = report
         for name, src in json.loads(tests_json):
             try:
                 exec(compile(src, "<test>", "exec"), ns)

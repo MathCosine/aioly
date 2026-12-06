@@ -48,7 +48,7 @@ self.onmessage = async (e) => {
       run.destroy();
     } else {
       const run = py.globals.get("_run");
-      res = run(code, JSON.stringify(tests || []), mode === "check");
+      res = run(code, JSON.stringify(tests || []), mode === "check", e.data.prelude || "", JSON.stringify(e.data.forbid || []));
       run.destroy();
     }
     postMessage({ id, done: true, out, res: JSON.parse(res) });

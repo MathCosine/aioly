@@ -1,0 +1,271 @@
+@problem emb-lowrank
+@title Similarity matrices and low-rank approximation
+@kind chained
+@chapters 3 5 6
+@minutes 45
+@packages numpy
+@intro
+Twelve words have 6-dimensional embeddings, one per row of `V` (shape $12 \times 6$). The setup code below creates them. Use only NumPy.
+
+Write $\mathbf v^{(n)}$ for row $n$ of `V`, and $\hat{\mathbf v}^{(n)} = \mathbf v^{(n)} / \lVert \mathbf v^{(n)} \rVert_2$ for its unit vector.
+@setup
+```python
+import numpy as np
+
+words = ["king", "queen", "apple", "pear", "car", "truck",
+         "red", "blue", "sing", "dance", "cat", "dog"]
+rng = np.random.default_rng(7)
+centers = rng.normal(size=(6, 6))
+V = np.round(np.repeat(centers, 2, axis=0) + 0.35 * rng.normal(size=(12, 6)), 2)
+```
+
+@part a 5
+@type fill
+@q
+Warm-up by hand. For $\mathbf u = (1, 2, 2)$ and $\mathbf w = (2, -1, 2)$, the cosine similarity $\cos\theta = \dfrac{\mathbf u^\top \mathbf w}{\lVert\mathbf u\rVert\,\lVert\mathbf w\rVert}$ equals $p/q$ in lowest terms with $q > 0$. Enter $100p + q$.
+@hint
+Both vectors have the same length. Compute it, then the dot product.
+@solution
+$\mathbf u^\top\mathbf w = 2 - 2 + 4 = 4$ and $\lVert\mathbf u\rVert = \lVert\mathbf w\rVert = \sqrt{9} = 3$, so $\cos\theta = 4/9$ and $100p + q = 409$.
+@verify
+```python
+from fractions import Fraction
+u, w = np.array([1, 2, 2]), np.array([2, -1, 2])
+c = Fraction(int(u @ w), int(round(np.sqrt(u @ u) * np.sqrt(w @ w))))
+print(100 * c.numerator + c.denominator)
+```
+@answer 409
+
+@part b 10
+@type code
+@forbid loops linalg
+@q
+Write `unit_rows(V)` that returns the matrix $W$ whose row $n$ is $\hat{\mathbf v}^{(n)}$. No loops and no `np.linalg`. Then set `W = unit_rows(V)`.
+@starter
+```python
+def unit_rows(V):
+    pass
+
+W = unit_rows(V)
+```
+@tests
+```python
+# rows have length 1
+check(np.sqrt((W ** 2).sum(axis=1)), np.ones(12), "row lengths")
+```
+```python
+# same directions as V
+check(W * np.sqrt((V ** 2).sum(axis=1, keepdims=True)), V, "W times the row lengths")
+```
+```python
+# works on any matrix
+A = np.array([[3.0, 4.0], [0.0, -2.0], [1.0, 1.0]])
+check(unit_rows(A), np.array([[0.6, 0.8], [0.0, -1.0], [2 ** -0.5, 2 ** -0.5]]), "unit_rows on a 3x2 example")
+```
+@hint
+`(V ** 2).sum(axis=1, keepdims=True)` has shape $(12, 1)$, so it broadcasts across each row.
+@ref
+```python
+def unit_rows(V):
+    return V / np.sqrt((V ** 2).sum(axis=1, keepdims=True))
+
+W = unit_rows(V)
+```
+@solution
+Divide each row by its length. `keepdims=True` keeps the lengths as a column, which broadcasts along the rows.
+
+@part c 5
+@type mcq
+@q
+Define $\mathrm{sim}_{ij} = \hat{\mathbf v}^{(i)\top}\hat{\mathbf v}^{(j)}$. Which set contains every possible value of $\mathrm{sim}_{ij}$, and no others?
+@choices
+A. $[0, 1]$
+B. $[-1, 1]$
+C. $(-1, 1)$
+D. $[0, \infty)$
+E. $(-\infty, \infty)$
+@answer B
+@hint
+Cauchy–Schwarz bounds $|\mathbf a^\top\mathbf b|$ by $\lVert\mathbf a\rVert\,\lVert\mathbf b\rVert$. Which values are actually reached?
+@solution
+By Cauchy–Schwarz, $|\mathrm{sim}_{ij}| \le 1$. The value $1$ is reached for $i = j$ and $-1$ for opposite vectors, and every value in between occurs for some angle. So the set is $[-1, 1]$.
+@verify
+```python
+print("B")
+```
+
+@part d 5
+@type mcq
+@q
+Let $S$ be the $12 \times 12$ matrix with entries $S_{ij} = \mathrm{sim}_{ij}$. Which expression equals $S$?
+@choices
+A. $W^\top W$
+B. $W W^\top$
+C. $W^2$
+D. $(W^\top W)^{-1}$
+E. $W + W^\top$
+@answer B
+@hint
+Entry $(i, j)$ of a product $AB$ is row $i$ of $A$ dotted with column $j$ of $B$. You want row $i$ of $W$ dotted with row $j$ of $W$.
+@solution
+Row $j$ of $W$ is column $j$ of $W^\top$, so $(WW^\top)_{ij} = \hat{\mathbf v}^{(i)\top}\hat{\mathbf v}^{(j)}$. Note that $W^\top W$ is $6\times 6$, the wrong shape.
+@verify
+```python
+W = V / np.sqrt((V ** 2).sum(axis=1, keepdims=True))
+S = np.array([[W[i] @ W[j] for j in range(12)] for i in range(12)])
+print("B" if np.allclose(S, W @ W.T) else "?")
+```
+
+@part e 10
+@type code
+@forbid loops matmul linalg
+@q
+Compute `S` from `W` in one line, with no loops, no `@`, no `dot`/`matmul`/`einsum` and no `np.linalg`.
+@starter
+```python
+S = None
+```
+@tests
+```python
+# shape
+check(np.shape(S), (12, 12), "shape of S")
+```
+```python
+# values
+check(S, W @ W.T, "S")
+```
+@hint
+`W[:, None, :]` has shape $(12, 1, 6)$ and `W[None, :, :]` has shape $(1, 12, 6)$. Multiply them and sum over the last axis.
+@ref
+```python
+S = (W[:, None, :] * W[None, :, :]).sum(axis=-1)
+```
+@solution
+Broadcasting builds the $12 \times 12 \times 6$ array of products $W_{ik} W_{jk}$; summing over $k$ gives every dot product at once.
+
+@part f 10
+@type code
+@q
+Build a dictionary `nearest` that maps each word to the *other* word with the highest similarity. For example, `nearest["king"]` should be `"queen"`.
+@starter
+```python
+nearest = {}
+```
+@tests
+```python
+# king
+check(nearest.get("king"), "queen", 'nearest["king"]')
+```
+```python
+# every word
+Sx = W @ W.T
+np.fill_diagonal(Sx, -np.inf)
+check(nearest, {w: words[j] for w, j in zip(words, Sx.argmax(axis=1))}, "the whole dictionary")
+```
+@hint
+Copy `S`, set its diagonal to `-np.inf` with `np.fill_diagonal`, then take `argmax` along each row.
+@ref
+```python
+S2 = S.copy()
+np.fill_diagonal(S2, -np.inf)
+nearest = {w: words[j] for w, j in zip(words, S2.argmax(axis=1))}
+```
+@solution
+The diagonal is always $1$ (each word with itself), so mask it before taking the row maximum.
+
+@part g 5
+@type fill
+@q
+What is the largest possible rank of $S = WW^\top$ here, whatever the embeddings are? (Twelve words, six dimensions.)
+@hint
+$\operatorname{rank}(AB) \le \min(\operatorname{rank} A, \operatorname{rank} B)$.
+@solution
+$\operatorname{rank}(WW^\top) = \operatorname{rank}(W) \le \min(12, 6) = 6$. So $S$ is a $12\times12$ matrix of rank at most $6$: it is never invertible.
+@verify
+```python
+W = V / np.sqrt((V ** 2).sum(axis=1, keepdims=True))
+print(np.linalg.matrix_rank(W @ W.T))
+```
+@answer 6
+
+@part h 5
+@type free
+@q
+Show that $S$ is positive semidefinite, and explain in one line why it cannot be positive definite here.
+@hint
+Look at $\mathbf x^\top S \mathbf x$ and write it as a squared length.
+@solution
+For any $\mathbf x \in \mathbb R^{12}$, $\mathbf x^\top S\mathbf x = \mathbf x^\top W W^\top \mathbf x = \lVert W^\top \mathbf x\rVert^2 \ge 0$. Since $\operatorname{rank} S \le 6 < 12$, there is a nonzero $\mathbf x$ with $W^\top \mathbf x = \mathbf 0$ (the null space of $W^\top$ has dimension at least $6$), and for it $\mathbf x^\top S \mathbf x = 0$. So $S$ is semidefinite but not definite.
+
+@part i 5
+@type mcq
+@q
+Let $W = U\Sigma V^\top$ be a reduced SVD with singular values $\sigma_1 \ge \dots \ge \sigma_6$. Which expression equals $\lVert S\rVert_F^2 = \sum_{i,j} S_{ij}^2$?
+@choices
+A. $\sum_k \sigma_k$
+B. $\sum_k \sigma_k^2$
+C. $\sum_k \sigma_k^4$
+D. $\left(\sum_k \sigma_k^2\right)^2$
+E. $\sigma_1^4$
+@answer C
+@hint
+Substitute the SVD: $S = WW^\top = U\Sigma^2 U^\top$. What are the eigenvalues of $S$, and how does the Frobenius norm relate to them?
+@solution
+$S = U\Sigma V^\top V \Sigma U^\top = U\Sigma^2U^\top$, an eigendecomposition with eigenvalues $\sigma_k^2$. The Frobenius norm does not change under orthogonal transformations, so $\lVert S\rVert_F^2 = \lVert\Sigma^2\rVert_F^2 = \sum_k \sigma_k^4$.
+@verify
+```python
+W = V / np.sqrt((V ** 2).sum(axis=1, keepdims=True))
+s = np.linalg.svd(W, compute_uv=False)
+print("C" if np.isclose(((W @ W.T) ** 2).sum(), (s ** 4).sum()) else "?")
+```
+
+@part j 10
+@type code
+@q
+Write `best_rank(S, r)` that returns the rank-$r$ symmetric matrix $S_r$ closest to $S$ in Frobenius norm. You may use `np.linalg` now.
+@starter
+```python
+def best_rank(S, r):
+    pass
+```
+@tests
+```python
+# rank and symmetry
+S3 = best_rank(S, 3)
+check(np.linalg.matrix_rank(S3, tol=1e-8), 3, "rank of best_rank(S, 3)")
+check(S3, S3.T, "symmetric")
+```
+```python
+# optimal error
+lam = np.sort(np.linalg.eigvalsh(S))[::-1]
+for r in (1, 2, 4):
+    err = ((S - best_rank(S, r)) ** 2).sum()
+    check(err, (lam[r:] ** 2).sum(), f"squared error for r = {r}")
+```
+@hint
+Eckart–Young: keep the $r$ largest eigenvalues (here they are the $\sigma_k^2$, all nonnegative) and their eigenvectors. `np.linalg.eigh` returns eigenvalues in increasing order.
+@ref
+```python
+def best_rank(S, r):
+    lam, Q = np.linalg.eigh(S)
+    idx = np.argsort(lam)[::-1][:r]
+    return (Q[:, idx] * lam[idx]) @ Q[:, idx].T
+```
+@solution
+For a symmetric positive semidefinite $S = Q\Lambda Q^\top$, the best rank-$r$ approximation keeps the top $r$ eigenpairs: $S_r = \sum_{k \le r} \lambda_k \mathbf q_k\mathbf q_k^\top$. Equivalently, $S_r = W_r W_r^\top$ with $W_r = U_r\Sigma_r$, which needs only $12r$ numbers.
+
+@part k 10
+@type fill
+@q
+For these embeddings, compute the relative error $\dfrac{\lVert S - S_2\rVert_F^2}{\lVert S\rVert_F^2}$ of the best rank-2 approximation. Enter $1000\times$ the error, rounded to the nearest integer.
+@hint
+By the last two parts, the error is $\sum_{k>2}\sigma_k^4 \big/ \sum_k \sigma_k^4$.
+@solution
+With $\sigma \approx (2.108, 1.952, 1.373, 1.063, 0.710, 0.475)$, the error is $\sum_{k \ge 3}\sigma_k^4 / \sum_k \sigma_k^4 \approx 0.130$, so the answer is $130$. Two directions already keep $87\%$ of $\lVert S\rVert_F^2$.
+@verify
+```python
+W = V / np.sqrt((V ** 2).sum(axis=1, keepdims=True))
+s = np.linalg.svd(W, compute_uv=False)
+print(round(1000 * (s[2:] ** 4).sum() / (s ** 4).sum()))
+```
+@answer 130

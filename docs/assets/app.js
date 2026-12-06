@@ -300,7 +300,7 @@
     if (r === "quiz" && (!S || S.finished)) r = S && S.finished ? "results" : "practice";
     if (r === "results" && (!S || !S.finished)) r = "practice";
     stopTimer();
-    const key = r === "learn" ? location.hash.split("?")[0] : r;
+    const key = r === "learn" || r === "problems" ? location.hash.split("?")[0] : r;
     const changed = key !== currentKey || Date.now() - routedAt > 400;
     current = r;
     currentKey = key;
@@ -1482,6 +1482,7 @@
     if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
       ev.preventDefault();
       if (current === "coding") ctRun(ev.shiftKey ? "run" : "sample");
+      else if (ta.classList.contains("prob-ta")) probRun(ta.dataset.part, ev.shiftKey ? "run" : "check");
       else pyRun(ev.shiftKey ? "run" : "check");
       return;
     }
@@ -1524,6 +1525,7 @@
     if (ta.matches && ta.matches(".md-ta")) { mdEdited(ta); return; }
     if (!ta.matches || !ta.matches(".ed-ta")) return;
     if (ta.classList.contains("cell-ta")) { syncEditor(ta); cellEdited(ta); return; }
+    if (ta.classList.contains("prob-ta")) { syncEditor(ta); probEdited(ta); return; }
     if (current === "coding") {
       if (!CT || CT.submitted) return;
       syncEditor(ta);
@@ -2259,7 +2261,7 @@
       </div>`;
   };
   function exportData() {
-    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P, learn: L, code: CP })], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "aio-practice", v: 1, exported: new Date().toISOString(), progress: P, learn: L, code: CP, problems: PR })], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `aio-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -2279,6 +2281,7 @@
         const k = mergeProgress(P, inc).q;
         if (isObj(obj.code)) { mergeCode(CP, obj.code); saveC(); }
         if (isObj(obj.learn)) { mergeLearn(L, obj.learn); saveL(); }
+        if (isObj(obj.problems)) { mergeProb(PR, normR(obj.problems)); saveR(); }
         saveP();
         render();
         toast(`Imported ${plural(k, "question record")}.`);
@@ -2288,6 +2291,385 @@
     };
     r.readAsText(file);
   }
+
+
+  // ------------------------------------------------------------ olympiad problems
+  // Long multi-part problems (Round 1 style), Round 2 paper problems, constrained-coding drills and
+  // open-ended tasks scored on a hidden test set. Data: data/problems.js, loaded when the tab opens.
+  const KEY_PR = "aio-prob-v1";
+  let PR = readJSON(KEY_PR, null);
+  if (!PR || typeof PR !== "object" || !PR.p || typeof PR.p !== "object") PR = { p: {}, code: {}, ct: {} };
+  PR.code = PR.code && typeof PR.code === "object" ? PR.code : {};
+  PR.ct = PR.ct && typeof PR.ct === "object" ? PR.ct : {};
+  const saveR = () => { writeJSON(KEY_PR, PR); if (syncDirty) syncDirty("problems"); };
+  let PROBS = null, probLoading = null, probId = null;
+  const PBY = {};
+  const PCS = {}; // per code part: { busy, status, out, res, fatal }
+  const KIND = {
+    chained: ["Chained problems", "One setup, many parts that build on each other, as in the 2026 Round 1 paper."],
+    paper: ["Round 2 paper problems", "Work through an idea from a research paper, then implement it."],
+    drill: ["Constrained coding", "Short tasks with rules: no loops, no @, no np.linalg."],
+    open: ["Open-ended tasks", "Train a model; it is scored on a hidden test set."],
+  };
+  const TYPE_NOTE = { mcq: "Multiple choice", fill: "Integer 000–999", code: "Code", free: "Written answer", open: "Model on a hidden test set" };
+  const pkey = (p, q) => `${p.id}/${q.label}`;
+  const pst = (p, q) => PR.p[pkey(p, q)];
+  const pstate = (p, q) => PR.p[pkey(p, q)] || (PR.p[pkey(p, q)] = { n: 0, t: 0 });
+  function loadProbs() {
+    if (PROBS) return Promise.resolve(PROBS);
+    if (!probLoading) {
+      probLoading = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = `data/problems.js?v=${DATA.probs_v || ""}`;
+        el.onload = () => {
+          if (!Array.isArray(window.AIO_PROBS)) { reject(new Error("empty")); return; }
+          PROBS = window.AIO_PROBS;
+          for (const p of PROBS) {
+            PBY[p.id] = p;
+            p.total = p.parts.reduce((a, q) => a + q.points, 0);
+            p.parts.forEach((q, i) => (q.idx = i));
+          }
+          resolve(PROBS);
+        };
+        el.onerror = () => { probLoading = null; el.remove(); reject(new Error("load")); };
+        document.head.appendChild(el);
+      });
+    }
+    return probLoading;
+  }
+  function probScore(p) {
+    let got = 0, done = 0;
+    for (const q of p.parts) {
+      const s = pst(p, q);
+      if (s && s.ok) { done++; got += s.pts || 0; }
+    }
+    return { got, done };
+  }
+  const solveNow = (p, q, frac = 1) => {
+    const s = pstate(p, q);
+    const pts = s.sol ? 0 : Math.round(q.points * frac * 10) / 10;
+    s.pts = Math.max(s.pts || 0, pts);
+    s.ok = frac >= 1 || s.ok || false;
+    s.t = Date.now();
+  };
+
+  VIEWS.problems = () => {
+    const id = location.hash.replace(/^#\/?problems\/?/, "").split("?")[0];
+    if (!PROBS) {
+      app.innerHTML = `<div class="page-head"><div><div class="eyebrow">Problems</div><h1>Olympiad problems</h1><p id="prob-load" class="muted">Loading…</p></div></div>`;
+      const key = location.hash;
+      loadProbs().then(() => { if (location.hash === key) render(); }, () => {
+        const el = document.getElementById("prob-load");
+        if (el) el.innerHTML = `Could not load the problems. <button class="linkbtn" data-act="preload">Try again</button>`;
+      });
+      return;
+    }
+    if (id && PBY[id]) { probView(PBY[id]); return; }
+    probId = null;
+    probListView();
+  };
+
+  function probListView() {
+    let parts = 0, solved = 0, pts = 0, total = 0;
+    const sections = Object.entries(KIND).map(([k, [title, sub]]) => {
+      const list = PROBS.filter((p) => p.kind === k);
+      if (!list.length) return "";
+      const rows = list.map((p) => {
+        const sc = probScore(p);
+        parts += p.parts.length; solved += sc.done; pts += sc.got; total += p.total;
+        const all = sc.done === p.parts.length;
+        const icon = all ? `<span class="rs ok">${I.check}</span>` : sc.done ? `<span class="rs part"><i></i></span>` : `<span class="rs skip"></span>`;
+        const meta = sc.done ? `${sc.done}/${p.parts.length} parts · ${fmtPts(sc.got)}/${p.total} pts` : `${plural(p.parts.length, "part")} · ${p.total} pts`;
+        return `<a class="exrow prow" href="#/problems/${p.id}">${icon}<span class="ext">${esc(p.title)}<span class="prow-sub">Ch ${p.chapters.join(", ")} · ${p.minutes} min</span></span><span class="exm">${meta}</span><span class="exc">${I.chev}</span></a>`;
+      }).join("");
+      return `<section class="card glass${A()}" style="margin-top:20px"><div class="card-head"><h2>${title}</h2></div><p class="muted small" style="margin:-6px 0 10px">${sub}</p>${rows}</section>`;
+    }).join("");
+    app.innerHTML = `
+      <div class="page-head${A()}"><div><div class="eyebrow">Problems</div><h1>Olympiad problems</h1>
+        <p>Longer and harder than the practice questions: chained parts that mix math and code, paper-style Round 2 problems, coding under rules, and open-ended model training. Hints first, solutions when you ask. Points count when a part is right on the first try, before you open its solution.</p></div>
+        <div class="ph-stat"><b>${solved}</b> / ${parts} parts<br><b>${fmtPts(pts)}</b> / ${total} points</div></div>
+      ${sections}`;
+  }
+  const fmtPts = (x) => (Math.round(x * 10) / 10).toString();
+
+  function probView(p) {
+    probId = p.id;
+    const sc = probScore(p);
+    const pk = p.packages.map((x) => `<span class="tag mono">${esc(x)}</span>`).join("");
+    app.innerHTML = `
+      <div class="quiz learn probview">
+        <div class="quiz-top"><a class="btn btn-sm btn-ghost back" href="#/problems">${I.left}Problems</a><span class="spacer"></span>
+          <span class="muted small num" id="prob-score">${fmtPts(sc.got)} / ${p.total} pts · ${sc.done}/${p.parts.length} parts</span></div>
+        <article class="qcard glass lintro${A()}">
+          <div class="qmeta"><span class="tag">${esc(KIND[p.kind][0].replace(/s$/, ""))}</span><span>Chapters ${p.chapters.join(", ")}</span><span>About ${p.minutes} min</span><span style="flex:1"></span>${pk}</div>
+          <h2 class="ex-title">${esc(p.title)}</h2>
+          ${p.intro ? `<div class="qtext">${p.intro}</div>` : ""}
+          ${p.setup ? `<div class="panel psetup"><div class="panel-title">Setup code<span class="muted"> · runs before every code part</span><button class="btn btn-sm btn-ghost pcopy" data-act="pcopy">Copy</button></div>${p.setup_html}</div>` : ""}
+        </article>
+        ${p.parts.map((q) => `<article class="qcard glass pcard${A()}" id="part-${q.label}" data-part="${q.label}">${partHTML(p, q)}</article>`).join("")}
+        <div class="qactions"><a class="btn btn-ghost" href="#/problems">${I.left}All problems</a></div>
+      </div>`;
+    app.querySelectorAll(".prob-ta").forEach(sizeEditor);
+  }
+
+  function partHTML(p, q) {
+    const s = pst(p, q) || {};
+    const done = !!s.ok;
+    const badge = done ? `<span class="pc-st ok">${I.check}${s.pts ? `${fmtPts(s.pts)} pts` : "Solved"}</span>`
+      : s.n ? `<span class="pc-st bad">${q.type === "open" && s.pts ? `${fmtPts(s.pts)} pts so far` : "Not yet"}</span>` : "";
+    let body = "", act = "";
+    const hintBtn = q.hint ? `<button class="btn btn-sm btn-ghost" data-act="phint" data-part="${q.label}">${s.hintOpen ? "Hide hint" : "Hint"}</button>` : "";
+    const solBtn = q.type !== "free" && (q.solution || q.ref) ? `<button class="btn btn-sm btn-ghost" data-act="psol" data-part="${q.label}">${s.solOpen ? "Hide solution" : "Solution"}</button>` : "";
+    if (q.type === "mcq") {
+      const tried = s.tried || [];
+      body = `<div class="choices">${q.choices.map((c, i) => {
+        let cls = "", mark = "";
+        if (done || (s.sol && s.solOpen)) { if (i === q.answer) { cls = "is-right"; mark = done ? "Answer" : "Answer"; } else if (tried.includes(i)) cls = "is-tried"; }
+        else if (tried.includes(i)) { cls = "is-wrong"; mark = "Not this"; }
+        return `<button type="button" class="choice ${cls}" data-act="ppick" data-part="${q.label}" data-i="${i}" ${done || tried.includes(i) ? "disabled" : ""}>
+          <span class="key">${LETTERS[i]}</span><span class="ctext">${c}</span>${mark ? `<span class="mark">${mark}</span>` : ""}</button>`;
+      }).join("")}</div>`;
+      act = `${hintBtn}${solBtn}`;
+    } else if (q.type === "fill") {
+      const cls = done ? "is-right" : s.n ? "is-wrong" : "";
+      body = `<div class="fill"><input type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="000" aria-label="Your answer for part ${q.label}"
+        data-pfill="${q.label}" value="${s.ans != null ? esc(pad3(s.ans)) : ""}" class="${cls}" ${done ? "disabled" : ""}><span class="note">${done ? "Correct" : s.n ? `${pad3(s.ans)} is not it${s.n > 1 ? ` (${s.n} tries)` : ""}` : "Three digits, e.g. 007"}</span></div>`;
+      act = `${hintBtn}${solBtn}${done ? "" : `<span class="spacer"></span><button class="btn btn-sm btn-primary" data-act="pcheck" data-part="${q.label}">Check</button>`}`;
+    } else if (q.type === "free") {
+      body = `<textarea class="pfree-ta" data-pfree="${q.label}" rows="4" placeholder="Work it out here or on paper (optional; saved in this browser)." aria-label="Your answer for part ${q.label}">${esc(s.note || "")}</textarea>`;
+      const shown = s.sol;
+      act = `${hintBtn}<span class="spacer"></span>${shown ? (s.self ? `<span class="muted small">You marked this ${s.self === "ok" ? "right" : "not yet right"}.</span><button class="btn btn-sm btn-ghost" data-act="pself" data-part="${q.label}" data-v="${s.self === "ok" ? "bad" : "ok"}">${s.self === "ok" ? "Mark not right" : "Mark right"}</button>`
+        : `<button class="btn btn-sm btn-ghost" data-act="pself" data-part="${q.label}" data-v="bad">I missed something</button><button class="btn btn-sm btn-primary" data-act="pself" data-part="${q.label}" data-v="ok">I had it</button>`)
+        : `<button class="btn btn-sm btn-primary" data-act="pmodel" data-part="${q.label}">Compare with the model answer</button>`}`;
+    } else {
+      const key = pkey(p, q);
+      const src = PR.code[key] != null ? PR.code[key] : q.starter;
+      const rules = q.forbid.length ? `<div class="prules">Rules: ${q.forbid.map((r) => ({ loops: "no loops or comprehensions", matmul: "no @, dot, matmul or einsum", transpose: "no .T or transpose", linalg: "no np.linalg", imports: "no extra imports" }[r])).join(" · ")}</div>` : "";
+      body = `${rules}<div class="editor"><pre class="ed-hl" aria-hidden="true"><code>${hlPy(src)}</code></pre><textarea class="ed-ta prob-ta" data-part="${q.label}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code for part ${q.label}">${esc(src)}</textarea></div>`;
+      act = `<button class="btn btn-sm" data-act="prun" data-part="${q.label}">Run</button><button class="btn btn-sm btn-primary" data-act="pcheckc" data-part="${q.label}">${q.type === "open" ? "Score" : "Check"}</button><span class="spacer"></span>${hintBtn}${solBtn}<button class="btn btn-sm btn-ghost" data-act="preset" data-part="${q.label}">Reset</button>`;
+    }
+    return `<div class="pc-head"><span class="pc-label">Part ${esc(q.label)}</span><span class="muted small">${q.points} pts · ${TYPE_NOTE[q.type]}</span><span class="spacer"></span>${badge}</div>
+      <div class="qtext">${q.q}</div>${body}
+      <div class="pc-res" id="pres-${q.label}">${q.type === "code" || q.type === "open" ? codeResHTML(p, q) : ""}</div>
+      <div class="qactions pc-act">${act}</div>
+      <div class="pc-extra">${extraHTML(p, q)}</div>`;
+  }
+  function extraHTML(p, q) {
+    const s = pst(p, q) || {};
+    let h = "";
+    if (s.hintOpen && q.hint) h += `<div class="panel hint"><div class="panel-title">Hint</div><div class="prose">${q.hint}</div></div>`;
+    if ((s.solOpen || (q.type === "free" && s.sol)) && (q.solution || q.ref)) {
+      h += `<div class="panel"><div class="panel-title">${q.type === "free" ? "Model answer" : "Solution"}</div>${q.ref ? q.ref_html : ""}${q.solution ? `<div class="prose">${q.solution}</div>` : ""}</div>`;
+    }
+    return h;
+  }
+  function codeResHTML(p, q) {
+    const c = PCS[pkey(p, q)];
+    if (!c) return "";
+    let h = "";
+    if (c.status) h += `<div class="run-status${c.busy ? " busy" : ""}">${c.busy ? `<i class="spin"></i>` : ""}${esc(c.status)}</div>`;
+    if (c.fatal) h += `<div class="panel run-err"><div class="panel-title">Could not run</div><pre class="run-out">${esc(c.fatal)}</pre></div>`;
+    if (c.out && c.out.trim()) h += `<div class="panel"><div class="panel-title">Output</div><pre class="run-out">${esc(c.out.replace(/\n+$/, ""))}</pre></div>`;
+    const r = c.res;
+    if (r && r.error) h += `<div class="panel run-err"><div class="panel-title">Error</div><pre class="run-out">${esc(r.error)}</pre></div>`;
+    if (r && r.scores && r.scores.length) {
+      h += r.scores.map((x) => `<div class="pscore"><span>${esc(x[0])} = <b>${x[1].toFixed(4)}</b></span><span class="mbar"><i style="width:${Math.round(100 * x[4])}%"></i></span><span class="muted small">${Math.round(100 * x[4])}% of the points (none at ${x[2]}, all at ${x[3]})</span></div>`).join("");
+    }
+    if (r && r.tests && r.tests.length) {
+      const pass = r.tests.filter((t) => t[1]).length;
+      const all = pass === r.tests.length;
+      if (c.mode === "check") h += `<div class="verdict ${all ? "ok" : "bad"}"><span class="vicon">${all ? I.check : I.x}</span>${all ? (q.type === "open" ? "Full marks" : "All tests passed") : `${pass} of ${r.tests.length} tests passed`}</div>`;
+      h += `<div class="tests">${r.tests.map((t) => `<div class="trow2 ${t[1] ? "ok" : "bad"}"><span class="ti">${t[1] ? I.check : I.x}</span><span class="tn">${esc(t[0])}</span>${t[1] ? "" : `<pre class="tm">${esc(t[2])}</pre>`}</div>`).join("")}</div>`;
+    }
+    return h;
+  }
+  function partEl(label) { return app.querySelector(`.pcard[data-part="${CSS.escape(label)}"]`); }
+  function rePart(p, q, full) {
+    const el = partEl(q.label);
+    if (!el) return;
+    if (full || (q.type !== "code" && q.type !== "open")) {
+      el.innerHTML = partHTML(p, q);
+      const ta = el.querySelector(".prob-ta");
+      if (ta) sizeEditor(ta);
+    } else {
+      el.querySelector(".pc-res").innerHTML = codeResHTML(p, q);
+      const ex = el.querySelector(".pc-extra");
+      ex.innerHTML = extraHTML(p, q);
+      const head = el.querySelector(".pc-head");
+      const tmp = document.createElement("div");
+      tmp.innerHTML = partHTML(p, q);
+      head.replaceWith(tmp.querySelector(".pc-head"));
+      el.querySelector(".pc-act").replaceWith(tmp.querySelector(".pc-act"));
+    }
+    typeset(el);
+    const sc = probScore(p);
+    const top = document.getElementById("prob-score");
+    if (top) top.textContent = `${fmtPts(sc.got)} / ${p.total} pts · ${sc.done}/${p.parts.length} parts`;
+  }
+  const curProb = () => (current === "problems" && probId ? PBY[probId] : null);
+  const partOf = (p, label) => p.parts.find((q) => q.label === label);
+  function probPrelude(p, q) {
+    let src = p.setup || "";
+    for (const x of p.parts) {
+      if (x === q) break;
+      if ((x.type === "code" || x.type === "open") && x.ref) src += "\n" + x.ref;
+    }
+    return src;
+  }
+  function probEdited(ta) {
+    const p = curProb();
+    if (!p) return;
+    const q = partOf(p, ta.dataset.part);
+    const key = pkey(p, q);
+    clearTimeout(codeSaveTimer);
+    codeSaveTimer = setTimeout(() => { if (PR.code[key] !== ta.value) { PR.code[key] = ta.value; PR.ct[key] = Date.now(); saveR(); } }, 400);
+  }
+  function probRun(label, mode) {
+    const p = curProb();
+    if (!p) return;
+    const q = partOf(p, label);
+    const key = pkey(p, q);
+    const c = PCS[key] || (PCS[key] = {});
+    if (c.busy) return;
+    const el = partEl(label);
+    const ta = el && el.querySelector(".prob-ta");
+    const code = ta ? ta.value : PR.code[key] != null ? PR.code[key] : q.starter;
+    if (PR.code[key] !== code) { PR.code[key] = code; PR.ct[key] = Date.now(); }
+    const s = pstate(p, q);
+    if (mode === "check") s.n++;
+    saveR();
+    Object.assign(c, { busy: true, out: "", res: null, fatal: null, mode, status: pyBooted ? "Running…" : PY_LOADING });
+    rePart(p, q);
+    const show = () => { if (curProb() === p) rePart(p, q); };
+    pyCall({ code, tests: q.tests, packages: p.packages, mode, prelude: probPrelude(p, q), forbid: q.forbid, limit: q.type === "open" ? 120000 : 30000 }, (st) => { c.status = st; show(); }).then((r) => {
+      c.busy = false;
+      c.status = r.timeout ? pyStopped(r.timeout) : r.fatal ? "" : `Finished in ${r.secs.toFixed(1)} s`;
+      c.out = r.out || "";
+      c.res = r.res;
+      c.fatal = r.fatal || null;
+      if (mode === "check" && r.res && !r.res.error && r.res.tests && r.res.tests.length) {
+        const all = r.res.tests.every((t) => t[1]);
+        const sc = r.res.scores || [];
+        if (q.type === "open" && sc.length) solveNow(p, q, Math.min(...sc.map((x) => x[4])));
+        else if (all) solveNow(p, q, 1);
+        saveR();
+      }
+      show();
+    });
+  }
+  function probCheckFill(label) {
+    const p = curProb();
+    const q = p && partOf(p, label);
+    const el = q && partEl(label);
+    if (!el) return;
+    const inp = el.querySelector("input[data-pfill]");
+    const v = inp.value.trim();
+    if (!/^\d{1,3}$/.test(v)) { toast("Enter an integer from 000 to 999."); inp.focus(); return; }
+    const s = pstate(p, q);
+    s.ans = +v;
+    s.n++;
+    if (+v === q.answer) { if (s.n === 1 || s.sol) solveNow(p, q, s.n === 1 ? 1 : 0); else { s.ok = true; s.pts = s.pts || 0; s.t = Date.now(); } }
+    else s.t = Date.now();
+    saveR();
+    rePart(p, q);
+  }
+  const PROB_ACTIONS = {
+    preload() { probLoading = null; render(); },
+    pcopy(el) {
+      const p = curProb();
+      if (!p) return;
+      const done = () => { el.textContent = "Copied"; setTimeout(() => (el.textContent = "Copy"), 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(p.setup).then(done, () => toast("Copy failed: select the code instead."));
+    },
+    ppick(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const s = pstate(p, q);
+      const i = +el.dataset.i;
+      s.tried = s.tried || [];
+      s.n++;
+      if (i === q.answer) {
+        if (s.n === 1 && !s.sol) solveNow(p, q, 1);
+        else { s.ok = true; s.pts = s.pts || 0; s.t = Date.now(); }
+      } else { s.tried.push(i); s.t = Date.now(); }
+      saveR();
+      rePart(p, q);
+    },
+    pcheck(el) { probCheckFill(el.dataset.part); },
+    pcheckc(el) { probRun(el.dataset.part, "check"); },
+    prun(el) { probRun(el.dataset.part, "run"); },
+    phint(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const s = pstate(p, q);
+      s.hintOpen = !s.hintOpen;
+      if (s.hintOpen) s.hint = true;
+      saveR();
+      rePart(p, q);
+    },
+    async psol(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const s = pstate(p, q);
+      if (!s.solOpen && !s.ok && !s.sol) {
+        const ok = await confirmModal({ title: "Show the solution?", body: "This part will no longer earn points. Try the hint first if you have not.", ok: "Show it" });
+        if (!ok) return;
+      }
+      s.solOpen = !s.solOpen;
+      if (s.solOpen) s.sol = true;
+      s.t = s.t || Date.now();
+      saveR();
+      rePart(p, q, q.type !== "code" && q.type !== "open");
+      if (q.type === "code" || q.type === "open") rePart(p, q);
+    },
+    pmodel(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const s = pstate(p, q);
+      s.sol = true;
+      s.t = Date.now();
+      saveR();
+      rePart(p, q);
+    },
+    pself(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const s = pstate(p, q);
+      s.self = el.dataset.v;
+      s.n = Math.max(1, s.n);
+      if (s.self === "ok") { s.ok = true; s.pts = q.points; } else { s.ok = false; s.pts = 0; }
+      s.t = Date.now();
+      saveR();
+      rePart(p, q);
+    },
+    async preset(el) {
+      const p = curProb();
+      const q = partOf(p, el.dataset.part);
+      const ok = await confirmModal({ title: "Reset the code?", body: "Your code for this part is replaced by the starter code.", ok: "Reset", danger: true });
+      if (!ok) return;
+      const key = pkey(p, q);
+      PR.code[key] = null;
+      PR.ct[key] = Date.now();
+      delete PCS[key];
+      saveR();
+      rePart(p, q, true);
+    },
+  };
+  app.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.matches && t.matches("textarea[data-pfree]")) {
+      const p = curProb();
+      if (!p) return;
+      const q = partOf(p, t.dataset.pfree);
+      clearTimeout(codeSaveTimer);
+      codeSaveTimer = setTimeout(() => { const s = pstate(p, q); s.note = t.value; s.t = s.t || Date.now(); saveR(); }, 500);
+    } else if (t.matches && t.matches("input[data-pfill]")) {
+      t.value = t.value.replace(/\D/g, "").slice(0, 3);
+    }
+  });
+  app.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-pfill]")) { e.preventDefault(); probCheckFill(e.target.dataset.pfill); }
+  });
 
   // ------------------------------------------------------------ merging (file import and account sync)
   // Each merge copies into dst whatever src has that dst lacks or has an older copy of, and returns how many
@@ -2323,6 +2705,26 @@
     for (const f of ["qz", "at"]) if (isObj(src[f])) for (const [id, v] of Object.entries(src[f])) if (isObj(v) && !dst[f][id] && ok[f](id) && (f !== "at" || Array.isArray(v.log))) { dst[f][id] = v; n++; }
     return n;
   }
+  const normR = (o) => ({ p: isObj(o && o.p) ? o.p : {}, code: isObj(o && o.code) ? o.code : {}, ct: isObj(o && o.ct) ? o.ct : {} });
+  function mergeProb(dst, src) {
+    let n = 0;
+    if (!isObj(src)) return 0;
+    if (isObj(src.p)) for (const [k, v] of Object.entries(src.p)) {
+      if (!isObj(v) || typeof v.t !== "number") continue;
+      if (!dst.p[k] || v.t > (dst.p[k].t || 0)) { dst.p[k] = v; n++; }
+    }
+    const sct = isObj(src.ct) ? src.ct : {};
+    if (isObj(src.code)) for (const [k, c] of Object.entries(src.code)) {
+      if (c !== null && typeof c !== "string") continue;
+      const st = typeof sct[k] === "number" ? sct[k] : 0;
+      if (dst.code[k] === undefined || st > (dst.ct[k] || 0)) {
+        if (dst.code[k] !== c || dst.ct[k] !== st) n++;
+        dst.code[k] = c;
+        if (st) dst.ct[k] = st;
+      }
+    }
+    return n;
+  }
   function mergeCode(dst, src) {
     let n = 0;
     if (!isObj(src)) return 0;
@@ -2349,17 +2751,17 @@
   const SB_LIB = "assets/vendor/supabase-2.119.2.min.js";
   const SB_STORE = "aio-auth";
   const KEY_SY = "aio-sync-v1"; // { uid: account whose data this browser holds, at: last good sync, epoch: last reset seen }
-  const SYNC_KINDS = ["progress", "learn", "code"];
+  const SYNC_KINDS = ["progress", "learn", "code", "problems"];
   const SY = Object.assign({ uid: null, at: 0, epoch: 0 }, readJSON(KEY_SY, {}));
   const saveSY = () => writeJSON(KEY_SY, SY);
   let sb = null, sbLoad = null, sbUser = null, recovering = false;
   const sync = { busy: false, again: false, timer: null, err: "", dirty: false, fresh: false };
   const siteURL = () => location.origin + location.pathname;
   const authInHash = () => /(^#|&)(access_token|error_description)=/.test(location.hash);
-  const localBlob = (k) => (k === "progress" ? P : k === "learn" ? L : CP);
-  const normOf = { progress: normP, learn: normL, code: normC };
-  const mergeOf = { progress: (d, s) => mergeProgress(d, s).n, learn: mergeLearn, code: mergeCode };
-  const hasLocalData = () => Object.keys(P.q).length + P.hist.length + Object.keys(L.done).length + Object.keys(L.read || {}).length + Object.keys(CP.code).length + Object.keys(CP.done).length > 0;
+  const localBlob = (k) => (k === "progress" ? P : k === "learn" ? L : k === "code" ? CP : PR);
+  const normOf = { progress: normP, learn: normL, code: normC, problems: normR };
+  const mergeOf = { progress: (d, s) => mergeProgress(d, s).n, learn: mergeLearn, code: mergeCode, problems: mergeProb };
+  const hasLocalData = () => Object.keys(P.q).length + P.hist.length + Object.keys(L.done).length + Object.keys(L.read || {}).length + Object.keys(CP.code).length + Object.keys(CP.done).length + Object.keys(PR.p).length > 0;
 
   function loadSb() {
     if (sbLoad) return sbLoad;
@@ -2402,8 +2804,9 @@
     P = { v: 1, q: {}, hist: [] };
     L = { done: {}, at: {}, read: {}, qz: {} };
     CP = { code: {}, done: {}, tried: {}, ct: {} };
+    PR = { p: {}, code: {}, ct: {} };
     CT = null;
-    writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP); saveCT();
+    writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP); writeJSON(KEY_PR, PR); saveCT();
     updateBadge();
   }
   syncDirty = () => {
@@ -2455,7 +2858,7 @@
     let pulled = 0;
     for (const k of SYNC_KINDS) if (remote[k]) pulled += mergeOf[k](localBlob(k), remote[k].data);
     if (pulled) {
-      writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP);
+      writeJSON(KEY_P, P); writeJSON(KEY_L, L); writeJSON(KEY_C, CP); writeJSON(KEY_PR, PR);
       updateBadge();
       refreshView();
     }
@@ -2477,7 +2880,7 @@
   function refreshView() {
     if (document.querySelector(".modal-back")) return;
     const [a] = learnParts();
-    const safe = ["practice", "review", "mistakes", "progress"].includes(current) || (current === "contest" && !CT) || (current === "learn" && (!a || /^\d+$/.test(a)));
+    const safe = ["practice", "review", "mistakes", "progress"].includes(current) || (current === "problems" && !probId) || (current === "contest" && !CT) || (current === "learn" && (!a || /^\d+$/.test(a)));
     if (safe) render();
   }
   function errText(e) {
@@ -2941,7 +3344,7 @@
     import() { document.getElementById("import-file").click(); },
     async reset() {
       const acct = sbUser ? ` It also clears your account (${esc(sbUser.email)}) and every device signed in to it.` : "";
-      const ok = await confirmModal({ title: "Reset all progress?", body: `This erases every answer record, your mistake list, your session history, your worked-example and reading progress and your saved code in this browser.${acct} Export first if you might want it back.`, ok: "Reset", danger: true });
+      const ok = await confirmModal({ title: "Reset all progress?", body: `This erases every answer record, your mistake list, your session history, your worked-example, reading and problem progress and your saved code in this browser.${acct} Export first if you might want it back.`, ok: "Reset", danger: true });
       if (!ok) return;
       if (sbUser) {
         try { await wipeCloud(); } catch (e) { toast("Could not clear your account: " + errText(e)); return; }
@@ -2951,6 +3354,8 @@
       toast("Progress reset.");
     },
   };
+
+  Object.assign(ACTIONS, PROB_ACTIONS);
 
   app.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-qnum]")) { e.preventDefault(); qzCheckNum(+e.target.dataset.qnum); }

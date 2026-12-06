@@ -17,6 +17,7 @@ Types: mcq (exactly 5 choices, one correct), multi (4-6 choices, at least one
 correct), fill (integer answer 0..999, no choices). Difficulty: 1 warm-up,
 2 standard, 3 challenging. The optional flag `fixed` keeps choice order.
 """
+import hashlib
 import html
 import json
 import pathlib
@@ -26,6 +27,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import diagrams  # noqa: E402
 import readbuild  # noqa: E402
+import probbuild  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
@@ -586,6 +588,8 @@ def main():
         if ch in learn:
             learn[ch]["read"] = toc
             learn[ch]["readv"] = read_v[ch]
+    probs, perr = probbuild.build(CONTENT, ROOT / "docs" / "data" / "problems.js", md, highlight_py, write=not errors)
+    errors += perr
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -597,7 +601,9 @@ def main():
         by[q["sub"]][0] += 1
         by[q["sub"]][q["diff"]] += 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"outline": outline, "questions": questions}
+    pfile = ROOT / "docs" / "data" / "problems.js"
+    probs_v = hashlib.md5(pfile.read_bytes()).hexdigest()[:8] if pfile.exists() else ""
+    payload = {"outline": outline, "questions": questions, "probs_v": probs_v}
     OUT.write_text("window.AIO_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
     LEARN_OUT.write_text("window.AIO_LEARN = " + json.dumps(learn, ensure_ascii=False, separators=(",", ":")) + ";\n",
@@ -605,6 +611,7 @@ def main():
     CODE_OUT.write_text("window.AIO_CODE = " + json.dumps(code, ensure_ascii=False, separators=(",", ":")) + ";\n",
                         encoding="utf-8")
     print(f"code: {sum(len(v) for v in code.values())} exercises")
+    print(f"problems: {len(probs)} ({sum(len(p['parts']) for p in probs)} parts)")
     nex = sum(len(v["ex"]) for v in learn.values())
     print(f"learn: {len(learn)} chapters, {nex} worked examples")
     print(f"read: {len(read_toc)} chapters, {sum(len(t) for t in read_toc.values())} sections")
