@@ -1,0 +1,666 @@
+@problem linattn
+@title Linear attention and causal prefix sums
+@kind paper
+@chapters 20 7 5
+@minutes 70
+@packages numpy
+@intro
+This problem follows the style of Round 2, Problem 1 (2026), but adds the causal mask used in language models.
+
+For one head, the rows of $Q, K, V \in \mathbb R^{T\times d}$ are $\mathbf q_t^\top, \mathbf k_t^\top, \mathbf v_t^\top$. Causal softmax attention outputs
+$$\mathbf o_t = \frac{\sum_{j \le t} \exp\!\big(\mathbf q_t^\top\mathbf k_j/\sqrt d\big)\,\mathbf v_j}{\sum_{j \le t} \exp\!\big(\mathbf q_t^\top\mathbf k_j/\sqrt d\big)}, \qquad t = 0, \dots, T-1.$$
+Linear attention replaces $\exp(\mathbf q^\top\mathbf k/\sqrt d)$ by $\phi(\mathbf q)^\top\phi(\mathbf k)$ for a feature map $\phi:\mathbb R^d\to\mathbb R^\ell$ with positive outputs. The setup defines $\phi(\mathbf x) = 1 + \mathrm{ELU}(\mathbf x)$ (so $\ell = d$), applied to each row.
+@setup
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, d = 48, 8
+Q = rng.normal(size=(T, d))
+K = rng.normal(size=(T, d))
+V = rng.normal(size=(T, d))
+
+def elu(x):
+    return np.where(x > 0, x, np.expm1(np.minimum(x, 0)))
+
+def phi(x):
+    return 1 + elu(x)
+```
+
+@part 1.1 5
+@type fill
+@q
+Forming the score matrix $QK^\top$ for $T = 4096$ and $d = 64$ takes $2^m$ multiply-adds. Enter $m$.
+@hint
+$T^2$ entries, each a dot product of length $d$.
+@solution
+$T^2 d = 2^{12}\cdot2^{12}\cdot2^6 = 2^{30}$, so $m = 30$. The cost and the memory of the score matrix grow as $T^2$.
+@verify
+```python
+import math
+print(int(math.log2(4096 * 4096 * 64)))
+```
+@answer 30
+
+@part 1.2 10
+@type code
+@forbid loops
+@q
+Write `softmax_attention(Q, K, V, causal=False)` that returns the $T\times d$ matrix of outputs. With `causal=True`, token $t$ attends only to $j \le t$. Use a numerically stable softmax. No loops.
+@starter
+```python
+def softmax_attention(Q, K, V, causal=False):
+    pass
+```
+@tests
+```python
+# matches the definition
+def slow(Q, K, V, causal):
+    O = np.zeros_like(V)
+    for t in range(len(Q)):
+        J = np.arange(t + 1) if causal else np.arange(len(K))
+        s = K[J] @ Q[t] / np.sqrt(Q.shape[1])
+        a = np.exp(s - s.max())
+        O[t] = a @ V[J] / a.sum()
+    return O
+check(softmax_attention(Q, K, V), slow(Q, K, V, False), "non-causal")
+check(softmax_attention(Q, K, V, causal=True), slow(Q, K, V, True), "causal")
+```
+```python
+# stable for large scores
+O = softmax_attention(100 * Q, K, V, causal=True)
+assert np.isfinite(O).all(), "overflow with large scores"
+```
+@hint
+Build $S = QK^\top/\sqrt d$. For the mask, set the entries above the diagonal to `-np.inf` (`np.triu(np.ones((T, T), bool), 1)` selects them). Subtract each row's maximum before `np.exp`.
+@ref
+```python
+def softmax_attention(Q, K, V, causal=False):
+    S = Q @ K.T / np.sqrt(Q.shape[1])
+    if causal:
+        S = np.where(np.triu(np.ones(S.shape, bool), 1), -np.inf, S)
+    S = S - S.max(axis=1, keepdims=True)
+    A = np.exp(S)
+    return A / A.sum(axis=1, keepdims=True) @ V
+```
+@solution
+After the mask, $e^{-\infty} = 0$ removes the future tokens. Every row keeps at least its diagonal entry, so the row maximum is finite and the subtraction is safe.
+
+@part 1.3 10
+@type free
+@q
+With $\phi$ in place of the exponential, show that
+$$\mathbf o_t = \frac{S_t^\top\,\phi(\mathbf q_t)}{\mathbf z_t^\top\phi(\mathbf q_t)}, \qquad S_t = \sum_{j\le t}\phi(\mathbf k_j)\,\mathbf v_j^\top \in\mathbb R^{\ell\times d}, \quad \mathbf z_t = \sum_{j\le t}\phi(\mathbf k_j)\in\mathbb R^\ell,$$
+and deduce the time to compute all outputs and the memory needed to generate one new token at a time.
+@hint
+Pull $\phi(\mathbf q_t)^\top$ out of both sums. Then note $S_t = S_{t-1} + \phi(\mathbf k_t)\mathbf v_t^\top$.
+@solution
+Numerator: $\sum_{j\le t}\phi(\mathbf q_t)^\top\phi(\mathbf k_j)\,\mathbf v_j = \sum_{j \le t}\mathbf v_j\,\phi(\mathbf k_j)^\top\phi(\mathbf q_t) = S_t^\top\phi(\mathbf q_t)$, since $\phi(\mathbf q_t)^\top\phi(\mathbf k_j)$ is a scalar. Denominator: $\sum_{j\le t}\phi(\mathbf k_j)^\top\phi(\mathbf q_t) = \mathbf z_t^\top\phi(\mathbf q_t)$.
+
+The prefix sums update in $O(\ell d)$ per token, and each output costs $O(\ell d)$, so all $T$ outputs cost $O(T\ell d)$: linear in $T$. To generate token $t+1$ one needs only $S_t$ and $\mathbf z_t$: $O(\ell d)$ memory, independent of $t$. The model runs like an RNN with state $(S_t, \mathbf z_t)$, while softmax attention must keep all past keys and values.
+
+@part 1.4 15
+@type code
+@forbid loops
+@q
+Write `causal_linear_attention(Q, K, V)` with the setup's `phi`, using prefix sums (`np.cumsum`) as in part 1.3. No loops.
+@starter
+```python
+def causal_linear_attention(Q, K, V):
+    pass
+```
+@tests
+```python
+# matches the quadratic form with a causal mask
+A = np.tril(phi(Q) @ phi(K).T)
+want = A @ V / A.sum(axis=1, keepdims=True)
+check(causal_linear_attention(Q, K, V), want, "outputs")
+```
+```python
+# the first output is v_0
+check(causal_linear_attention(Q, K, V)[0], V[0], "o_0")
+```
+@hint
+`phi(K)[:, :, None] * V[:, None, :]` has shape $(T, \ell, d)$; its cumulative sum along axis $0$ gives every $S_t$. Then `np.einsum("tl,tld->td", phi(Q), S)` gives the numerators.
+@ref
+```python
+def causal_linear_attention(Q, K, V):
+    fq, fk = phi(Q), phi(K)
+    S = np.cumsum(fk[:, :, None] * V[:, None, :], axis=0)
+    z = np.cumsum(fk, axis=0)
+    num = np.einsum("tl,tld->td", fq, S)
+    den = (fq * z).sum(axis=1, keepdims=True)
+    return num / den
+```
+@solution
+This stores all $T$ states at once ($O(T\ell d)$ memory), which is fine for checking; a production kernel runs the recurrence in chunks. Since $\phi > 0$, the denominators are positive.
+
+@part 1.5 10
+@type code
+@forbid loops
+@q
+The truncated series $e^s \approx 1 + s + s^2/2$ can be written exactly as a dot product of features. Write `taylor_features(X)` that maps each row $\mathbf x$ of `X` (shape $(T, d)$) to a row $\psi(\mathbf x)$ such that
+$$\psi(\mathbf q)^\top\psi(\mathbf k) = 1 + s + \tfrac12 s^2, \qquad s = \mathbf q^\top\mathbf k/\sqrt d.$$
+Put the entries in this order: first $1$, then the $d$ linear terms, then all $d^2$ products $x_a x_b$ in row-major order. No loops.
+@starter
+```python
+def taylor_features(X):
+    pass
+```
+@tests
+```python
+# reproduces 1 + s + s^2 / 2
+S = Q @ K.T / np.sqrt(d)
+check(taylor_features(Q) @ taylor_features(K).T, 1 + S + S ** 2 / 2, "feature dot products")
+```
+```python
+# layout
+F = taylor_features(Q)
+check(F.shape, (T, 1 + d + d * d), "shape")
+check(F[:, 0], np.ones(T), "first column")
+```
+@hint
+$(\mathbf q^\top\mathbf k)^2 = \sum_{a,b} q_aq_b\,k_ak_b = \mathrm{vec}(\mathbf q\mathbf q^\top)^\top\mathrm{vec}(\mathbf k\mathbf k^\top)$. Scale the linear part by $d^{-1/4}$ and the quadratic part by $1/\sqrt{2d}$.
+@ref
+```python
+def taylor_features(X):
+    n, dd = X.shape
+    quad = (X[:, :, None] * X[:, None, :]).reshape(n, dd * dd)
+    return np.hstack([np.ones((n, 1)), X / dd ** 0.25, quad / np.sqrt(2 * dd)])
+```
+@solution
+With $\psi(\mathbf x) = \big(1,\ \mathbf x/d^{1/4},\ \mathrm{vec}(\mathbf x\mathbf x^\top)/\sqrt{2d}\big)$: $\psi(\mathbf q)^\top\psi(\mathbf k) = 1 + \frac{\mathbf q^\top\mathbf k}{\sqrt d} + \frac{(\mathbf q^\top\mathbf k)^2}{2d} = 1 + s + \frac{s^2}{2}$.
+
+@part 1.6 5
+@type fill
+@q
+What is the feature dimension $\ell$ of the map in part 1.5 when $d = 16$?
+@hint
+Count the three blocks.
+@solution
+$\ell = 1 + d + d^2 = 1 + 16 + 256 = 273$. (Using only $a \le b$ would give $1 + d + d(d+1)/2 = 153$, with the off-diagonal products scaled by $\sqrt2$.)
+@verify
+```python
+print(1 + 16 + 16 ** 2)
+```
+@answer 273
+
+@part 1.7 5
+@type mcq
+@q
+Why can no feature map with finite $\ell$ satisfy $\phi(\mathbf q)^\top\phi(\mathbf k) = \exp(\mathbf q^\top\mathbf k/\sqrt d)$ for all $\mathbf q, \mathbf k$?
+@choices
+A. Because $\exp$ can be negative.
+B. Because $\phi(Q)\phi(K)^\top$ has rank at most $\ell$, while $[\exp(\mathbf q_i^\top\mathbf k_j/\sqrt d)]_{ij}$ can have any rank as $T$ grows.
+C. Because $\exp$ is not continuous.
+D. Because $QK^\top$ is not symmetric.
+E. Because $\phi$ must be linear.
+@answer B
+@hint
+Compare ranks. In one dimension, the matrix $[e^{x_iy_j}]$ for distinct $x_i$ and distinct $y_j$ is invertible.
+@solution
+A product $\phi(Q)\phi(K)^\top$ of $T\times\ell$ and $\ell\times T$ matrices has rank at most $\ell$. But for distinct scalars, $[e^{x_iy_j}]_{i,j<T}$ is nonsingular for every $T$ (a generalized Vandermonde matrix), so its rank is $T$. A finite $\ell$ fails once $T > \ell$. Equivalently, the Taylor series of $e^s$ never terminates.
+@verify
+```python
+x = np.linspace(0.1, 1.0, 6); yv = np.linspace(-1.0, 1.0, 6)
+print("B" if np.linalg.matrix_rank(np.exp(np.outer(x, yv)), tol=1e-12) == 6 else "?")
+```
+
+@part 1.8 10
+@type fill
+@q
+Compare costs for $d = 64$: softmax attention costs about $T^2 d$, and linear attention with the features of part 1.5 costs about $T\ell d$ with $\ell = 1 + d + d^2$. The smallest power of two $T = 2^m$ for which the linear version is cheaper is $2^m$. Enter $m$.
+@hint
+$T\ell d < T^2 d \iff T > \ell$.
+@solution
+$\ell = 1 + 64 + 4096 = 4161$, so we need $T > 4161$: the first power of two is $8192 = 2^{13}$. Exact Taylor features are only worth it for long sequences; practical linear attention uses small $\ell$ (like $\phi = 1 + \mathrm{ELU}$, $\ell = d$) and accepts a different kernel.
+@verify
+```python
+l = 1 + 64 + 64 ** 2
+m = 0
+while not 2 ** m > l:
+    m += 1
+print(m)
+```
+@answer 13
+
+@part 1.9 5
+@type mcq
+@q
+A language model generates text one token at a time. Compared with softmax attention with a key/value cache, causal linear attention needs, per head, to produce token $t$:
+@choices
+A. $O(t\,d)$ memory and $O(t\,d)$ time
+B. $O(\ell d)$ memory and $O(\ell d)$ time, independent of $t$
+C. $O(t^2)$ memory
+D. $O(1)$ memory and $O(t)$ time
+E. the same as softmax attention
+@answer B
+@hint
+Part 1.3.
+@solution
+The state $(S_t, \mathbf z_t)$ has $\ell d + \ell$ numbers and updates in $O(\ell d)$; nothing grows with $t$. Softmax attention with a cache stores $t$ keys and values and does $O(td)$ work per token.
+@verify
+```python
+print("B")
+```
+
+@problem lora-kv
+@title Fine-tuning and serving: LoRA and the KV cache
+@kind paper
+@chapters 20 21
+@minutes 60
+@packages numpy
+@intro
+A decoder-only transformer has $32$ layers, model width $d = 4096$, and $32$ attention heads of size $128$. Each layer has square projection matrices $W_Q, W_K, W_V, W_O \in \mathbb R^{4096\times4096}$ (no biases). Weights and cached activations are stored in 16-bit floats (2 bytes each). $1\ \text{KiB} = 2^{10}$ bytes and $1\ \text{GiB} = 2^{30}$ bytes.
+
+LoRA freezes a weight $W\in\mathbb R^{d_\text{out}\times d_\text{in}}$ and learns $A\in\mathbb R^{r\times d_\text{in}}$, $B\in\mathbb R^{d_\text{out}\times r}$, so the layer computes $\mathbf x \mapsto W\mathbf x + \frac{\alpha}{r}BA\mathbf x$.
+@setup
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+```
+
+@part a 5
+@type fill
+@q
+How many parameters do the four attention projections of one layer have, in millions (rounded to the nearest integer)?
+@hint
+$4 \cdot 4096^2$.
+@solution
+$4\cdot 4096^2 = 67{,}108{,}864 \approx 67$ million, about $2.1$ billion over $32$ layers.
+@verify
+```python
+print(round(4 * 4096 ** 2 / 1e6))
+```
+@answer 67
+
+@part b 5
+@type fill
+@q
+LoRA with rank $r = 16$ is applied to $W_Q$ and $W_V$ in all $32$ layers. How many trainable parameters is that? Enter the count divided by $2^{16}$.
+@hint
+Each adapted matrix adds $r(d_\text{in} + d_\text{out})$ parameters.
+@solution
+$32 \cdot 2 \cdot 16\cdot(4096 + 4096) = 2^5\cdot2\cdot2^4\cdot2^{13} = 2^{23}$, about $8.4$ million (under $0.5\%$ of the frozen attention weights). Divided by $2^{16}$: $128$.
+@verify
+```python
+print(32 * 2 * 16 * (4096 + 4096) // 2 ** 16)
+```
+@answer 128
+
+@part c 10
+@type code
+@q
+Write `lora_forward(X, W, A, B, alpha)` for a batch `X` of shape $(n, d_\text{in})$ (rows are inputs), returning $(n, d_\text{out})$. Do not form the $d_\text{out}\times d_\text{in}$ matrix $BA$: multiply by $A$ first. Also write `merge(W, A, B, alpha)` that returns the single matrix to use after training.
+@starter
+```python
+def lora_forward(X, W, A, B, alpha):
+    pass
+
+def merge(W, A, B, alpha):
+    pass
+```
+@tests
+```python
+# forward = merged weight
+din, dout, r = 12, 10, 3
+W = rng.normal(size=(dout, din)); A = rng.normal(size=(r, din)); B = rng.normal(size=(dout, r))
+Xb = rng.normal(size=(5, din))
+check(lora_forward(Xb, W, A, B, 8.0), Xb @ merge(W, A, B, 8.0).T, "forward equals the merged layer")
+check(merge(W, A, B, 8.0), W + 8.0 / 3 * B @ A, "merged weight")
+```
+```python
+# the update has rank at most r
+check(np.linalg.matrix_rank(merge(W, A, B, 8.0) - W), 3, "rank of the update")
+```
+```python
+# B = 0 leaves the layer unchanged
+check(lora_forward(Xb, W, A, np.zeros_like(B), 8.0), Xb @ W.T, "B = 0")
+```
+@hint
+Rows are inputs, so the frozen layer is `X @ W.T`. The adapter is `(X @ A.T) @ B.T`, scaled by `alpha / r`, where `r = A.shape[0]`.
+@ref
+```python
+def lora_forward(X, W, A, B, alpha):
+    r = A.shape[0]
+    return X @ W.T + (alpha / r) * (X @ A.T) @ B.T
+
+def merge(W, A, B, alpha):
+    return W + (alpha / A.shape[0]) * B @ A
+```
+@solution
+Computing `(X @ A.T) @ B.T` costs $O(nr(d_\text{in} + d_\text{out}))$ instead of $O(d_\text{in}d_\text{out}r)$ to form $BA$. After training, merging gives an ordinary dense layer, so inference costs nothing extra.
+
+@part d 5
+@type free
+@q
+LoRA initializes $B = 0$ and $A$ randomly. Explain why the model's behaviour at the start of fine-tuning is the pretrained one, and why initializing both $A = 0$ and $B = 0$ would fail.
+@hint
+Write the gradients of the loss with respect to $A$ and $B$ for one input, with $\mathbf g = \partial \text{loss}/\partial\mathbf y$.
+@solution
+With $B = 0$ the update $BA = 0$, so the layer equals $W$: training starts exactly at the pretrained model. For one input, $\mathbf y = W\mathbf x + \frac\alpha r BA\mathbf x$, so $\nabla_B = \frac\alpha r\,\mathbf g\,(A\mathbf x)^\top$ and $\nabla_A = \frac\alpha r\,B^\top\mathbf g\,\mathbf x^\top$. With $A$ random, $\nabla_B \ne 0$, so $B$ starts to move (and then $A$ does too). If both are zero, both gradients are zero and gradient descent never leaves the starting point.
+
+@part e 5
+@type fill
+@q
+During generation, every layer caches the key and value vector (each of size $4096$) of every past token. How many KiB of cache does one token need across all $32$ layers?
+@hint
+$2$ vectors $\times$ $32$ layers $\times$ $4096$ numbers $\times$ $2$ bytes.
+@solution
+$2\cdot32\cdot4096\cdot2 = 524{,}288$ bytes $= 512$ KiB per token.
+@verify
+```python
+print(2 * 32 * 4096 * 2 // 1024)
+```
+@answer 512
+
+@part f 5
+@type fill
+@q
+With grouped-query attention, the $32$ query heads share $8$ key/value heads of size $128$. How many KiB of cache does one token need now?
+@hint
+Only the key/value width changes: $8\cdot128$ instead of $4096$.
+@solution
+$2\cdot32\cdot(8\cdot128)\cdot2 = 131{,}072$ bytes $= 128$ KiB: four times less.
+@verify
+```python
+print(2 * 32 * 8 * 128 * 2 // 1024)
+```
+@answer 128
+
+@part g 5
+@type fill
+@q
+Back to full multi-head attention ($512$ KiB per token). A GPU has $16$ GiB free for the cache and serves a batch of $8$ sequences of equal length. What is the longest length that fits? Enter it divided by $1024$.
+@hint
+$16\cdot 2^{30} / (8 \cdot 2^{19})$.
+@solution
+$16\,\text{GiB}/(8\cdot512\,\text{KiB}) = 2^{34}/2^{22} = 4096$ tokens, so the answer is $4$. Long contexts and large batches are limited by the cache, not by the weights.
+@verify
+```python
+print(16 * 2 ** 30 // (8 * 512 * 1024) // 1024)
+```
+@answer 4
+
+@part h 15
+@type code
+@forbid loops
+@q
+Write `attend_step(Kc, Vc, q, k, v)` for one head of size $d$. `Kc` and `Vc` hold the cached keys and values of the past tokens, shape $(t, d)$ (with $t \ge 0$). Append `k` and `v`, compute the new token's output $\mathbf o = \mathrm{softmax}(K\mathbf q/\sqrt d)^\top V$ over all $t+1$ cached rows, and return `(o, Kc_new, Vc_new)`. No loops.
+@starter
+```python
+def attend_step(Kc, Vc, q, k, v):
+    pass
+```
+@tests
+```python
+# decoding token by token reproduces causal attention
+Tn, dh = 20, 6
+Qs, Ks, Vs = rng.normal(size=(3, Tn, dh))
+S = Qs @ Ks.T / np.sqrt(dh)
+S = np.where(np.triu(np.ones((Tn, Tn), bool), 1), -np.inf, S)
+A = np.exp(S - S.max(axis=1, keepdims=True)); A /= A.sum(axis=1, keepdims=True)
+want = A @ Vs
+Kc, Vc = np.zeros((0, dh)), np.zeros((0, dh))
+got = []
+for t in range(Tn):
+    o, Kc, Vc = attend_step(Kc, Vc, Qs[t], Ks[t], Vs[t])
+    got.append(o)
+check(np.array(got), want, "outputs of 20 decoding steps")
+check(Kc.shape, (Tn, dh), "cache shape at the end")
+```
+@hint
+`np.vstack([Kc, k])` appends a row. Scores are `Kc_new @ q / np.sqrt(d)`; subtract their maximum before `np.exp`.
+@ref
+```python
+def attend_step(Kc, Vc, q, k, v):
+    Kn, Vn = np.vstack([Kc, k]), np.vstack([Vc, v])
+    s = Kn @ q / np.sqrt(len(q))
+    a = np.exp(s - s.max())
+    return a @ Vn / a.sum(), Kn, Vn
+```
+@solution
+The new token only needs its own query and every key and value so far. Caching them avoids recomputing $K$ and $V$ for the whole prefix at each step.
+
+@part i 5
+@type mcq
+@q
+Generating token $t$ with the cache costs $O(td)$ per head. If the model instead recomputed attention over the whole prefix from scratch at every step, what would generating $T$ tokens cost per head, ignoring the projections?
+@choices
+A. $O(Td)$
+B. $O(T^2d)$
+C. $O(T^3d)$
+D. $O(T\log T\, d)$
+E. $O(d^2)$
+@answer C
+@hint
+At step $t$, full causal attention over $t$ tokens costs about $t^2d$. Sum over $t$.
+@solution
+$\sum_{t\le T}t^2 d = O(T^3d)$, against $\sum_{t \le T}td = O(T^2d)$ with the cache.
+@verify
+```python
+T_ = np.array([100, 200, 400])
+c = np.array([sum(t * t for t in range(1, n + 1)) for n in T_])
+print("C" if np.allclose(c[1:] / c[:-1], 8, rtol=0.05) else "?")
+```
+
+@problem clip-loss
+@title Contrastive learning: the CLIP loss
+@kind paper
+@chapters 21 8 11
+@minutes 60
+@packages numpy
+@intro
+CLIP trains an image encoder and a text encoder on a batch of $N$ matching (image, caption) pairs. Let $\hat I, \hat T \in\mathbb R^{N\times d}$ hold the unit-normalized embeddings (row $i$ of each comes from pair $i$) and let $Z = \hat I\hat T^\top/\tau$ with temperature $\tau > 0$. The loss averages two cross-entropies, one over each row of $Z$ (image $\to$ text) and one over each column (text $\to$ image), with the matching pair as the correct class:
+$$\mathcal L = \frac12\Big[-\frac1N\sum_i\log\frac{e^{Z_{ii}}}{\sum_j e^{Z_{ij}}} \;-\; \frac1N\sum_j\log\frac{e^{Z_{jj}}}{\sum_i e^{Z_{ij}}}\Big].$$
+@setup
+```python
+import numpy as np
+
+rng = np.random.default_rng(2)
+N, d = 16, 8
+img = rng.normal(size=(N, d))
+txt = img + 0.5 * rng.normal(size=(N, d))
+```
+
+@part a 10
+@type code
+@forbid loops
+@q
+Write `log_softmax(Z, axis=-1)` that returns $Z - \log\sum e^{Z}$ along `axis`, accurate even for entries around $\pm 10^4$. No loops.
+@starter
+```python
+def log_softmax(Z, axis=-1):
+    pass
+```
+@tests
+```python
+# ordinary values
+Z0 = rng.normal(size=(4, 5))
+check(log_softmax(Z0), Z0 - np.log(np.exp(Z0).sum(axis=1, keepdims=True)), "rows")
+check(log_softmax(Z0, axis=0), Z0 - np.log(np.exp(Z0).sum(axis=0, keepdims=True)), "columns")
+```
+```python
+# huge values
+Zb = np.array([[1e4, 1e4 - 1.0, -1e4]])
+check(log_softmax(Zb), np.array([[-np.log1p(np.exp(-1.0)), -1.0 - np.log1p(np.exp(-1.0)), -2e4 - np.log1p(np.exp(-1.0))]]), "huge entries")
+```
+@hint
+Subtract the maximum along `axis` (with `keepdims=True`) before exponentiating, and add nothing back: the shift cancels.
+@ref
+```python
+def log_softmax(Z, axis=-1):
+    Zs = Z - Z.max(axis=axis, keepdims=True)
+    return Zs - np.log(np.exp(Zs).sum(axis=axis, keepdims=True))
+```
+@solution
+$\log\sum_j e^{Z_j} = m + \log\sum_j e^{Z_j - m}$ for any $m$; with $m = \max_j Z_j$ the largest term is $e^0 = 1$, so nothing overflows and the sum is at least $1$.
+
+@part b 15
+@type code
+@forbid loops
+@q
+Write `clip_loss(I, Tx, tau)` that normalizes the rows of the raw embeddings `I` and `Tx` and returns $\mathcal L$. You may use `log_softmax` from part a. No loops.
+@starter
+```python
+def clip_loss(I, Tx, tau):
+    pass
+```
+@tests
+```python
+# against the definition
+def slow(I, Tx, tau):
+    Ih = I / np.linalg.norm(I, axis=1, keepdims=True); Th = Tx / np.linalg.norm(Tx, axis=1, keepdims=True)
+    Z = Ih @ Th.T / tau
+    li = [-(Z[i, i] - np.log(np.exp(Z[i]).sum())) for i in range(len(Z))]
+    lt = [-(Z[j, j] - np.log(np.exp(Z[:, j]).sum())) for j in range(len(Z))]
+    return (np.mean(li) + np.mean(lt)) / 2
+check(clip_loss(img, txt, 0.1), slow(img, txt, 0.1), "tau = 0.1")
+check(clip_loss(img, txt, 1.0), slow(img, txt, 1.0), "tau = 1")
+```
+```python
+# scale of the inputs does not matter; tiny tau does not overflow
+check(clip_loss(3 * img, 0.2 * txt, 0.1), clip_loss(img, txt, 0.1), "invariant to row scaling")
+assert np.isfinite(clip_loss(img, rng.normal(size=(N, d)), 1e-4)), "overflow at tau = 1e-4"
+```
+@hint
+`np.diag(log_softmax(Z, axis=1))` holds the image-to-text log-probabilities of the right captions; use `axis=0` for the other direction.
+@ref
+```python
+def clip_loss(I, Tx, tau):
+    Ih = I / np.sqrt((I ** 2).sum(axis=1, keepdims=True))
+    Th = Tx / np.sqrt((Tx ** 2).sum(axis=1, keepdims=True))
+    Z = Ih @ Th.T / tau
+    return -(np.diag(log_softmax(Z, axis=1)).mean() + np.diag(log_softmax(Z, axis=0)).mean()) / 2
+```
+@solution
+Row $i$ of `log_softmax(Z, axis=1)` is a distribution over captions for image $i$; the correct caption is entry $i$. Column $j$ of `log_softmax(Z, axis=0)` is a distribution over images for caption $j$. The loss is the average negative log-probability of the correct matches.
+
+@part c 5
+@type fill
+@q
+At initialization, suppose every entry of $Z$ is the same. For a batch of $N = 256$, enter $100\,\mathcal L$ rounded to the nearest integer.
+@hint
+Each softmax is uniform over $N$ classes.
+@solution
+Every probability is $1/N$, so both cross-entropies are $\ln N$ and $\mathcal L = \ln 256 \approx 5.545$. The answer is $555$. A loss near $\ln N$ means the model is guessing.
+@verify
+```python
+print(round(100 * np.log(256)))
+```
+@answer 555
+
+@part d 10
+@type free
+@q
+Let $\ell(Z) = -\frac1N\sum_i\log\mathrm{softmax}(Z_{i,:})_i$ be the image-to-text half. Show that $\dfrac{\partial \ell}{\partial Z} = \dfrac1N(P - I_N)$, where $P$ is the row-wise softmax of $Z$.
+@hint
+For one row, $-\log\mathrm{softmax}(\mathbf z)_i = -z_i + \log\sum_j e^{z_j}$. Differentiate with respect to $z_k$.
+@solution
+For row $i$, $\frac{\partial}{\partial z_k}\big(-z_i + \log\sum_j e^{z_j}\big) = -[k = i] + \frac{e^{z_k}}{\sum_j e^{z_j}} = P_{ik} - [k = i]$. Row $i$ of $Z$ appears only in the $i$-th term, so stacking the rows and dividing by $N$ gives $\frac1N(P - I_N)$. Each row of the gradient sums to $0$: raising every logit in a row equally changes nothing.
+
+@part e 10
+@type code
+@forbid loops
+@q
+Write `clip_grad(Z)` that returns $\partial\mathcal L/\partial Z$ for the full symmetric loss, as a function of the logits $Z$ (shape $(N, N)$). No loops.
+@starter
+```python
+def clip_grad(Z):
+    pass
+```
+@tests
+```python
+# finite differences
+def loss_Z(Z):
+    return -(np.diag(log_softmax(Z, axis=1)).mean() + np.diag(log_softmax(Z, axis=0)).mean()) / 2
+Z0 = rng.normal(size=(5, 5)) * 2
+num = np.zeros_like(Z0)
+for idx in np.ndindex(Z0.shape):
+    E = np.zeros_like(Z0); E[idx] = 1e-6
+    num[idx] = (loss_Z(Z0 + E) - loss_Z(Z0 - E)) / 2e-6
+check(clip_grad(Z0), num, "gradient", tol=1e-6)
+```
+@hint
+The text-to-image half is the image-to-text half applied to $Z^\top$. Its gradient uses the column-wise softmax.
+@ref
+```python
+def clip_grad(Z):
+    n = Z.shape[0]
+    Pr = np.exp(log_softmax(Z, axis=1))
+    Pc = np.exp(log_softmax(Z, axis=0))
+    return ((Pr - np.eye(n)) + (Pc - np.eye(n))) / (2 * n)
+```
+@solution
+$\frac{\partial\mathcal L}{\partial Z} = \frac{1}{2N}\big[(P^{\text{row}} - I) + (P^{\text{col}} - I)\big]$. The diagonal entries are pushed up and every off-diagonal entry is pushed down in proportion to its probability.
+
+@part f 5
+@type mcq
+@q
+What happens to the image-to-text gradient $\frac1N(P - I)$ as $\tau \to 0$ (with the similarities fixed and distinct)?
+@choices
+A. It becomes uniform over all negatives.
+B. Each row's push-down concentrates on the hardest negative (the most similar wrong caption), if it beats the right one.
+C. It vanishes for every row.
+D. It ignores the diagonal.
+E. It doubles.
+@answer B
+@hint
+$P$ is a softmax of similarities divided by $\tau$. What does a softmax become at very low temperature?
+@solution
+As $\tau\to0$, each row of $P$ becomes one-hot on its largest entry. If that is the right caption, the row's gradient vanishes; otherwise all the push-down falls on the most similar wrong caption, the hardest negative. CLIP learns $\tau$ (as $\log(1/\tau)$) to balance this.
+@verify
+```python
+s = np.array([0.9, 0.7, 0.95, 0.2])
+P = np.exp((s - s.max()) / 1e-3); P /= P.sum()
+print("B" if P.argmax() == 2 and P[2] > 0.999 else "?")
+```
+
+@part g 5
+@type fill
+@q
+The InfoNCE bound says that the mutual information between the paired views satisfies $I \ge \ln N - \mathcal L_{\text{row}}$, where $\mathcal L_{\text{row}}$ is a one-direction loss. For $N = 1024$ and $\mathcal L_{\text{row}} = 2.0$ nats, enter $100\times$ the bound, rounded to the nearest integer.
+@hint
+$\ln 1024 = 10\ln 2$.
+@solution
+$\ln 1024 - 2 \approx 6.931 - 2 = 4.931$ nats, so $493$. The bound can never exceed $\ln N$, one reason contrastive methods use large batches.
+@verify
+```python
+print(round(100 * (np.log(1024) - 2.0)))
+```
+@answer 493
+
+@part h 5
+@type fill
+@q
+CLIP used batches of $N = 32768$. How many GiB does the $N\times N$ logit matrix take in 32-bit floats ($4$ bytes)?
+@hint
+$32768 = 2^{15}$.
+@solution
+$2^{15}\cdot2^{15}\cdot4 = 2^{32}$ bytes $= 4$ GiB. In practice the matrix is split across devices, each computing its rows against all gathered embeddings.
+@verify
+```python
+print(32768 ** 2 * 4 // 2 ** 30)
+```
+@answer 4
+
+@part i 5
+@type mcq
+@q
+How does a trained CLIP model classify an image into one of $C$ classes it was never trained on ("zero-shot")?
+@choices
+A. It fine-tunes a new output layer with $C$ units.
+B. It embeds a caption such as "a photo of a {class}" for each class and picks the class whose caption embedding has the highest cosine similarity with the image embedding.
+C. It runs $k$-nearest neighbours on the training images.
+D. It generates a caption and searches it for a class name.
+E. It cannot: CLIP needs labelled examples of every class.
+@answer B
+@hint
+The two encoders map into the same space.
+@solution
+The text encoder turns each class name into a classifier weight vector: the normalized embedding of a prompt. Classification is the image-to-text row of $Z$ restricted to those $C$ captions, followed by an argmax.
+@verify
+```python
+print("B")
+```

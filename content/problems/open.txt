@@ -1,0 +1,458 @@
+@problem open-cancer
+@title Breast cancer: a first classifier
+@kind open
+@chapters 10 11 13
+@minutes 30
+@packages scikit-learn
+@intro
+Round 2 includes an open-ended task: train the best model you can, and your score depends on a metric computed on test data you never see. This is a gentle first one.
+
+The setup loads the Wisconsin breast-cancer data ($30$ numeric features per tumour; label $1$ = benign, $0$ = malignant) and keeps a stratified $70\%$ as `X_train`, `y_train`. The other $30\%$ is the hidden test set. Use only the training data.
+@setup
+```python
+import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+
+_data = load_breast_cancer()
+X_train, _Xt, y_train, _yt = train_test_split(
+    _data.data, _data.target, test_size=0.3, random_state=3, stratify=_data.target)
+del _data, _Xt, _yt
+```
+
+@part a 5
+@type fill
+@q
+A model that always predicts the most common training label gets what accuracy on the training set? Enter $1000\times$ the accuracy, rounded to the nearest integer.
+@hint
+`y_train.mean()` is the fraction of label $1$.
+@solution
+$250$ of the $398$ training tumours are benign, so the baseline is $250/398 \approx 0.628$: enter $628$. Any useful model must beat this by a wide margin.
+@verify
+```python
+print(round(1000 * max(y_train.mean(), 1 - y_train.mean())))
+```
+@answer 628
+
+@part b 5
+@type mcq
+@q
+The features range from about $0.001$ (smoothness) to over $1000$ (area). Which model's predictions change the most if you standardize the features first?
+@choices
+A. A decision tree
+B. A random forest
+C. $k$-nearest neighbours with Euclidean distance
+D. A model that always predicts the majority class
+E. None of these: scaling never changes predictions
+@answer C
+@hint
+Which of these compares raw feature values across different features?
+@solution
+Euclidean distance adds squared differences across features, so the large-scale features (like area) dominate unless the features are standardized. Trees split one feature at a time on thresholds, which are unaffected by rescaling. Regularized linear models are also affected, since the penalty treats all weights alike.
+@verify
+```python
+print("C")
+```
+
+@part c 40
+@type open
+@q
+Fit a classifier on `X_train`, `y_train` and store it as `model` (anything with a `.predict` method). It is scored by accuracy on the hidden test set: $0$ points at $0.92$ or below, full marks at $0.975$, linear in between.
+
+The starter ($k$-nearest neighbours on raw features) earns partial credit. Improve it. Run shows anything you print; Score evaluates on the hidden test set.
+@starter
+```python
+from sklearn.neighbors import KNeighborsClassifier
+
+model = KNeighborsClassifier()
+model.fit(X_train, y_train)
+```
+@tests
+```python
+# hidden test accuracy
+from sklearn.datasets import load_breast_cancer as _lbc
+from sklearn.model_selection import train_test_split as _tts
+_d = _lbc()
+_, _Xt, _, _yt = _tts(_d.data, _d.target, test_size=0.3, random_state=3, stratify=_d.target)
+report(float((np.asarray(model.predict(_Xt)) == _yt).mean()), 0.92, 0.975, "test accuracy")
+```
+@hint
+Put a `StandardScaler` in front of the model with `make_pipeline`. Logistic regression or an RBF-kernel SVM on standardized features do very well here. Use cross-validation on the training set (`cross_val_score`) to compare choices, not the hidden score.
+@ref
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+
+model = make_pipeline(StandardScaler(), LogisticRegression())
+model.fit(X_train, y_train)
+```
+@solution
+Standardizing and fitting an $L_2$-regularized logistic regression reaches about $0.988$ test accuracy; an RBF SVM gets about $0.977$. Raw $k$-NN gets about $0.94$ because the area features dominate the distances.
+
+@problem open-digits
+@title Handwritten digits with NumPy only
+@kind open
+@chapters 11 15 5
+@minutes 50
+@packages scikit-learn
+@intro
+The setup loads $8\times8$ images of handwritten digits as rows of $64$ pixel values scaled to $[0, 1]$, with labels $0$–$9$, and keeps a stratified $60\%$ for training. Build the classifier yourself: in this problem your code may import only NumPy.
+@setup
+```python
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+_d = load_digits()
+X_train, _Xt, y_train, _yt = train_test_split(
+    _d.data / 16, _d.target, test_size=0.4, random_state=5, stratify=_d.target)
+del _d, _Xt, _yt
+```
+
+@part a 10
+@type code
+@forbid loops imports
+@q
+Write `softmax(Z)` (row-wise, numerically stable). No loops.
+@starter
+```python
+def softmax(Z):
+    pass
+```
+@tests
+```python
+# rows
+Z = np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, 0.0]])
+check(softmax(Z), np.array([np.exp([1, 2, 3]) / np.exp([1, 2, 3]).sum(), [0.5, 0.5, 0.0]]), "two rows")
+```
+@hint
+Subtract each row's maximum before exponentiating.
+@ref
+```python
+def softmax(Z):
+    E = np.exp(Z - Z.max(axis=1, keepdims=True))
+    return E / E.sum(axis=1, keepdims=True)
+```
+@solution
+The shift by the row maximum leaves the result unchanged and keeps every exponent at most $0$.
+
+@part b 15
+@type code
+@forbid loops imports
+@q
+Softmax regression has logits $Z = XW + \mathbf b$ with $W \in\mathbb R^{64\times10}$. Write `loss_grad(X, y, W, b, lam)` that returns `(L, dW, db)` for
+$$L = -\frac1n\sum_i \log\mathrm{softmax}(Z_i)_{y_i} + \frac\lambda2\lVert W\rVert_F^2.$$
+No loops.
+@starter
+```python
+def loss_grad(X, y, W, b, lam):
+    pass
+```
+@tests
+```python
+# finite differences on a small random case
+r = np.random.default_rng(0)
+Xs, ys = r.random((6, 5)), np.array([0, 2, 1, 2, 0, 1])
+Ws, bs = r.normal(size=(5, 3)), r.normal(size=3)
+def Lf(W, b):
+    P = softmax(Xs @ W + b)
+    return -np.log(P[np.arange(6), ys]).mean() + 0.1 / 2 * (W ** 2).sum()
+L, dW, db = loss_grad(Xs, ys, Ws, bs, 0.1)
+check(L, Lf(Ws, bs), "loss")
+numW = np.zeros_like(Ws)
+for idx in np.ndindex(Ws.shape):
+    E = np.zeros_like(Ws); E[idx] = 1e-6
+    numW[idx] = (Lf(Ws + E, bs) - Lf(Ws - E, bs)) / 2e-6
+check(dW, numW, "dW", tol=1e-6)
+check(db, np.array([(Lf(Ws, bs + e) - Lf(Ws, bs - e)) / 2e-6 for e in np.eye(3) * 1e-6]), "db", tol=1e-6)
+```
+@hint
+With $P = \mathrm{softmax}(Z)$ and one-hot $Y$: $G = (P - Y)/n$, $dW = X^\top G + \lambda W$, $d\mathbf b = $ column sums of $G$.
+@ref
+```python
+def loss_grad(X, y, W, b, lam):
+    n = len(y)
+    P = softmax(X @ W + b)
+    L = -np.log(P[np.arange(n), y]).mean() + lam / 2 * (W ** 2).sum()
+    G = P.copy()
+    G[np.arange(n), y] -= 1
+    G /= n
+    return L, X.T @ G + lam * W, G.sum(axis=0)
+```
+@solution
+The cross-entropy gradient with respect to the logits is $(P - Y)/n$; the penalty adds $\lambda W$. The bias is not penalized.
+
+@part c 50
+@type open
+@forbid imports
+@q
+Write `predict(X)` that returns an integer label for each row of `X`, using a model you train here on `X_train`, `y_train` with NumPy only (you may use your functions from parts a and b). It is scored by accuracy on the hidden test set: $0$ points at $0.85$, full marks at $0.965$.
+
+The starter, a nearest-class-mean classifier, earns partial credit. Training time is limited to two minutes per run.
+@starter
+```python
+means = np.array([X_train[y_train == c].mean(axis=0) for c in range(10)])
+
+def predict(X):
+    d = ((X[:, None, :] - means[None, :, :]) ** 2).sum(axis=-1)
+    return d.argmin(axis=1)
+```
+@tests
+```python
+# hidden test accuracy
+from sklearn.datasets import load_digits as _ld
+from sklearn.model_selection import train_test_split as _tts
+_d = _ld()
+_, _Xt, _, _yt = _tts(_d.data / 16, _d.target, test_size=0.4, random_state=5, stratify=_d.target)
+report(float((np.asarray(predict(_Xt)) == _yt).mean()), 0.85, 0.965, "test accuracy")
+```
+@hint
+Softmax regression trained with gradient descent (step size around $0.5$, a few thousand steps) reaches about $0.96$. A hidden layer of $64$ ReLU units, trained the same way, does better. Hold out part of `X_train` to choose the number of steps and the penalty.
+@ref
+```python
+rng = np.random.default_rng(0)
+n, d = X_train.shape
+Y = np.eye(10)[y_train]
+W1 = rng.normal(0, np.sqrt(2 / d), (d, 64)); b1 = np.zeros(64)
+W2 = rng.normal(0, np.sqrt(1 / 64), (64, 10)); b2 = np.zeros(10)
+for _ in range(2000):
+    H = np.maximum(X_train @ W1 + b1, 0)
+    G = (softmax(H @ W2 + b2) - Y) / n
+    GH = (G @ W2.T) * (H > 0)
+    W2 -= 0.5 * H.T @ G; b2 -= 0.5 * G.sum(axis=0)
+    W1 -= 0.5 * X_train.T @ GH; b1 -= 0.5 * GH.sum(axis=0)
+
+def predict(X):
+    return (np.maximum(X @ W1 + b1, 0) @ W2 + b2).argmax(axis=1)
+```
+@solution
+A one-hidden-layer ReLU network ($64$ units, He initialization, full-batch gradient descent with step $0.5$ for $2000$ steps) reaches about $0.974$. Softmax regression alone tops out near $0.96$.
+
+@problem open-friedman
+@title Regression: recover a smooth function from noisy data
+@kind open
+@chapters 10 12 13
+@minutes 45
+@packages scikit-learn
+@intro
+The setup draws $600$ points with $10$ features uniform on $[0, 1]$ and a target $y = f(\mathbf x) + \varepsilon$, where $f$ is a fixed smooth nonlinear function and the noise $\varepsilon \sim \mathcal N(0, 1)$. It keeps $400$ points for training; $200$ are hidden. Scoring uses $R^2 = 1 - \sum(y - \hat y)^2/\sum(y - \bar y)^2$ on the hidden points.
+@setup
+```python
+import numpy as np
+from sklearn.datasets import make_friedman1
+from sklearn.model_selection import train_test_split
+
+_X, _y = make_friedman1(n_samples=600, noise=1.0, random_state=0)
+X_train, _Xt, y_train, _yt = train_test_split(_X, _y, test_size=200, random_state=1)
+del _X, _y, _Xt, _yt
+```
+
+@part a 5
+@type mcq
+@q
+A model predicts the training mean $\bar y_{\text{train}}$ for every test point. Its test $R^2$ is:
+@choices
+A. exactly $1$
+B. exactly $0.5$
+C. close to $0$, and slightly negative unless $\bar y_{\text{train}}$ equals the test mean
+D. always exactly $0$
+E. $-1$
+@answer C
+@hint
+In the definition, $\bar y$ is the mean of the test targets.
+@solution
+$R^2 = 1 - \sum(y - c)^2/\sum(y - \bar y)^2$ with $c = \bar y_\text{train}$. Since $\sum(y - c)^2 = \sum(y - \bar y)^2 + m(\bar y - c)^2$ for $m$ test points, $R^2 = -m(\bar y - c)^2/\sum(y-\bar y)^2 \le 0$, and it is $0$ only if $c = \bar y$.
+@verify
+```python
+print("C")
+```
+
+@part b 10
+@type fill
+@q
+Even the true $f$ cannot predict the noise. Its expected $R^2$ is about $1 - \sigma_\varepsilon^2/\mathrm{Var}(y)$. Estimate this ceiling with $\sigma_\varepsilon^2 = 1$ and $\mathrm{Var}(y)$ from `y_train` (`np.var`, default `ddof=0`). Enter $1000\times$ the ceiling, rounded to the nearest integer.
+@hint
+`1 - 1 / np.var(y_train)`.
+@solution
+$\mathrm{Var}(y_{\text{train}}) \approx 25.4$, so the ceiling is about $0.961$: enter $961$. Scores far above this on new data are impossible; scores near it mean the model has found $f$.
+@verify
+```python
+print(round(1000 * (1 - 1 / np.var(y_train))))
+```
+@answer 961
+
+@part c 50
+@type open
+@q
+Fit a regressor on `X_train`, `y_train` and store it as `model`. Score: test $R^2$, $0$ points at $0.70$ (about what linear regression gets), full marks at $0.93$.
+@starter
+```python
+from sklearn.linear_model import LinearRegression
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+```
+@tests
+```python
+# hidden test R^2
+from sklearn.datasets import make_friedman1 as _mf
+from sklearn.model_selection import train_test_split as _tts
+_X, _y = _mf(n_samples=600, noise=1.0, random_state=0)
+_, _Xt, _, _yt = _tts(_X, _y, test_size=200, random_state=1)
+_p = np.asarray(model.predict(_Xt))
+report(float(1 - ((_yt - _p) ** 2).sum() / ((_yt - _yt.mean()) ** 2).sum()), 0.70, 0.93, "test R^2")
+```
+@hint
+Look at the data first: fit a model and check which features matter (for a random forest, `feature_importances_`). Smooth functions of a few features suit kernel methods: try an RBF-kernel SVR on standardized features, or a Gaussian process with one length scale per feature (`RBF(np.ones(k)) + WhiteKernel()`). Compare with 5-fold cross-validation on the training set.
+@ref
+```python
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import RBF, WhiteKernel, ConstantKernel
+
+kernel = ConstantKernel(10.0) * RBF(np.ones(10)) + WhiteKernel(1.0)
+model = GaussianProcessRegressor(kernel, normalize_y=True, random_state=0)
+model.fit(X_train, y_train)
+```
+@solution
+Linear regression gets $0.70$, polynomial ridge about $0.88$, tuned gradient boosting about $0.89$. A Gaussian process with a separate length scale per feature reaches about $0.955$, close to the ceiling from part b: it learns that five of the ten features are irrelevant (their length scales grow very large).
+
+@problem open-imbalanced
+@title Rare positives: maximize F1
+@kind open
+@chapters 11 13 10
+@minutes 50
+@packages scikit-learn
+@intro
+Only about $5\%$ of the examples are positive. The setup keeps a stratified $60\%$ of $3000$ examples ($20$ features) for training. The hidden test set has $66$ positives among $1200$ examples, and the metric is the F1 score of the positive class:
+$$F_1 = \frac{2\,TP}{2\,TP + FP + FN}.$$
+@setup
+```python
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+
+_X, _y = make_classification(n_samples=3000, n_features=20, n_informative=6, n_redundant=4,
+                             weights=[0.95], flip_y=0.01, class_sep=1.0, random_state=0)
+X_train, _Xt, y_train, _yt = train_test_split(_X, _y, test_size=0.4, random_state=2, stratify=_y)
+del _X, _y, _Xt, _yt
+```
+
+@part a 10
+@type code
+@forbid loops imports
+@q
+Write `f1(y, yhat)` for 0/1 arrays, returning $0$ when $2TP + FP + FN = 0$. NumPy only, no loops.
+@starter
+```python
+def f1(y, yhat):
+    pass
+```
+@tests
+```python
+# examples
+check(f1(np.array([1, 1, 0, 0, 1]), np.array([1, 0, 1, 0, 1])), 2 * 2 / (2 * 2 + 1 + 1), "example")
+check(f1(np.array([0, 0]), np.array([0, 0])), 0.0, "no positives at all")
+```
+```python
+# random
+r = np.random.default_rng(1)
+a, b = r.integers(0, 2, 200), r.integers(0, 2, 200)
+tp = ((a == 1) & (b == 1)).sum(); fp = ((a == 0) & (b == 1)).sum(); fn = ((a == 1) & (b == 0)).sum()
+check(f1(a, b), 2 * tp / (2 * tp + fp + fn), "random labels")
+```
+@hint
+`((y == 1) & (yhat == 1)).sum()` counts true positives.
+@ref
+```python
+def f1(y, yhat):
+    y, yhat = np.asarray(y), np.asarray(yhat)
+    tp = ((y == 1) & (yhat == 1)).sum()
+    fp = ((y == 0) & (yhat == 1)).sum()
+    fn = ((y == 1) & (yhat == 0)).sum()
+    den = 2 * tp + fp + fn
+    return 2 * tp / den if den else 0.0
+```
+@solution
+F1 ignores true negatives, which is what makes it useful here: with $95\%$ negatives, accuracy is dominated by them.
+
+@part b 5
+@type fill
+@q
+What accuracy does "always predict $0$" get on the training set? Enter $1000\times$ the accuracy, rounded.
+@hint
+$98$ of the $1800$ training examples are positive.
+@solution
+$1 - 98/1800 \approx 0.946$: enter $946$. Its F1 is $0$. High accuracy says almost nothing on imbalanced data.
+@verify
+```python
+print(round(1000 * (1 - y_train.mean())))
+```
+@answer 946
+
+@part c 5
+@type mcq
+@q
+A probabilistic classifier predicts $1$ when $\hat p(\mathbf x) \ge t$. On imbalanced data, the default $t = 0.5$ usually gives low recall. What is the right way to choose $t$ for F1?
+@choices
+A. Pick the $t$ that maximizes F1 on the hidden test set.
+B. Pick the $t$ that maximizes F1 on out-of-fold predictions from cross-validation on the training set.
+C. Always use $t = 0.05$, the positive rate.
+D. Pick the $t$ that maximizes training accuracy.
+E. The threshold does not affect F1.
+@answer B
+@hint
+Which data may you use to make modelling decisions?
+@solution
+Choosing $t$ on the test set leaks the test labels and overstates the score. Out-of-fold probabilities (`cross_val_predict(..., method="predict_proba")`) act as fresh data for every training point, so the best $t$ there transfers to new data. Training-set probabilities are overconfident and give a poor threshold.
+@verify
+```python
+print("B")
+```
+
+@part d 50
+@type open
+@q
+Write `predict(X)` that returns 0/1 labels. Score: F1 of the positive class on the hidden test set, $0$ points at $0.35$, full marks at $0.60$. The starter (plain logistic regression at threshold $0.5$) earns very little.
+@starter
+```python
+from sklearn.linear_model import LogisticRegression
+
+clf = LogisticRegression(max_iter=2000).fit(X_train, y_train)
+
+def predict(X):
+    return clf.predict(X)
+```
+@tests
+```python
+# hidden test F1
+from sklearn.datasets import make_classification as _mc
+from sklearn.model_selection import train_test_split as _tts
+_X, _y = _mc(n_samples=3000, n_features=20, n_informative=6, n_redundant=4,
+             weights=[0.95], flip_y=0.01, class_sep=1.0, random_state=0)
+_, _Xt, _, _yt = _tts(_X, _y, test_size=0.4, random_state=2, stratify=_y)
+_p = np.asarray(predict(_Xt)).astype(int)
+_tp = ((_yt == 1) & (_p == 1)).sum(); _fp = ((_yt == 0) & (_p == 1)).sum(); _fn = ((_yt == 1) & (_p == 0)).sum()
+report(float(2 * _tp / max(2 * _tp + _fp + _fn, 1)), 0.35, 0.60, "test F1")
+```
+@hint
+The classes are not linearly separable: try an RBF-kernel SVM on standardized features or gradient boosting (`HistGradientBoostingClassifier`). Then tune the threshold as in part c, or use `class_weight="balanced"`.
+@ref
+```python
+from sklearn.model_selection import cross_val_predict, StratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+clf = make_pipeline(StandardScaler(), SVC(C=3, probability=True, random_state=0))
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+p_oof = cross_val_predict(clf, X_train, y_train, cv=cv, method="predict_proba")[:, 1]
+ts = np.linspace(0.05, 0.95, 91)
+t_best = ts[np.argmax([f1(y_train, (p_oof >= t).astype(int)) for t in ts])]
+clf.fit(X_train, y_train)
+
+def predict(X):
+    return (clf.predict_proba(X)[:, 1] >= t_best).astype(int)
+```
+@solution
+Plain logistic regression gets F1 $\approx 0.38$: the boundary is nonlinear and the threshold is too high. An RBF SVM with the threshold tuned on out-of-fold probabilities (about $0.27$) reaches about $0.63$; gradient boosting with `class_weight="balanced"` reaches about $0.61$. The test set has only $66$ positives, so differences of $0.02$ are within noise.

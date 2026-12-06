@@ -4,7 +4,7 @@ A practice site for *The AI Olympiad Book*, Chapters 1–25 (the whole book: the
 
 The book's own text is in Learn as reading pages, section by section (Chapters 1–14 so far): definitions, theorems, proofs and examples (with the solution hidden until you ask), Python cells that run in the browser like a Colab notebook (NumPy, pandas, matplotlib figures, seaborn), live Markdown/LaTeX cells, interactive figures (drag vectors, step through elimination, fit a least-squares line, explore NumPy indexing and broadcasting, eigenvectors and the SVD, gradients and contour maps, Bayes' rule, the CLT, Hoeffding's bound, gradient descent with momentum and Adam, polynomial over- and underfitting, ridge and lasso paths, logistic and kNN decision regions, ROC curves, a soft-margin SVM solved by SMO, Gram-matrix kernel checks, tree splits, random forests, gradient boosting, k-means step by step and PCA), quick checks, Check Your Understanding and the Problems with hints and solutions. Figures drawn by plotting cells are pre-rendered at build time (`docs/data/read/img/`) so they show before a cell is run.
 
-Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, timed Round 1 and Round 2 contest simulations (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring; Round 2 draws about 8 problems from Chapters 19–25), a timed Part 2 coding round (4 tasks, 75 minutes, a sample test while coding and hidden tests at the end), a progress dashboard, export/import of progress, and optional accounts (email and password) that sync progress across devices. Light and dark themes.
+Features: Learn mode (reference sheets, worked examples that ask you to try each step before showing it, diagrams), topic picker down to subsections, practice with answers after each question or at the end, weighted review up to chapter X, a mistake list, timed Round 1 and Round 2 contest simulations (20 problems, 60 minutes, 7.5 / 1.5 / 0 scoring; Round 2 draws about 8 problems from Chapters 19–25), a timed Part 2 coding round (4 tasks, 75 minutes, a sample test while coding and hidden tests at the end), a Problems tab with long olympiad-style problems (chained multi-part problems, Round 2 paper problems, rule-checked coding drills such as "no loops, no `@`", and open-ended model training scored on a hidden test set), a progress dashboard, export/import of progress, and optional accounts (email and password) that sync progress across devices. Light and dark themes.
 
 ## Layout
 
@@ -19,6 +19,8 @@ Features: Learn mode (reference sheets, worked examples that ask you to try each
 - `content/code/ch*.txt`: coding exercises (`@code`, `@task`, `@starter`, `@tests`, `@hint`, `@solution`; format in `parse_code` in `tools/build.py`), built into `docs/data/code.js`
 - `docs/assets/harness.py`, `docs/assets/py-worker.js`: the test harness and the Pyodide web worker that run exercises in the browser
 - `tools/check_code.py`: runs every reference solution (must pass its tests) and starter (must fail) with local Python
+- `content/problems/*.txt`: the Problems tab (format at the top of `tools/probbuild.py`), built into `docs/data/problems.js`
+- `tools/check_problems.py`: checks every problem: each `@verify` block must print the keyed answer, each reference solution must pass its tests and rules, and each starter must fail
 - `tools/verify.py`: runs the Python snippets in question stems and prints their output next to the keyed answer
 - `docs/`: the site (`index.html`, `assets/app.css`, `assets/app.js`)
 
@@ -30,6 +32,7 @@ Append blocks to a `content/ch*.txt` file, keeping IDs unique and never reusing 
 python3 tools/build.py -v
 python3 tools/verify.py content/ch5a.txt
 python3 tools/check_code.py
+python3 tools/check_problems.py
 ```
 
 To preview locally, run `python3 -m http.server -d docs` and open http://localhost:8000.

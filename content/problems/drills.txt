@@ -1,0 +1,529 @@
+@problem drill-noloops-1
+@title No loops I: distances, softmax, masks, k-means
+@kind drill
+@chapters 5 14 20
+@minutes 35
+@packages numpy
+@intro
+Round 1 coding tasks often forbid loops, matrix products or `np.linalg`. Each part states its rules; they are checked on your code before the tests run. "No loops" also rules out comprehensions, `map` and `np.vectorize`.
+@setup
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+```
+
+@part a 10
+@type code
+@forbid loops linalg
+@q
+Write `sq_dists(A, B)` that returns the $n\times m$ matrix of squared Euclidean distances between the rows of `A` $(n, d)$ and `B` $(m, d)$, using $\lVert\mathbf a - \mathbf b\rVert^2 = \lVert\mathbf a\rVert^2 + \lVert\mathbf b\rVert^2 - 2\mathbf a^\top\mathbf b$. Clip tiny negative results (rounding) to $0$.
+@starter
+```python
+def sq_dists(A, B):
+    pass
+```
+@tests
+```python
+# random points
+A = rng.normal(size=(7, 3)); B = rng.normal(size=(5, 3))
+check(sq_dists(A, B), ((A[:, None, :] - B[None, :, :]) ** 2).sum(axis=-1), "7x5 distances")
+```
+```python
+# never negative
+C = rng.normal(size=(50, 4)) * 1e3
+assert (sq_dists(C, C) >= 0).all(), "negative squared distance"
+```
+@hint
+`(A ** 2).sum(axis=1)[:, None]` is a column, `(B ** 2).sum(axis=1)[None, :]` is a row, and `A @ B.T` holds the dot products.
+@ref
+```python
+def sq_dists(A, B):
+    D = (A ** 2).sum(axis=1)[:, None] + (B ** 2).sum(axis=1)[None, :] - 2 * A @ B.T
+    return np.maximum(D, 0)
+```
+@solution
+The expansion uses one matrix product and $O((n + m)d)$ extra work, instead of the $(n, m, d)$ array that direct broadcasting builds. Rounding can make $\lVert\mathbf a\rVert^2 + \lVert\mathbf a\rVert^2 - 2\mathbf a^\top\mathbf a$ slightly negative, hence the clip.
+
+@part b 10
+@type code
+@forbid loops matmul linalg
+@q
+Same function, now with no `@`, `dot`, `matmul`, `einsum`, `np.linalg` or loops: name it `sq_dists_b(A, B)`.
+@starter
+```python
+def sq_dists_b(A, B):
+    pass
+```
+@tests
+```python
+# random points
+A = rng.normal(size=(6, 4)); B = rng.normal(size=(9, 4))
+check(sq_dists_b(A, B), sq_dists(A, B), "6x9 distances")
+```
+@hint
+`A[:, None, :] - B[None, :, :]` has shape $(n, m, d)$.
+@ref
+```python
+def sq_dists_b(A, B):
+    return ((A[:, None, :] - B[None, :, :]) ** 2).sum(axis=-1)
+```
+@solution
+Broadcasting builds every difference; summing the squares over the last axis gives the distances.
+
+@part c 10
+@type code
+@forbid loops
+@q
+Write `softmax(Z)` that applies the softmax to each row of `Z`, safely for entries as large as $10^4$.
+@starter
+```python
+def softmax(Z):
+    pass
+```
+@tests
+```python
+# rows sum to one, values right
+Z = rng.normal(size=(4, 6))
+check(softmax(Z), np.exp(Z) / np.exp(Z).sum(axis=1, keepdims=True), "small values")
+```
+```python
+# large values
+check(softmax(np.array([[1e4, 1e4, -1e4]])), np.array([[0.5, 0.5, 0.0]]), "huge values")
+```
+@hint
+Subtract `Z.max(axis=1, keepdims=True)` first.
+@ref
+```python
+def softmax(Z):
+    E = np.exp(Z - Z.max(axis=1, keepdims=True))
+    return E / E.sum(axis=1, keepdims=True)
+```
+@solution
+Softmax is unchanged by adding a constant to a row, so subtract the row maximum: the largest exponent becomes $e^0 = 1$.
+
+@part d 10
+@type code
+@forbid loops
+@q
+Write `one_hot(y, k)` that turns integer labels `y` (shape $(n,)$, values in $0..k-1$) into an $n\times k$ float matrix with a single $1$ per row.
+@starter
+```python
+def one_hot(y, k):
+    pass
+```
+@tests
+```python
+# example
+check(one_hot(np.array([2, 0, 1, 2]), 3), np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float), "four labels")
+```
+```python
+# label not present
+check(one_hot(np.array([0, 0]), 4).shape, (2, 4), "k columns even if a class is missing")
+```
+@hint
+`np.eye(k)[y]` picks rows of the identity. Or compare `y[:, None] == np.arange(k)`.
+@ref
+```python
+def one_hot(y, k):
+    return np.eye(k)[y]
+```
+@solution
+Indexing the identity matrix with the label array picks one basis row per label.
+
+@part e 10
+@type code
+@forbid loops
+@q
+Write `causal_softmax(S)` for a square score matrix: entry $(i, j)$ with $j > i$ must get weight $0$, and each row is a softmax over the remaining entries.
+@starter
+```python
+def causal_softmax(S):
+    pass
+```
+@tests
+```python
+# small example
+S = np.zeros((3, 3))
+check(causal_softmax(S), np.array([[1, 0, 0], [1 / 2, 1 / 2, 0], [1 / 3, 1 / 3, 1 / 3]]), "zeros")
+```
+```python
+# random scores
+S = rng.normal(size=(5, 5)) * 3
+P = causal_softmax(S)
+check(np.triu(P, 1), np.zeros((5, 5)), "upper triangle")
+check(P[4], np.exp(S[4]) / np.exp(S[4]).sum(), "last row")
+```
+@hint
+`np.triu(np.ones((T, T), bool), 1)` is `True` above the diagonal. Put `-np.inf` there with `np.where`, then use a stable softmax.
+@ref
+```python
+def causal_softmax(S):
+    M = np.where(np.triu(np.ones(S.shape, bool), 1), -np.inf, S)
+    E = np.exp(M - M.max(axis=1, keepdims=True))
+    return E / E.sum(axis=1, keepdims=True)
+```
+@solution
+$e^{-\infty} = 0$ removes the masked entries. The diagonal is never masked, so each row's maximum is finite.
+
+@part f 10
+@type code
+@forbid loops linalg
+@q
+k-means, assignment step: write `assign(X, C)` that returns, for each row of `X` $(n, d)$, the index of the nearest row of `C` $(k, d)$. You may use `sq_dists` from part a.
+@starter
+```python
+def assign(X, C):
+    pass
+```
+@tests
+```python
+# clear clusters
+C = np.array([[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]])
+X = np.array([[1.0, 1.0], [9.0, -1.0], [0.5, 8.0], [-1.0, 0.0]])
+check(assign(X, C), np.array([0, 1, 2, 0]), "four points")
+```
+```python
+# random
+X = rng.normal(size=(40, 3)); C = rng.normal(size=(5, 3))
+check(assign(X, C), np.array([np.argmin(((C - x) ** 2).sum(axis=1)) for x in X]), "random points")
+```
+@hint
+`argmin` along axis $1$ of the distance matrix.
+@ref
+```python
+def assign(X, C):
+    return sq_dists(X, C).argmin(axis=1)
+```
+@solution
+Nearest in Euclidean distance is nearest in squared distance, so no square root is needed.
+
+@part g 15
+@type code
+@forbid loops
+@q
+k-means, update step: write `update(X, labels, k)` that returns the $k\times d$ matrix whose row $c$ is the mean of the points with label $c$. You may assume every cluster is non-empty.
+@starter
+```python
+def update(X, labels, k):
+    pass
+```
+@tests
+```python
+# example
+X = np.array([[0.0, 0.0], [2.0, 0.0], [10.0, 10.0], [0.0, 2.0]])
+check(update(X, np.array([0, 0, 1, 0]), 2), np.array([[2 / 3, 2 / 3], [10.0, 10.0]]), "two clusters")
+```
+```python
+# random
+X = rng.normal(size=(60, 3)); lab = np.arange(60) % 4
+check(update(X, lab, 4), np.array([X[lab == c].mean(axis=0) for c in range(4)]), "four clusters")
+```
+@hint
+With the one-hot matrix $Y$ ($n\times k$), $Y^\top X$ sums the points of each cluster and $Y^\top\mathbf 1$ counts them.
+@ref
+```python
+def update(X, labels, k):
+    Y = one_hot(labels, k)
+    return (Y.T @ X) / Y.sum(axis=0)[:, None]
+```
+@solution
+$Y^\top X$ has row $c$ equal to the sum of the points in cluster $c$; dividing by the counts gives the means. `np.add.at` or `np.bincount` with weights are alternatives.
+
+@part h 10
+@type code
+@forbid loops
+@q
+Write `logsumexp(Z, axis)` that returns $\log\sum e^{Z}$ along `axis` (the axis is removed from the shape), safely for large entries.
+@starter
+```python
+def logsumexp(Z, axis):
+    pass
+```
+@tests
+```python
+# matches the naive formula on small values
+Z = rng.normal(size=(3, 4))
+check(logsumexp(Z, 1), np.log(np.exp(Z).sum(axis=1)), "axis 1")
+check(logsumexp(Z, 0), np.log(np.exp(Z).sum(axis=0)), "axis 0")
+```
+```python
+# large values
+check(logsumexp(np.array([1000.0, 1000.0]), 0), 1000 + np.log(2), "1000, 1000")
+```
+@hint
+$\log\sum_j e^{z_j} = m + \log\sum_j e^{z_j - m}$ with $m = \max_j z_j$.
+@ref
+```python
+def logsumexp(Z, axis):
+    m = Z.max(axis=axis, keepdims=True)
+    return (m + np.log(np.exp(Z - m).sum(axis=axis, keepdims=True))).squeeze(axis)
+```
+@solution
+Keep the maximum with `keepdims=True` so it broadcasts, then remove the axis at the end.
+
+@problem drill-noloops-2
+@title No loops II: gradients and normalization
+@kind drill
+@chapters 5 7 15 16
+@minutes 35
+@packages numpy
+@intro
+More constrained-coding drills, closer to the layers inside a network. Rules are checked on your code before the tests run.
+@setup
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+```
+
+@part a 10
+@type code
+@forbid loops linalg
+@q
+Write `mse_grad(X, y, w, b)` for the loss $\frac1n\sum_i (\mathbf w^\top\mathbf x_i + b - y_i)^2$. Return the pair `(dw, db)`.
+@starter
+```python
+def mse_grad(X, y, w, b):
+    pass
+```
+@tests
+```python
+# finite differences
+X = rng.normal(size=(30, 4)); y = rng.normal(size=30); w = rng.normal(size=4); b = 0.3
+L = lambda w, b: ((X @ w + b - y) ** 2).mean()
+dw, db = mse_grad(X, y, w, b)
+check(dw, np.array([(L(w + h, b) - L(w - h, b)) / 2e-6 for h in np.eye(4) * 1e-6]), "dw", tol=1e-5)
+check(db, (L(w, b + 1e-6) - L(w, b - 1e-6)) / 2e-6, "db", tol=1e-5)
+```
+@hint
+With residuals $\mathbf r = X\mathbf w + b - \mathbf y$: $d\mathbf w = \frac2n X^\top\mathbf r$, $db = \frac2n\sum_i r_i$.
+@ref
+```python
+def mse_grad(X, y, w, b):
+    r = X @ w + b - y
+    return 2 * X.T @ r / len(y), 2 * r.mean()
+```
+@solution
+The bias is a weight on a constant feature $1$, so its gradient is the same formula with a column of ones: twice the mean residual.
+
+@part b 10
+@type code
+@forbid loops
+@q
+Write `batchnorm(X, gamma, beta, eps=1e-5)` (training mode): normalize each column of `X` $(n, d)$ to mean $0$ and variance $1$ using the batch mean and the biased variance (`ddof=0`) plus `eps`, then scale by `gamma` and shift by `beta` (both shape $(d,)$).
+@starter
+```python
+def batchnorm(X, gamma, beta, eps=1e-5):
+    pass
+```
+@tests
+```python
+# columns are standardized
+X = rng.normal(size=(64, 5)) * 3 + 7
+Yb = batchnorm(X, np.ones(5), np.zeros(5))
+check(Yb.mean(axis=0), np.zeros(5), "column means")
+check(Yb.var(axis=0), X.var(axis=0) / (X.var(axis=0) + 1e-5), "column variances")
+```
+```python
+# scale and shift
+g, bb = rng.normal(size=5), rng.normal(size=5)
+check(batchnorm(X, g, bb), Yb * g + bb, "gamma and beta")
+```
+@hint
+`X.mean(axis=0)` and `X.var(axis=0)` give one number per column.
+@ref
+```python
+def batchnorm(X, gamma, beta, eps=1e-5):
+    Xh = (X - X.mean(axis=0)) / np.sqrt(X.var(axis=0) + eps)
+    return gamma * Xh + beta
+```
+@solution
+Batch norm normalizes each feature across the batch (axis $0$). At test time it uses running averages of the mean and variance instead of batch statistics.
+
+@part c 10
+@type code
+@forbid loops
+@q
+Write `layernorm(X, gamma, beta, eps=1e-5)`: like batch norm, but each *row* is normalized over its own $d$ features.
+@starter
+```python
+def layernorm(X, gamma, beta, eps=1e-5):
+    pass
+```
+@tests
+```python
+# rows are standardized
+X = rng.normal(size=(6, 16)) * 2 - 1
+Yl = layernorm(X, np.ones(16), np.zeros(16))
+check(Yl.mean(axis=1), np.zeros(6), "row means")
+check(Yl.var(axis=1), X.var(axis=1) / (X.var(axis=1) + 1e-5), "row variances")
+```
+```python
+# independent of the batch
+check(layernorm(X[:2], np.ones(16), np.zeros(16)), Yl[:2], "same result on a smaller batch")
+```
+@hint
+Use `axis=1, keepdims=True`.
+@ref
+```python
+def layernorm(X, gamma, beta, eps=1e-5):
+    mu = X.mean(axis=1, keepdims=True)
+    var = X.var(axis=1, keepdims=True)
+    return gamma * (X - mu) / np.sqrt(var + eps) + beta
+```
+@solution
+Layer norm's statistics come from one example, so it behaves the same in training and at test time and for any batch size; that is why transformers use it.
+
+@part d 10
+@type code
+@forbid loops
+@q
+Write `ce_grad(Z, y)`: the gradient with respect to the logits `Z` $(n, k)$ of the mean cross-entropy $-\frac1n\sum_i\log\mathrm{softmax}(Z_i)_{y_i}$.
+@starter
+```python
+def ce_grad(Z, y):
+    pass
+```
+@tests
+```python
+# finite differences
+Z = rng.normal(size=(5, 4)); y = np.array([0, 3, 1, 1, 2])
+def L(Z):
+    M = Z - Z.max(axis=1, keepdims=True)
+    return -(M[np.arange(5), y] - np.log(np.exp(M).sum(axis=1))).mean()
+num = np.zeros_like(Z)
+for idx in np.ndindex(Z.shape):
+    E = np.zeros_like(Z); E[idx] = 1e-6
+    num[idx] = (L(Z + E) - L(Z - E)) / 2e-6
+check(ce_grad(Z, y), num, "gradient", tol=1e-6)
+```
+@hint
+Softmax minus one-hot, divided by $n$.
+@ref
+```python
+def ce_grad(Z, y):
+    P = np.exp(Z - Z.max(axis=1, keepdims=True))
+    P /= P.sum(axis=1, keepdims=True)
+    P[np.arange(len(y)), y] -= 1
+    return P / len(y)
+```
+@solution
+$\partial L/\partial Z = (P - Y)/n$. Fancy indexing `P[np.arange(n), y]` picks the correct-class entry of each row.
+
+@part e 10
+@type code
+@forbid loops transpose linalg
+@q
+Write `gram(X)` that returns $X^\top X$ without any transpose (`.T`, `transpose`, `swapaxes`, `moveaxis`), loops or `np.linalg`.
+@starter
+```python
+def gram(X):
+    pass
+```
+@tests
+```python
+# matches X^T X
+X = rng.normal(size=(9, 4))
+check(gram(X), np.einsum("ij->ji", X) @ X, "Gram matrix")
+```
+@hint
+`np.einsum("ni,nj->ij", X, X)` sums over the shared row index.
+@ref
+```python
+def gram(X):
+    return np.einsum("ni,nj->ij", X, X)
+```
+@solution
+Entry $(i, j)$ of $X^\top X$ is $\sum_n X_{ni}X_{nj}$; einsum writes that sum directly. Broadcasting also works: `(X[:, :, None] * X[:, None, :]).sum(axis=0)`.
+
+@part f 10
+@type code
+@forbid loops
+@q
+Write `moving_average(x, k)` that returns the means of all windows of length `k` of the 1-D array `x` (length $n - k + 1$), using `np.cumsum`.
+@starter
+```python
+def moving_average(x, k):
+    pass
+```
+@tests
+```python
+# example
+check(moving_average(np.array([1.0, 2.0, 3.0, 4.0, 5.0]), 2), np.array([1.5, 2.5, 3.5, 4.5]), "k = 2")
+```
+```python
+# random
+x = rng.normal(size=50)
+check(moving_average(x, 7), np.convolve(x, np.ones(7) / 7, mode="valid"), "k = 7")
+check(moving_average(x, 50), np.array([x.mean()]), "k = n")
+```
+@hint
+With $c = (0, x_0, x_0 + x_1, \dots)$, the sum of a window is a difference of two entries of $c$.
+@ref
+```python
+def moving_average(x, k):
+    c = np.concatenate([[0.0], np.cumsum(x)])
+    return (c[k:] - c[:-k]) / k
+```
+@solution
+Prefix sums make every window sum $c_{i+k} - c_i$, so the whole thing is $O(n)$ for any $k$; the same idea powers causal linear attention.
+
+@part g 10
+@type code
+@forbid loops
+@q
+Write `ranks(x)` that returns, for each entry of a 1-D array with distinct values, its rank: $0$ for the smallest, $n-1$ for the largest.
+@starter
+```python
+def ranks(x):
+    pass
+```
+@tests
+```python
+# example
+check(ranks(np.array([30.0, 10.0, 20.0])), np.array([2, 0, 1]), "three values")
+```
+```python
+# random
+x = rng.permutation(100) * 1.5
+check(ranks(x), (x[:, None] > x[None, :]).sum(axis=1), "a permutation")
+```
+@hint
+`np.argsort(x)` lists indices from smallest to largest. Applying `argsort` again inverts that permutation.
+@ref
+```python
+def ranks(x):
+    return np.argsort(np.argsort(x))
+```
+@solution
+If `order = argsort(x)`, then `order[r]` is the index with rank `r`. The inverse permutation maps each index to its rank, and `argsort` of a permutation is its inverse. Alternatively `r = np.empty(n, int); r[order] = np.arange(n)`.
+
+@part h 10
+@type code
+@forbid loops linalg
+@q
+Write `cosine_matrix(A, B)` that returns the $n\times m$ matrix of cosine similarities between rows of `A` and rows of `B`, without `np.linalg`.
+@starter
+```python
+def cosine_matrix(A, B):
+    pass
+```
+@tests
+```python
+# random
+A = rng.normal(size=(4, 6)); B = rng.normal(size=(3, 6))
+want = np.array([[a @ b / np.sqrt(a @ a) / np.sqrt(b @ b) for b in B] for a in A])
+check(cosine_matrix(A, B), want, "4x3 cosines")
+```
+@hint
+Normalize the rows of each matrix, then take one matrix product.
+@ref
+```python
+def cosine_matrix(A, B):
+    An = A / np.sqrt((A ** 2).sum(axis=1, keepdims=True))
+    Bn = B / np.sqrt((B ** 2).sum(axis=1, keepdims=True))
+    return An @ Bn.T
+```
+@solution
+After normalizing, a dot product is a cosine; one product gives all $nm$ of them.
