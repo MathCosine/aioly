@@ -75,7 +75,19 @@ _RULES = {
     "transpose": ".T or transpose",
     "linalg": "np.linalg",
     "imports": "extra imports",
+    "compare": "comparisons, if, or position-selecting functions (argmax, where, sort, max, ...)",
 }
+_SELECT = {"argmax", "argmin", "where", "nonzero", "argwhere", "flatnonzero", "sort", "argsort", "searchsorted",
+           "max", "min", "amax", "amin", "maximum", "minimum", "fmax", "fmin", "clip", "sign", "heaviside",
+           "round", "rint", "floor", "ceil", "trunc", "fix", "unique", "nanmax", "nanmin", "select", "piecewise",
+           "greater", "less", "equal", "not_equal", "greater_equal", "less_equal", "isclose", "allclose", "count_nonzero",
+           "logical_and", "logical_or", "logical_not", "logical_xor", "any", "all", "lexsort", "partition", "argpartition"}
+
+
+def _rule_name(r):
+    if r.startswith("calls:"):
+        return ", ".join(r[6:].split(","))
+    return _RULES.get(r, r)
 
 
 def _rule_breaks(code, forbid, allow_imports=("numpy",)):
@@ -92,7 +104,21 @@ def _rule_breaks(code, forbid, allow_imports=("numpy",)):
     loops = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
     loop_calls = {"map", "filter", "vectorize", "apply_along_axis", "frompyfunc", "fromiter", "reduce"}
     mm_calls = {"dot", "matmul", "einsum", "tensordot", "inner", "vdot", "multi_dot"}
+    banned = {n for r in forbid if r.startswith("calls:") for n in r[6:].split(",") if n}
     for node in ast.walk(tree):
+        if banned and isinstance(node, (ast.Attribute, ast.Name)):
+            name = node.attr if isinstance(node, ast.Attribute) else node.id
+            if name in banned:
+                add(node, f"uses {name}")
+        if "compare" in forbid:
+            if isinstance(node, ast.Compare):
+                add(node, "uses a comparison")
+            elif isinstance(node, (ast.If, ast.IfExp)):
+                add(node, "uses if")
+            elif isinstance(node, ast.Attribute) and node.attr in _SELECT:
+                add(node, f"uses {node.attr}")
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("max", "min", "sorted", "round", "any", "all"):
+                add(node, f"uses {node.func.id}")
         if "loops" in forbid:
             if isinstance(node, loops):
                 add(node, "uses a loop (" + type(node).__name__.replace("Comp", " comprehension").replace("GeneratorExp", "generator") + ")")
@@ -120,7 +146,8 @@ def _rule_breaks(code, forbid, allow_imports=("numpy",)):
             for m in mods:
                 if m.split(".")[0] not in allow_imports or (m != m.split(".")[0] and "linalg" in m):
                     add(node, f"imports {m}")
-    return bad
+    line = lambda m: int(m[5:m.index(":")]) if m[5:m.index(":")].isdigit() else 0  # noqa: E731
+    return sorted(dict.fromkeys(bad), key=line)
 
 
 def _run(code, tests_json, do_tests, prelude="", forbid_json="[]"):
@@ -136,7 +163,7 @@ def _run(code, tests_json, do_tests, prelude="", forbid_json="[]"):
             return json.dumps(out)
     breaks = _rule_breaks(code, forbid) if forbid else []
     if breaks:
-        out["tests"].append(["Rules: no " + ", no ".join(_RULES.get(r, r) for r in forbid), False, "\n".join(breaks)])
+        out["tests"].append(["Rules: no " + ", no ".join(_rule_name(r) for r in forbid), False, "\n".join(breaks)])
         if do_tests:
             return json.dumps(out)
     try:

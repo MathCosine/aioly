@@ -2464,12 +2464,17 @@
   const PBY = {};
   const PCS = {}; // per code part: { busy, status, out, res, fatal }
   const KIND = {
-    chained: ["Chained problems", "One setup, many parts that build on each other, as in the 2026 Round 1 paper."],
-    paper: ["Round 2 paper problems", "Work through an idea from a research paper, then implement it."],
-    drill: ["Constrained coding", "Short tasks with rules: no loops, no @, no np.linalg."],
-    open: ["Open-ended tasks", "Train a model; it is scored on a hidden test set."],
+    task: ["Part 2 tasks", "Task types from the 2027 Part 2 sample: a model class trained by gradient descent, data cleaning with typed answers and an output table, and networks whose weights you set by hand."],
+    drill: ["Constrained coding", "Functions under rules, like Part 2's restricted tasks: no loops, no @, no np.linalg, or named functions banned."],
+    open: ["Open-ended tasks", "Train a model; it is scored on a hidden test set, like the last task of Part 2."],
+    chained: ["Long problems", "Multi-part problems in the style of the 2026 papers. The 2027 contest has short standalone problems instead, but these train the same math and code in depth."],
+    paper: ["Research-paper problems", "Work through an idea from a research paper, then implement it. Round 2 depth, in the 2026 style."],
   };
-  const TYPE_NOTE = { mcq: "Multiple choice", fill: "Integer 000–999", code: "Code", free: "Written answer", open: "Model on a hidden test set" };
+  const TYPE_NOTE = { mcq: "Multiple choice", fill: "Integer 000–999", num: "Number", text: "Text", code: "Code", free: "Written answer", open: "Model on a hidden test set" };
+  const RULE_TXT = { loops: "no loops or comprehensions", matmul: "no @, dot, matmul or einsum", transpose: "no .T or transpose", linalg: "no np.linalg", imports: "no extra imports",
+    compare: "no comparisons, if, argmax, where, max or min, sorting or rounding" };
+  const ruleTxt = (r) => (r.startsWith("calls:") ? "no " + r.slice(6).split(",").join(", ") : RULE_TXT[r] || r);
+  const SCRATCH = "_scratch";
   const pkey = (p, q) => `${p.id}/${q.label}`;
   const pst = (p, q) => PR.p[pkey(p, q)];
   const pstate = (p, q) => PR.p[pkey(p, q)] || (PR.p[pkey(p, q)] = { n: 0, t: 0 });
@@ -2486,6 +2491,8 @@
             PBY[p.id] = p;
             p.total = p.parts.reduce((a, q) => a + q.points, 0);
             p.parts.forEach((q, i) => (q.idx = i));
+            if (p.setup && p.parts.some((q) => !["code", "open", "free"].includes(q.type)))
+              p.scratch = { label: SCRATCH, type: "scratch", points: 0, q: "", starter: "# Scratch cell: the setup code has already run. Explore, then type your answers below.\n", tests: [], forbid: [], hint: "", solution: "" };
           }
           resolve(PROBS);
         };
@@ -2544,7 +2551,7 @@
     }).join("");
     app.innerHTML = `
       <div class="page-head${A()}"><div><div class="eyebrow">Problems</div><h1>Olympiad problems</h1>
-        <p>Longer and harder than the practice questions: chained parts that mix math and code, paper-style Round 2 problems, coding under rules, and open-ended model training. Hints first, solutions when you ask. Points count when a part is right on the first try, before you open its solution.</p></div>
+        <p>Longer than the practice questions. Part 2 tasks, constrained coding and open-ended training follow the 2027 Part 2 sample; the long problems are 2026-style depth practice. Hints first, solutions when you ask. Points count when a part is right on the first try, before you open its solution.</p></div>
         <div class="ph-stat"><b>${solved}</b> / ${parts} parts<br><b>${fmtPts(pts)}</b> / ${total} points</div></div>
       ${sections}`;
   }
@@ -2564,6 +2571,7 @@
           ${p.intro ? `<div class="qtext">${p.intro}</div>` : ""}
           ${p.setup ? `<div class="panel psetup"><div class="panel-title">Setup code<span class="muted"> · runs before every code part</span><button class="btn btn-sm btn-ghost pcopy" data-act="pcopy">Copy</button></div>${p.setup_html}</div>` : ""}
         </article>
+        ${p.scratch ? `<article class="qcard glass pcard pscratch${A()}" id="part-${SCRATCH}" data-part="${SCRATCH}">${partHTML(p, p.scratch)}</article>` : ""}
         ${p.parts.map((q) => `<article class="qcard glass pcard${A()}" id="part-${q.label}" data-part="${q.label}">${partHTML(p, q)}</article>`).join("")}
         <div class="qactions"><a class="btn btn-ghost" href="#/problems">${I.left}All problems</a></div>
       </div>`;
@@ -2593,6 +2601,13 @@
       body = `<div class="fill"><input type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="000" aria-label="Your answer for part ${q.label}"
         data-pfill="${q.label}" value="${s.ans != null ? esc(pad3(s.ans)) : ""}" class="${cls}" ${done ? "disabled" : ""}><span class="note">${done ? "Correct" : s.n ? `${pad3(s.ans)} is not it${s.n > 1 ? ` (${s.n} tries)` : ""}` : "Three digits, e.g. 007"}</span></div>`;
       act = `${hintBtn}${solBtn}${done ? "" : `<span class="spacer"></span><button class="btn btn-sm btn-primary" data-act="pcheck" data-part="${q.label}">Check</button>`}`;
+    } else if (q.type === "num" || q.type === "text") {
+      const cls = done ? "is-right" : s.n ? "is-wrong" : "";
+      const ph = "Your answer";
+      const note = done ? "Correct" : s.n ? `${esc(String(s.ans))} is not it${s.n > 1 ? ` (${s.n} tries)` : ""}` : q.type === "text" ? "Exactly as it appears in the data" : q.whole ? "A whole number" : "Rounded to four decimal places";
+      body = `<div class="fill wide"><input type="text" ${q.type === "num" ? `inputmode="decimal"` : ""} autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="Your answer for part ${q.label}"
+        data-pans="${q.label}" value="${s.ans != null ? esc(String(s.ans)) : ""}" class="${cls}" ${done ? "disabled" : ""}><span class="note">${note}</span></div>`;
+      act = `${hintBtn}${solBtn}${done ? "" : `<span class="spacer"></span><button class="btn btn-sm btn-primary" data-act="pcheck" data-part="${q.label}">Check</button>`}`;
     } else if (q.type === "free") {
       body = `<textarea class="pfree-ta" data-pfree="${q.label}" rows="4" placeholder="Work it out here or on paper (optional; saved in this browser)." aria-label="Your answer for part ${q.label}">${esc(s.note || "")}</textarea>`;
       const shown = s.sol;
@@ -2602,9 +2617,14 @@
     } else {
       const key = pkey(p, q);
       const src = PR.code[key] != null ? PR.code[key] : q.starter;
-      const rules = q.forbid.length ? `<div class="prules">Rules: ${q.forbid.map((r) => ({ loops: "no loops or comprehensions", matmul: "no @, dot, matmul or einsum", transpose: "no .T or transpose", linalg: "no np.linalg", imports: "no extra imports" }[r])).join(" · ")}</div>` : "";
+      const rules = q.forbid.length ? `<div class="prules">Rules: ${q.forbid.map(ruleTxt).join(" · ")}</div>` : "";
       body = `${rules}<div class="editor"><pre class="ed-hl" aria-hidden="true"><code>${hlPy(src)}</code></pre><textarea class="ed-ta prob-ta" data-part="${q.label}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code for part ${q.label}">${esc(src)}</textarea></div>`;
-      act = `<button class="btn btn-sm" data-act="prun" data-part="${q.label}">Run</button><button class="btn btn-sm btn-primary" data-act="pcheckc" data-part="${q.label}">${q.type === "open" ? "Score" : "Check"}</button><span class="spacer"></span>${hintBtn}${solBtn}<button class="btn btn-sm btn-ghost" data-act="preset" data-part="${q.label}">Reset</button>`;
+      act = q.type === "scratch" ? `<button class="btn btn-sm btn-primary" data-act="prun" data-part="${q.label}">Run</button><span class="spacer"></span><button class="btn btn-sm btn-ghost" data-act="preset" data-part="${q.label}">Clear</button>`
+        : `<button class="btn btn-sm" data-act="prun" data-part="${q.label}">Run</button><button class="btn btn-sm btn-primary" data-act="pcheckc" data-part="${q.label}">${q.type === "open" ? "Score" : "Check"}</button><span class="spacer"></span>${hintBtn}${solBtn}<button class="btn btn-sm btn-ghost" data-act="preset" data-part="${q.label}">Reset</button>`;
+    }
+    if (q.type === "scratch") {
+      return `<div class="pc-head"><span class="pc-label">Scratch cell</span><span class="muted small">Not graded · runs after the setup and your code for the code parts</span></div>${body}
+        <div class="pc-res" id="pres-${q.label}">${codeResHTML(p, q)}</div><div class="qactions pc-act">${act}</div><div class="pc-extra"></div>`;
     }
     return `<div class="pc-head"><span class="pc-label">Part ${esc(q.label)}</span><span class="muted small">${q.points} pts · ${TYPE_NOTE[q.type]}</span><span class="spacer"></span>${badge}</div>
       <div class="qtext">${q.q}</div>${body}
@@ -2645,7 +2665,7 @@
   function rePart(p, q, full) {
     const el = partEl(q.label);
     if (!el) return;
-    if (full || (q.type !== "code" && q.type !== "open")) {
+    if (full || (q.type !== "code" && q.type !== "open" && q.type !== "scratch")) {
       el.innerHTML = partHTML(p, q);
       const ta = el.querySelector(".prob-ta");
       if (ta) sizeEditor(ta);
@@ -2665,9 +2685,18 @@
     if (top) top.textContent = `${fmtPts(sc.got)} / ${p.total} pts · ${sc.done}/${p.parts.length} parts`;
   }
   const curProb = () => (current === "problems" && probId ? PBY[probId] : null);
-  const partOf = (p, label) => p.parts.find((q) => q.label === label);
+  const partOf = (p, label) => (label === SCRATCH ? p.scratch : p.parts.find((q) => q.label === label));
   function probPrelude(p, q) {
-    let src = p.setup || "";
+    let src = (p.hidden ? p.hidden + "\n" : "") + (p.setup || "");
+    if (q.type === "scratch") {
+      // Like a notebook: the scratch cell also sees the student's own code for the code parts (errors there are skipped).
+      for (const x of p.parts) {
+        if (x.type !== "code") continue;
+        const own = PR.code[pkey(p, x)];
+        if (own && own.trim()) src += `\ntry:\n    exec(compile(${JSON.stringify(own)}, "<part ${x.label}>", "exec"))\nexcept BaseException:\n    pass`;
+      }
+      return src;
+    }
     for (const x of p.parts) {
       if (x === q) break;
       if ((x.type === "code" || x.type === "open") && x.ref) src += "\n" + x.ref;
@@ -2720,13 +2749,24 @@
     const q = p && partOf(p, label);
     const el = q && partEl(label);
     if (!el) return;
-    const inp = el.querySelector("input[data-pfill]");
+    const inp = el.querySelector("input[data-pfill], input[data-pans]");
     const v = inp.value.trim();
-    if (!/^\d{1,3}$/.test(v)) { toast("Enter an integer from 000 to 999."); inp.focus(); return; }
+    let right;
+    if (q.type === "fill") {
+      if (!/^\d{1,3}$/.test(v)) { toast("Enter an integer from 000 to 999."); inp.focus(); return; }
+      right = +v === q.answer;
+    } else if (q.type === "num") {
+      if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(v)) { toast(q.whole ? "Enter a whole number." : "Enter a number, like 12.3456."); inp.focus(); return; }
+      right = Math.abs(+v - q.answer) <= q.tol + 1e-9 * Math.max(1, Math.abs(q.answer));
+    } else {
+      if (!v) { inp.focus(); return; }
+      const norm = (x) => x.replace(/\s+/g, " ").trim().toLowerCase();
+      right = norm(v) === norm(q.answer);
+    }
     const s = pstate(p, q);
-    s.ans = +v;
+    s.ans = q.type === "fill" ? +v : v;
     s.n++;
-    if (+v === q.answer) { if (s.n === 1 || s.sol) solveNow(p, q, s.n === 1 ? 1 : 0); else { s.ok = true; s.pts = s.pts || 0; s.t = Date.now(); } }
+    if (right) { if (s.n === 1 || s.sol) solveNow(p, q, s.n === 1 ? 1 : 0); else { s.ok = true; s.pts = s.pts || 0; s.t = Date.now(); } }
     else s.t = Date.now();
     saveR();
     rePart(p, q);
@@ -2826,7 +2866,7 @@
     }
   });
   app.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-pfill]")) { e.preventDefault(); probCheckFill(e.target.dataset.pfill); }
+    if (e.key === "Enter" && e.target.matches && e.target.matches("input[data-pfill], input[data-pans]")) { e.preventDefault(); probCheckFill(e.target.dataset.pfill || e.target.dataset.pans); }
   });
 
   // ------------------------------------------------------------ merging (file import and account sync)

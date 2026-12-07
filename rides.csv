@@ -1,0 +1,645 @@
+ride_id,status,driver_id,pickup_zone,distance_km,minutes,fare,payment
+R00001,completed,,Z01,4.86,21,,cash
+R00002,completed,D032,Z12,6.98,32,23.53,"CASH "
+R00003,no_show,D014,Z02,10.93,44,21.09,cash
+R00004,completed,D035," z02",5.71,15,13.33,cash
+R00005,completed,D012,Z09,4.0,16,14.74,card
+R00006,completed,,Z02,2.42,11,7.29,card
+R00007,completed,D038,Z11,5.73,25,20.29,card
+R00008,no_show,D002,Z14,3.95,14,14.88,app
+R00009,cancelled,D014,Z06,4.48,19,13.36,card
+R00010,completed,D006,Z13,4.82,19,18.39,cash
+R00011,completed,D035," z10",6.28,21,20.91,card
+R00012,completed,D005,Z09,9.33,35,28.50,cash
+R00013,cancelled," D007 ",Z05,2.74,14,8.63,card
+R00014,completed,D035,Z12,3.97,15,,cash
+R00112,completed,D026,Z10,4.84,18,16.29,card
+R00015,completed,D020,Z05,13.64,53,32.43,card
+R00016,cancelled,D013,Z08,12.45,43,34.10,card
+R00017,completed,D033,Z06,13.36,51,32.32,
+R00018,completed," D005 ",Z10,8.34,28,25.66,card
+R00019,completed," D019 ",Z12,4.33,19,,card
+R00020," Completed ",D004,Z07,7.3,30,0.00,"CARD "
+R00021,completed,D012,Z05,5.14,18,13.91,card
+R00022,completed,D027,Z03,13.22,39,27.77,app
+R00567,completed,D038,,2.26,12,6.77,cash
+R00023,COMPLETED,D004,Z02,5.12,17,11.97,card
+R00024,completed,D020," z05",10.37,43,24.63,card
+R00025,completed,D009,Z08,6.71,31,,card
+R00026,completed,D027,Z10,9.2,25,29.59,card
+R00027,completed,D014,Z08,2.99,10,10.17,app
+R00028,completed,D008,Z02,2.62,11,7.64,cash
+R00029,completed,D029,Z01,4.16,14,9.84,card
+R00030,cancelled,D022,Z09,2.35,9,8.69,
+R00031,completed,D004,Z13,11.78,50,,app
+R00032,COMPLETED,D010,Z01,n/a,24,15.35,"CASH "
+R00033,completed,D023,Z01,20.72,89,36.29,cash
+R00034,completed,D021,Z11,4.97,19,18.86,card
+R00035,completed,D026,Z07,6.64,23,0.00,card
+R00036,completed,D029,Z05,6.08,21,16.18,card
+R00037,completed,D032,,13.67,61,44.41,"CASH "
+R00038,completed,D010,Z12,4.29,20,15.73,card
+R00039,completed,D016,Z06,9.28,0,25.72,app
+R00040,completed,D012,Z12,2.03,11,9.55,card
+R00041," Completed ",D003,Z08,7.49,18,22.72,card
+R00042," Completed ",D001,Z11,4.49,24,16.63,cash
+R00043,completed,D024,Z06,"5,69",25,14.66,
+R00044,completed,D005,Z05,4.59,21,12.85,cash
+R00045,completed,D023,Z01,21.11,65,36.16,card
+R00046,cancelled,D040,Z05,5.28,18,13.39,cash
+R00047,completed,D036,Z04,7.26,27,16.68,card
+R00048,completed,D022,Z01,4.68,16,9.68,card
+R00445,no_show,D031,Z08,7.86,34,23.25,"CARD "
+R00049,completed,D036," z07",12.45,33,34.03,cash
+R00050,completed,D033,Z12,3.43,10,13.61,cash
+R00051,completed,D031,Z06,12.24,54,31.21,cash
+R00052,completed,D002,Z03,8.02,20,17.47,card
+R00053,no_show,D008,Z03,2.61,9,8.04,card
+R00054,cancelled,D026,Z05,3.81,15,11.03,card
+R00055," Completed ",D030,Z13,1.9,5,8.17,card
+R00056,completed," D013 ",Z13,1.61,8,8.17,card
+R00057,completed,D025,Z11,2.92,14,12.94,card
+R00058,completed,D004,Z07,1.86,13,7.15,app
+R00059,completed,D009,Z11,2.55,11,10.15,card
+R00060,completed,D007,Z02,7.23,33,14.72,cash
+R00061," Completed ",D032,Z03,10.14,35,22.17,cash
+R00062,completed,D002,Z07,2.64,10,10.77,card
+R00063,completed,D017,Z02,1.95,11,4.19,card
+R00064,no_show,D028,Z07,2.08,13,8.53,card
+R00065," Cancelled ",D027,Z08,2.2,7,8.44,card
+R00066,completed,D014,Z09,n/a,29,22.18,card
+R00067,completed,D013,Z08,3.02,15,9.68,
+R00068,completed,D029,Z04,3.1,13,9.47,card
+R00069," Completed ",D036,Z03,6.7,27,15.90,cash
+R00070,completed,D022,Z11,2.24,9,9.00,cash
+R00071,completed,D020,Z12,3.97,20,16.17,app
+R00072,completed,D037,Z04,6.98,33,,card
+R00073,completed,D016,Z07,2.49,10,8.99,
+R00074,completed,D025,Z11,8.53,36,29.31,"CARD "
+R00424,completed,D003,Z04,5.38,27,13.49,card
+R00075,cancelled,D036,Z01,8.47,24,0,card
+R00076,no_show,D035,Z05,7.11,31,,card
+R00077,COMPLETED,D040," z02",5.95,23,13.00,card
+R00078,completed,D002,Z10,12.05,,38.36,app
+R00079,completed,D031," z05",6.01,17,15.36,cash
+R00080,completed,D034,Z11,8.16,27,28.44,card
+R00081,completed,D001,Z07,,41,26.85,card
+R00082,completed,D013,Z12,1.34,6,8.05,app
+R00083,completed,D010,Z05,n/a,7,5.08,card
+R00084,CANCELLED,D037,Z07,3.13,17,9.55,card
+R00085,completed,D035,Z08,16.11,43,45.94,app
+R00086,completed,D020," z02",4.2,12.5,9.89,"CARD "
+R00087,completed,D006," z07",7.54,29,20.80,card
+R00088,completed," D036 ",Z11,3.05,12,12.44,app
+R00089,completed,D016,Z10,7.44,34,24.60,"CARD "
+R00090,completed,D030,Z09,n/a,27,18.83,app
+R00091,completed,D009,Z06,6.62,27,17.95,card
+R00092,cancelled,D030,Z03,6.31,23,13.59,
+R00093,completed,D038,Z11,1.58,7,7.42,card
+R00094,completed,D007," z08",2.72,15,10.37,card
+R00095,COMPLETED,D034,Z12,8.67,28,,card
+R00096,completed,,Z05,2.11,9,,card
+R00097,completed,D037,Z09,1.99,8,8.59,app
+R00098,completed,D034,Z07,9.42,39,25.86,cash
+R00099,no_show,D012,Z04,2.48,14,6.30,card
+R00100,completed,D015,Z04,1.58,8,5.05,card
+R00101,completed,D036,Z07,5.31,27,15.87,card
+R00102,cancelled,D008,,7.89,34,,card
+R00103,completed,D014,Z02,11.54,36,22.81,cash
+R00104,completed,D038,Z06,1.6,5,4.25,card
+R00105,COMPLETED,D014,Z09,7.33,21,22.83,cash
+R00106,completed,D011,Z02,3.26,13,6.93,"CARD "
+R00107,COMPLETED,,Z07,10.11,34,28.11,cash
+R00108," Completed ",D024,Z11,1.7,10,,card
+R00109," Completed ",D036,Z01,6.88,19,13.15,"CASH "
+R00110,COMPLETED,D022,Z05,2.52,10,8.95,card
+R00111," Completed ",D022,Z11,1.62,9,6.82,card
+R00112,completed,D026,Z10,4.84,18,16.29,card
+R00113,completed,D014,Z04,3.12,18,9.49,card
+R00114,completed," D020 ",Z03,6.36,,15.50,
+R00115,completed,D039,,6.13,17,20.56,card
+R00525," Completed ",,Z08,n/a,21,13.30,"CARD "
+R00116,completed,D038,Z06,1.64,5,5.91,card
+R00117,completed,D019,Z04,5.98,15,15.17,card
+R00118,cancelled,D017,Z04,4.44,14,11.00,card
+R00119,completed,D012,Z02,unknown,18,12.35,cash
+R00120,completed,D008," z14",1.25,8,6.26,card
+R00272,completed,D033,Z09,4.45,17,14.51,app
+R00321,completed," D014 ",Z07,3.26,19,11.09,cash
+R00121,completed,D033," z07",6.07,23,16.40,card
+R00122,completed,D022,Z12,2.93,17,11.96,card
+R00123,completed,D019,Z06,2.67,9,7.00,card
+R00124,completed,D017," z09",6.51,26,,app
+R00125,completed,D029,Z04,3.13,9,8.32,card
+R00126,completed,D001,Z09,3.97,,14.53,card
+R00127,completed,D004,Z10,0.74,5,4.10,"CASH "
+R00128,no_show,D040,Z12,2.2,7,9.05,"APP "
+R00129,completed,D014,Z01,-10.56,33,20.08,cash
+R00130,completed,,Z02,2.04,8,5.25,cash
+R00131,completed,D031,Z13,7.57,21,,card
+R00132,completed,D013,Z06,3.7,18,11.43,card
+R00049,completed,D036," z07",12.45,33,34.03,cash
+R00133,completed,,Z11,4.42,16,16.84,app
+R00134," Completed ",D009,,,16,9.61,"APP "
+R00135,completed,D037,Z05,5.67,23,14.94,card
+R00136,no_show,,Z12,10.52,32,37.16,cash
+R00137,completed,D018,Z04,3.72,14,10.26,"CARD "
+R00138,completed,D037,Z01,4.52,13,9.14,card
+R00139,completed,D034,Z11,4.09,17,15.41,app
+R00140,completed,D028,Z04,1.54,6,5.35,card
+R00141,cancelled,,Z14,2.7,9,12.90,app
+R00142,completed,D005,Z01,7.11,29,12.90,card
+R00143,completed,D006,Z05,9.9,30,22.76,cash
+R00144,COMPLETED,D026,Z05,2.25,12,7.86,card
+R00145,completed,D031,Z05,3.46,16,9.48,cash
+R00146,completed,D024,Z03,9.28,37,19.70,cash
+R00147,completed,D026,Z03,n/a,16,10.37,cash
+R00148,completed,D012,,5.79,17,19.75,card
+R00149,completed,D023,Z08,4.88,18,15.13,"CARD "
+R00150,completed,D017,Z01,6.54,26,13.03,cash
+R00151,completed,D015,Z04,2.29,11,5.50,"CASH "
+R00152,cancelled,D022,Z11,0.84,6,6.00,card
+R00049,completed,D036," z07",12.45,33,34.03,cash
+R00153,COMPLETED,D030,Z14,6.7,17,26.33,card
+R00154," Completed ",D016,Z06,5.9,22,16.01,cash
+R00155,completed,D002,Z08,5.04,13,15.15,card
+R00156,completed,D015,Z11,3.75,,14.37,card
+R00157," Completed "," D030 ",Z02,8.63,38,17.67,cash
+R00158,completed,D020,Z12,2.38,8,10.55,card
+R00159," Completed ",D029," z04",1.83,9,5.94,cash
+R00160,completed,D017,Z10,4.6,17,16.91,"CASH "
+R00161,completed,D032,Z01,6.63,27,14.79,card
+R00162,completed,D019,Z05,8.4,22,21.08,card
+R00163,completed,,Z03,4.82,21,12.78,card
+R00164,completed,,Z11,3.39,13,,
+R00165,completed," D014 "," z11",4.39,21,15.40,card
+R00166,completed,D035,Z14,14.44,65,54.05,card
+R00167,cancelled,D037,Z01,3.32,10,7.49,card
+R00168,completed,D035,Z05,9.57,32,24.51,app
+R00169,completed,D028,Z07,3.01,14,9.85,card
+R00170," Completed ",D029," z05",1.86,10,5.95,"APP "
+R00171,completed,,Z04,1.25,3,5.33,card
+R00172,completed,D040," z05",8.53,29,20.96,cash
+R00173,completed,,Z08,2.33,11,9.44,card
+R00174,completed," D037 ",Z09,4.5,18,0.00,"CASH "
+R00175,completed,D029,,2.18,10,7.96,"CARD "
+R00176,completed,D010,Z06,11.28,46,28.09,cash
+R00177,completed,D031,Z04,3.69,17,10.16,card
+R00178,completed,D023,Z07,5.7,25,16.66,card
+R00179,completed,D010,Z02,,18,9.06,cash
+R00180,completed,D006,Z04,4.67,23,11.70,card
+R00181,completed,D006,Z12,8.8,37,29.87,card
+R00182,completed,D019,Z03,2.83,18,7.69,card
+R00183,cancelled,D023,Z07,2.81,16,9.70,card
+R00184,completed,D008,Z05,5.69,16,15.12,"CARD "
+R00185,completed,D040,Z01,-4.25,17,8.80,card
+R00186," Cancelled ",D007,Z01,3.3,15,7.66,card
+R00187,completed,D026," z04",10.08,44,22.50,card
+R00188,completed,D039,Z01,3.04,15,8.52,card
+R00189,completed,D019,Z08,4.42,17,13.45,cash
+R00190,completed,D028,Z07,4.58,17,12.68,card
+R00191,completed,,Z01,5.26,25,10.82,"APP "
+R00192,completed," D026 ",Z09,5.78,26,18.15,card
+R00193,completed,D030,Z05,6.14,19,14.79,card
+R00194,completed," D022 ",Z12,2.51,12,11.03,card
+R00195,completed,D024,Z06,10.52,48,26.41,cash
+R00196,cancelled,D010,Z10,6.56,25,21.51,card
+R00197,completed,D014,Z06,17.56,59,44.93,cash
+R00198,cancelled,D010,Z12,17.92,58,60.99,cash
+R00199,completed,D030,Z12,13.93,42,48.57,"APP "
+R00200,completed,D027," z12",3.15,13,13.79,card
+R00201,completed,D035,Z01,1.98,14,5.14,cash
+R00202,completed,D003,Z02,10.11,38,,"CARD "
+R00203,completed,D029,Z12,15.56,68,,"APP "
+R00204,cancelled,D015,Z05,7.36,,20.16,card
+R00340,completed,D022,Z06,14.22,44,37.45,card
+R00205,completed,D027,Z07,10.78,44,29.17,cash
+R00206,completed,D009,Z10,4.03,18,14.33,"CARD "
+R00207,completed,D004,Z06,10.83,31,27.44,card
+R00208,cancelled,D029," z07",10.73,38,30.29,card
+R00209,completed,D030,Z02,4.16,18,9.81,app
+R00210,completed,D007,Z09,7.32,33,22.05,cash
+R00211,completed,D003,Z03,12.12,35,26.17,card
+R00212,completed,D019,Z01,2.8,7,6.86,card
+R00213,completed,D039,Z07,10.96,49,29.37,"CARD "
+R00214,completed,D036,Z09,5.62,27,0,cash
+R00215,completed,D032," z11",7.04,28,24.12,card
+R00216,completed,D012,Z07,4.65,22,15.54,"CARD "
+R00217,COMPLETED,D017,Z02,5.86,24,11.39,card
+R00218,completed,D008,Z08,3.98,18,14.46,cash
+R00219,completed,D009,Z11,6.74,25,24.46,cash
+R00220,completed,D013,Z01,2.7,13,7.63,cash
+R00221,completed," D035 "," z08",3.51,15,12.96,card
+R00222,completed,,Z06,5.46,20,15.46,card
+R00223,cancelled,D004,Z09,1.03,4,5.35,card
+R00224,completed,D016," z05",5.83,29,15.00,card
+R00225,completed,D008,Z02,2.58,11,5.76,app
+R00226,completed,D027,Z06,,19,12.44,cash
+R00227,completed,D031,Z10,7.81,27,25.68,card
+R00228,completed,D005,Z11,6.53,18,23.72,"CARD "
+R00229,completed,D006,Z07,9.44,38,26.14,card
+R00230,completed,D016,Z09,3.52,12,,"CASH "
+R00231,completed,D014," z11",11.57,56,37.62,app
+R00232,completed,D035,Z04,1.89,8,6.35,"APP "
+R00233,no_show,D034,Z02,7.46,26,15.05,cash
+R00379," Completed ",D001,Z12,4.6,18,17.37,app
+R00234,completed,D007,Z07,3.17,16,10.82,card
+R00235,completed,D007,Z06,5.33,17.5,-4.50,cash
+R00236,no_show,D001,Z11,4.81,12,16.80,card
+R00237,completed,D004,Z11,3.86,11,14.09,
+R00238,completed,D038,Z12,6.35,19,24.77,card
+R00239,completed,D015,Z08,2.29,10,9.16,cash
+R00240,completed," D009 "," z09",4.69,18,15.66,
+R00241,completed,D028,Z03,4.98,22,,"APP "
+R00242,completed,D012,Z11,6.97,21.5,25.31,cash
+R00243," Completed ",D033,Z03,3.99,20,10.02,
+R00244," Completed ",D035,Z07,4.47,17,13.75,card
+R00245,completed,D030,Z07,2.59,11,10.02,cash
+R00246,completed,D012,Z01,-3.16,12,8.89,card
+R00247,completed,,Z04,-15.51,47,32.77,card
+R00248,cancelled,D002,Z03,3.66,21,9.81,cash
+R00249,completed,D027,Z06,2.28,13,7.71,cash
+R00250,completed,D038,Z11,11.67,38,38.84,cash
+R00251," Completed "," D017 ",Z05,7.46,25,18.40,card
+R00252,completed,D038,Z08,14.83,40,44.36,card
+R00253,completed,D039,Z10,-3.81,12,13.94,card
+R00254,completed,D016,Z02,8.49,19,16.77,card
+R00255,completed,D006,Z11,2.16,9,9.54,cash
+R00256,completed,D012,Z05,10.62,45,25.49,app
+R00257,completed,D017,Z11,3.38,18,12.03,"APP "
+R00258,completed,D001,,3.76,16,11.77,cash
+R00259,completed,D032,Z06,10.12,45,25.19,card
+R00260,completed,D006,Z05,4.64,20,12.69,card
+R00257,completed,D017,Z11,3.38,18,12.03,"APP "
+R00261,completed,D029,Z04,5.06,24,11.89,card
+R00262,completed,D021,Z11,7.57,20,24.99,card
+R00263,completed,D024,Z06,10.95,52,28.05,card
+R00264,completed,D013," z05",3.48,10,11.29,"APP "
+R00507,completed,D038," z14",8.57,25,33.53,app
+R00265,completed,D002,Z05,2.33,0,8.13,card
+R00266,completed,D039,Z07,2.91,15,10.43,cash
+R00267,completed,D023," z11",14.0,50,45.77,cash
+R00268," Completed ",D027," z04",19.64,86,42.70,app
+R00515,completed,D005,Z03,12.64,35,,"CASH "
+R00269,completed," D032 ",Z09,5.53,15,19.17,cash
+R00270,completed,D019,Z10,unknown,23,23.66,card
+R00271,completed,D025,Z06,n/a,12,5.91,cash
+R00272,completed,D033,Z09,4.45,17,14.51,app
+R00273,completed,,Z06,4.45,19,13.65,"APP "
+R00274,completed,D003,Z01,7.1,27,13.25,cash
+R00275,cancelled," D005 ",Z12,9.76,46,33.55,card
+R00276,completed,D011,Z08,2.58,12,9.49,card
+R00277,completed,D038,Z04,2.34,11,6.72,card
+R00278,completed,D004,Z04,2.4,10,8.27,"CARD "
+R00279,completed,D020,Z04,4.85,22,13.61,card
+R00280,completed,D009,Z04,1.55,10,5.87,cash
+R00281,completed,D037,Z04,5.04,18,12.35,cash
+R00282,completed,D031,Z04,4.58,23,-4.50,"CASH "
+R00283,cancelled,D024," z12",12.62,53,44.07,cash
+R00284,completed," D022 ",Z14,3.31,12,13.70,card
+R00285,completed,D035,Z06,2.0,9,6.15,card
+R00286," Completed ",,Z08,8.51,29,23.99,app
+R00287,CANCELLED," D011 ",Z12,6.42,33,23.60,
+R00288,cancelled," D038 ",Z03,8.61,29,20.58,card
+R00289,completed,D020,Z09,9.16,30,27.51,card
+R00290,completed,D015,Z07,2.02,10,6.88,card
+R00291,completed,D012,Z02,8.29,26,18.27,"CASH "
+R00292,completed,D039,Z10,9.18,32,30.59,card
+R00293,completed,D021," z11",0.53,2,3.05,app
+R00294,completed,D003,Z05,7.47,22,18.80,card
+R00295,completed,D008,Z06,5.94,29,16.96,cash
+R00296,completed,D024,Z05,4.89,18,13.04,card
+R00297," Completed ",D040,Z05,1.69,7,,card
+R00298,completed,D013,Z04,8.77,39,20.52,card
+R00299,completed,D007,Z10,5.22,15,18.03,cash
+R00300,completed," D024 ",Z04,5.96,30.5,14.59,cash
+R00301,completed,D003,Z05,,25,13.78,card
+R00302,completed,D031,Z03,,13,11.17,"APP "
+R00303,completed,D002,Z14,5.9,19,22.85,card
+R00304,completed,,Z04,unknown,29,18.16,card
+R00305,completed,D002,Z10,8.11,30,25.45,card
+R00306,completed,D002,Z03,8.64,30,17.29,card
+R00307,completed,D030,Z08,3.65,18,11.97,card
+R00308,completed,D034,Z12,9.67,26,32.17,card
+R00309,completed,D002,Z06,2.19,9,6.56,"CARD "
+R00310,completed,D021,Z07,4.83,,14.73,card
+R00311,cancelled,D019," z05",1.85,4,7.73,card
+R00320,completed,D022,Z08,3.75,14,12.27,card
+R00312,completed,D035,Z03,1.2,10,4.12,card
+R00313,completed,D007,Z03,2.23,12,,card
+R00314,no_show,D019," z08",5.79,20,18.61,app
+R00315,completed,D019,Z06,5.7,19,,"APP "
+R00316,no_show,D006,Z04,2.07,6,7.17,app
+R00317,completed,D006,Z05,11.49,50,,app
+R00318,completed,D019,Z05,6.06,22,15.36,card
+R00319,completed,D033,Z01,1.58,8,6.96,card
+R00320,completed,D022,Z08,3.75,14,12.27,card
+R00321,completed," D014 ",Z07,3.26,19,11.09,cash
+R00322,completed,D033,Z12,1.93,6,-4.50,card
+R00323,completed," D020 ",Z07,1.13,8,4.45,card
+R00324,completed,D029,Z12,5.66,22,20.16,card
+R00325,completed,D026," z12",2.84,13,,app
+R00326,completed,D021,Z07,5.6,22,18.14,cash
+R00327,completed,D032,Z04,11.4,37,25.99,app
+R00328,completed,D012,Z05,0.73,6,4.98,card
+R00329,completed,D032,Z12,,31,40.63,app
+R00330,completed,D031,Z03,1.1,4,4.58,cash
+R00331,completed,D004,Z08,3.49,16,11.75,card
+R00332,completed,D001,Z05,20.17,50,45.86,card
+R00333,completed,D017,Z11,12.3,58,39.91,cash
+R00334,completed," D002 ",Z04,5.19,17,13.28,card
+R00335,no_show,,Z05,9.86,44,24.51,card
+R00336,completed,D015,Z11,2.02,10,,
+R00337,cancelled,D012,Z07,2.3,11,8.66,cash
+R00338,cancelled,D019,Z01,4.18,10,8.79,card
+R00339,COMPLETED,D020,Z01,6.59,18,12.75,app
+R00340,completed,D022,Z06,14.22,44,37.45,card
+R00341,completed,D010," z09",6.49,32,20.58,
+R00342,completed,D032,Z05,2.77,9,9.91,
+R00343,completed,D012,Z06,8.98,28,24.14,card
+R00344,completed,D005,Z11,3.91,15,,cash
+R00345,completed,D011,,6.46,21,16.22,cash
+R00346," Completed ",D034,Z01,5.37,,11.02,card
+R00347,completed,D003,Z08,4.49,17,14.34,cash
+R00348,no_show," D002 ",Z01,4.46,16,10.49,card
+R00349,completed,D012,Z11,1.33,6,6.67,card
+R00350,completed,D006,Z03,1.78,9,6.15,card
+R00351,cancelled," D029 ",Z04,8.17,26,19.72,app
+R00352,completed,D008,Z05,4.13,17,10.95,
+R00353,completed,D032,Z06,4.34,19,14.34,card
+R00354,completed,D022,Z08,7.45,23,22.05,card
+R00355,COMPLETED,D032,Z01,6.95,33,14.10,card
+R00356,completed,,Z07,5.81,19,16.98,card
+R00357,no_show,D017,,1.8,11,6.18,
+R00358,completed,D013,Z01,15.42,42,27.99,"CARD "
+R00359,completed,D019,Z03,10.28,29,22.97,"CASH "
+R00360,completed,D040,Z05,3.92,14,,card
+R00361,completed,D019,Z11,11.45,39,36.68,cash
+R00267,completed,D023," z11",14.0,50,45.77,cash
+R00362,COMPLETED,D007,Z11,8.82,30,30.83,app
+R00363,completed,D028,Z05,,34,23.20,cash
+R00364,cancelled,D023,Z12,2.69,13.5,,"CASH "
+R00365,completed,D038,Z02,3.13,12.5,0,"CASH "
+R00366,completed,D004,Z10,1.48,6,7.83,
+R00367,completed," D012 ",Z08,5.02,14,16.36,card
+R00368,completed,D013," z03",8.62,35,17.79,card
+R00369,completed,D006,Z12,6.94,29,24.52,"APP "
+R00370,cancelled,D033,Z03,5.74,24,12.19,cash
+R00371,no_show,D028," z07",7.68,29,,cash
+R00372,completed,D035,Z04,4.68,13,11.46,card
+R00373,completed,D001,Z08,2.85,14,9.06,card
+R00374,no_show,D028,Z08,4.81,22,15.43,cash
+R00375,cancelled,D011,,4.96,16,14.64,card
+R00376,cancelled,D032,Z03,n/a,0,40.83,card
+R00377,completed,D025,Z03,7.07,28,16.36,card
+R00515,completed,D005,Z03,12.64,35,,"CASH "
+R00378,completed,D028,Z12,8.62,36,29.79,card
+R00379," Completed ",D001,Z12,4.6,18,17.37,app
+R00380,completed,D014,Z01,8.08,35,15.13,card
+R00381,completed,D005,Z09,6.36,28,21.01,card
+R00382,completed,D023,Z09,3.74,14,13.26,app
+R00383,completed,D028," z06",5.98,18,16.90,card
+R00384,completed,D033,Z08,12.31,33,34.95,card
+R00385,completed,D036,Z01,6.81,21,14.07,app
+R00386,no_show,D030,Z03,5.34,17,13.06,card
+R00387,COMPLETED,D028,Z07,0.41,6,4.02,app
+R00388,completed,D029,Z10,"22,23",53,68.29,app
+R00389,completed,D037,Z11,"5,73",16,22.04,card
+R00390,completed," D006 ",Z10,5.63,24,19.24,card
+R00391,completed,D026,Z05,1.13,9,6.47,app
+R00392,completed,,Z07,7.24,27,0,card
+R00446,completed,D029,Z04,13.8,49,30.56,card
+R00393,completed,D020,Z12,10.95,42,38.75,
+R00394,completed,D005,Z08,4.55,18,13.18,card
+R00395,COMPLETED," D029 ",Z06,2.24,12,7.17,card
+R00396,cancelled,D005,Z08,9.96,28,29.12,card
+R00397," Completed ",D024,Z01,4.25,23,,cash
+R00398,completed,D017,Z10,2.1,5,10.83,card
+R00399,completed,D018,Z02,,20,11.91,cash
+R00400,completed,D022,,8.65,42,26.37,card
+R00401,completed,D006,Z11,7.62,34,26.28,app
+R00402,completed,D027,Z09,4.58,17,15.19,"CASH "
+R00403,completed,D037,Z13,6.84,20,25.44,cash
+R00404,completed," D013 ",Z02,2.18,6,7.37,
+R00405,no_show,D013," z07",4.22,13,14.30,app
+R00406,completed,D008,Z03,12.16,36,26.60,app
+R00407,completed,D001,Z11,8.7,31,29.98,card
+R00408,completed,D024,Z07,-3.05,17,10.11,card
+R00409,completed,D012,Z09,6.18,27,18.64,cash
+R00410,completed,D034,Z14,1.25,7,5.90,cash
+R00411,completed,D026,Z07,21.59,53,56.28,card
+R00412,completed,D018," z09",4.97,17,16.49,cash
+R00413,completed,,Z05,11.81,42,29.01,card
+R00414,completed,D030,Z12,7.47,21,27.64,card
+R00415,cancelled,D024,Z02,1.95,9,5.29,cash
+R00416,completed,D037,Z13,9.46,,34.76,card
+R00417,cancelled,D033,Z03,8.96,34,20.22,card
+R00418,completed,D012,Z09,11.92,29,36.39,app
+R00419,completed,D005,Z03,16.98,63,34.99,card
+R00420," Completed ",D033,Z09,5.61,29,,"CARD "
+R00421,completed,D001,Z12,6.07,19,20.52,app
+R00422,COMPLETED,D002,Z13,3.14,11,13.20,
+R00423,completed,D022,Z09,4.59,,-4.50,"CARD "
+R00424,completed,D003,Z04,5.38,27,13.49,card
+R00425,completed,D038,Z13,4.56,23,18.33,card
+R00426,completed,D029,Z12,1.9,7,10.95,card
+R00427,completed,D025,Z01,5.44,23,11.43,card
+R00428,cancelled,D029,Z04,22.98,99,50.29,card
+R00429,completed,D002,Z01,4.55,23,9.00,
+R00430,completed,D033,,2.52,10,,cash
+R00431,completed,D025,Z03,3.5,18,,"CASH "
+R00432,COMPLETED,D024,Z08,2.66,12,10.19,
+R00433,COMPLETED,D020,Z10,4.85,16,17.53,card
+R00434,completed,,Z01,6.76,27,13.55,"CARD "
+R00435,COMPLETED,D005,Z02,3.31,9,7.25,card
+R00436,completed,D007,Z04,"3,85",17,10.25,"CARD "
+R00437,COMPLETED,D037,Z12,2.58,,10.35,card
+R00438,completed,D008,Z07,3.58,10,11.33,card
+R00439,completed,D008,Z03,6.6,28.5,14.71,app
+R00440,completed,D023,Z04,7.07,28,17.05,"APP "
+R00441,COMPLETED,D025,Z04,4.4,19,12.66,cash
+R00442,completed,D011,Z10,1.1,3,6.57,card
+R00443,completed,D021," z12",-3.33,12,12.73,cash
+R00444,completed,D011,Z12,6.15,0,22.34,card
+R00445,no_show,D031,Z08,7.86,34,23.25,"CARD "
+R00446,completed,D029,Z04,13.8,49,30.56,card
+R00447,completed,D002," z14",-3.96,16,16.22,card
+R00052,completed,D002,Z03,8.02,20,17.47,card
+R00448,completed,D019,Z12,5.3,26,18.66,card
+R00449,completed,D022,Z12,5.65,20,-4.50,card
+R00450,completed,D015,Z04,4.73,12,13.15,card
+R00451,completed,D036,Z11,4.98,14,17.55,app
+R00452,completed,D030,Z06,10.23,39,26.23,card
+R00453,no_show,D010,Z09,3.48,9,12.41,card
+R00454,completed,,Z06,3.86,10,10.72,card
+R00001,completed,,Z01,4.86,21,,cash
+R00455,completed,D003,Z10,5.01,14,16.65,cash
+R00456,completed,D018,Z06,7.32,31,19.34,card
+R00457,completed,D026,Z06,2.02,12,7.90,card
+R00458,completed,D011,,5.11,19,0,card
+R00459,no_show,D023,Z06,6.33,25,16.85,app
+R00460," Completed ",D013," z13",3.26,9,14.06,cash
+R00461,completed,D014," z12",1.3,8,6.19,card
+R00462,completed,D028,Z01,4.43,19,9.73,card
+R00463,completed,D040,Z07,6.69,28,19.29,app
+R00464," Completed ",D009,Z02,2.07,11,7.87,cash
+R00465,cancelled,D039,Z06,11.42,43,30.87,cash
+R00267,completed,D023," z11",14.0,50,45.77,cash
+R00466,completed,D020,Z03,3.45,13,9.21,card
+R00467,completed,D021,Z02,2.32,8,5.92,card
+R00468,completed,D001," z11",4.8,19,16.86,app
+R00469,completed,D034,Z08,2.46,0,9.61,app
+R00470,completed,," z05",4.2,17,,app
+R00471,completed,D026,Z14,7.49,36,28.74,cash
+R00472,COMPLETED,D008,Z01,3.07,15,8.62,card
+R00473,completed,D003," z02",3.84,21,9.56,card
+R00474,completed,,Z08,6.11,17,19.40,card
+R00475,completed,D032,Z13,1.7,7,8.26,cash
+R00290,completed,D015,Z07,2.02,10,6.88,card
+R00476,completed,D026,Z10,4.24,19,0.00,card
+R00477,COMPLETED,D021,Z03,3.15,14,8.72,card
+R00478,completed,D022,Z10,-7.38,29,23.88,cash
+R00479," Completed ",D010,Z09,24.75,108,71.84,card
+R00378,completed,D028,Z12,8.62,36,29.79,card
+R00480,cancelled,D040,Z11,1.97,10,7.90,card
+R00481,completed,D030," z06",1.9,6,5.85,card
+R00482,completed,D035,Z09,-4.36,13,13.53,"CARD "
+R00483,no_show,D001,Z01,-13.5,33,24.01,
+R00484,completed,D011,Z04,2.98,13,8.45,app
+R00485,completed,D031,Z07,9.56,30,25.91,cash
+R00486,completed,D028,Z03,5.14,19,11.16,card
+R00487,completed,D039,Z05,3.75,13,9.50,app
+R00488,completed,D006,Z06,14.05,40,35.54,card
+R00489,completed,D008,Z05,6.89,18,17.69,card
+R00490,completed,D021,Z07,5.57,17,16.45,"APP "
+R00491,completed,D011,Z06,9.69,42,,
+R00492,completed,D029,Z03,2.14,8,6.16,"CARD "
+R00493,completed,D012," z09",3.19,12,11.37,card
+R00494,completed,D030,Z11,5.22,18,17.61,"CARD "
+R00495,completed,D008,Z06,6.32,21,17.35,cash
+R00496,completed,D020,Z08,6.01,28,19.12,card
+R00497,completed,D036,Z12,4.07,21,16.41,"CASH "
+R00498,completed,D024,Z05,8.82,23,21.12,"CARD "
+R00499,completed,D030,Z06,12.22,47,31.58,"CARD "
+R00500,completed,,Z07,11.04,47,30.14,"CARD "
+R00501,completed,D016,Z07,11.1,39,30.45,card
+R00502,COMPLETED,D021,Z11,13.04,34,42.71,card
+R00503," Completed "," D031 ",Z05,2.74,12,9.91,cash
+R00504," Completed ",D012,Z04,11.51,50,25.21,card
+R00505,completed,D010,Z06,3.54,17,11.47,card
+R00506," Cancelled ",D013,Z08,3.05,9,10.86,card
+R00507,completed,D038," z14",8.57,25,33.53,app
+R00508,completed,D009,Z07,11.59,49,31.63,app
+R00509,completed,D005,Z01,2.93,9,6.79,card
+R00510,completed,D014," z08",5.82,18,18.12,card
+R00511,completed,D015,Z05,6.72,27,,cash
+R00512," Completed "," D032 "," z09",3.08,8,11.20,card
+R00513," Completed ",D026,Z07,2.15,10,9.18,card
+R00514,COMPLETED,D036,Z14,2.21,6,9.97,card
+R00515,completed,D005,Z03,12.64,35,,"CASH "
+R00516,cancelled,D031,Z11,0.87,5,4.96,card
+R00517,completed,D024,Z02,,16,13.81,app
+R00518,completed,D026," z12",n/a,62,51.85,card
+R00519,no_show,,Z05,3.5,20,10.34,card
+R00520,completed,D015,Z01,5.17,23,10.08,cash
+R00521,COMPLETED,D036,Z03,13.93,60,,app
+R00522,completed,D026,Z12,10.02,42,34.69,cash
+R00523,NO_SHOW,D016,Z03,4.98,15,12.09,card
+R00524,completed,D033," z12",8.87,28,31.88,card
+R00525," Completed ",,Z08,n/a,21,13.30,"CARD "
+R00526,completed,D018,Z03,2.45,12,7.52,card
+R00527,completed,D019,Z12,3.25,10,13.74,card
+R00528,completed,D018,Z10,9.42,39,30.60,card
+R00529,completed,D018,Z08,8.02,27,,card
+R00530,completed,D010,Z05,7.16,32,17.34,card
+R00531,completed,D037,Z04,11.05,28,25.42,app
+R00532,completed,D025,Z10,2.97,11,11.59,card
+R00533,completed,D010,Z08,8.49,25,26.31,card
+R00534," Completed ",D027,Z11,6.1,24,22.10,card
+R00535,completed,D009,Z06,unknown,27,25.25,app
+R00536,completed,D030,Z12,9.14,41,31.48,cash
+R00537,completed,,Z01,1.71,8,,card
+R00538,completed,D019,Z07,3.95,12,14.12,"CASH "
+R00539,COMPLETED,D004,Z10,4.38,18,16.36,card
+R00540,CANCELLED,D021,Z09,6.48,16,20.54,"CARD "
+R00541,completed,D027,Z02,0.55,3,4.11,"CASH "
+R00542,completed,D016,Z08,4.34,24,-4.50,card
+R00543,completed,D007,Z03,2.75,12,6.40,card
+R00544,completed,D005,Z10,7.89,21,26.50,card
+R00545,completed,D025,Z11,3.43,13,12.52,card
+R00546,completed,D002,Z01,6.3,,,card
+R00547,completed,D026,Z03,3.21,12,8.85,card
+R00548,completed,D021,Z01,11.7,32,20.86,cash
+R00549,completed,D003,Z06,5.32,15,,app
+R00550,completed,D006,Z01,4.69,17,10.74,card
+R00551,completed,D003,Z07,6.72,28,18.80,card
+R00552,completed,D013,Z04,2.12,9,7.58,card
+R00553,completed," D012 ",Z08,8.6,34,24.87,card
+R00554,completed,D022,Z08,1.68,7,6.19,card
+R00555,completed,D009,Z14,2.36,7,9.48,
+R00556,cancelled," D020 ",Z10,4.71,18,15.50,"CARD "
+R00557,NO_SHOW,D038,Z05,3.24,12,10.92,
+R00558,COMPLETED,D037,Z10,2.41,7,8.65,card
+R00559,completed,D019,Z10,3.23,13,12.11,card
+R00560,completed,D010,Z02,3.57,11,9.73,card
+R00561,completed,D034,Z04,3.21,10,7.69,card
+R00562,completed,D001,Z05,5.16,25,14.15,card
+R00563,completed,D035,Z05,-3.37,12,8.70,cash
+R00564,completed,D010,Z11,1.16,8,4.50,card
+R00565,completed,D039,Z13,7.31,21,27.23,card
+R00566," Completed ",D038,Z10,9.5,43,32.28,card
+R00567,completed,D038,,2.26,12,6.77,cash
+R00568,completed,D001,Z10,5.47,20.5,18.54,card
+R00569,completed,D004,Z07,2.96,8.5,9.10,card
+R00570,cancelled,D035," z09",3.47,11,10.67,card
+R00571,completed,D026,Z06,unknown,21,15.99,cash
+R00572,completed,D036,Z04,5.17,25,13.35,"CARD "
+R00573,completed,D001,Z04,3.32,11,9.56,card
+R00574,completed,D039,Z05,n/a,23,14.80,card
+R00575,completed,D023,Z03,5.02,17,12.87,cash
+R00576,cancelled," D026 ",Z13,1.56,8,7.38,app
+R00577,completed,D039,,4.92,13,16.13,card
+R00578," Completed ",D039,Z11,2.59,7,11.21,cash
+R00579,completed,D016,Z09,4.33,10,13.38,app
+R00580,completed,D004," z10",2.94,12,,"CARD "
+R00581,cancelled,D016,Z06,3.53,17,9.99,card
+R00582,completed,D009," z11",7.02,30,,
+R00583,completed,D034,Z02,9.67,26,18.89,cash
+R00584,cancelled,D024,Z07,2.79,12,9.32,card
+R00585,cancelled,D010,Z11,17.51,78,-4.50,app
+R00586,completed,D030,Z03,7.24,29,17.26,card
+R00587,completed,D006,Z10,7.59,29,25.96,"CARD "
+R00514,COMPLETED,D036,Z14,2.21,6,9.97,card
+R00588,no_show,D023,Z11,8.59,31,29.03,cash
+R00589,completed,D036," z05","4,87",23,13.84,cash
+R00590," Completed ",D010,Z07,3.19,10,0,card
+R00591,completed,D038,Z04,8.28,30,20.01,app
+R00592,completed,D010,Z13,9.19,26,34.18,app
+R00593,completed,D034,Z02,5.11,22,12.11,
+R00594,completed,D029,Z12,7.84,34,29.04,card
+R00595,completed,D015,Z13,unknown,81,65.61,card
+R00596,completed,D028,Z01,4.13,15,9.66,card
+R00597,completed,D009,Z03,"6,74",22,15.30,cash
+R00598,completed,D011,Z06,5.17,0,14.92,card
+R00599,completed,D040,Z02,4.55,17.5,11.15,
+R00600,completed,D026,Z08,,6,4.17,card
+R00601,cancelled,D032,Z02,7.12,29,13.37,card
+R00602,completed,D031,Z09,3.57,15,14.03,card
+R00603,completed,D040,Z08,4.14,23,14.33,app
+R00604,cancelled,D018,Z14,2.55,7,10.62,cash
+R00605," Completed ",D011,Z14,8.69,24,33.82,app
+R00606,completed,D013,Z10,1.92,9,8.39,card
+R00607,completed,D008," z12",0.58,3,5.41,cash
+R00608,completed,D007,Z12,3.91,13,14.38,card
+R00609,completed,D018,Z04,4.89,23,12.41,app
+R00610,completed,D030,Z04,6.51,20,13.90,card
+R00611,completed,D014,Z12,14.24,45,50.33,
+R00612,completed,,Z04,8.51,33,21.71,card
+R00613,completed,D005,Z06,4.67,19,,card
+R00614,completed,D007,Z04,7.24,26,16.12,cash
+R00615,NO_SHOW," D006 ",Z06,7.08,20,19.31,cash
+R00616,completed,,Z02,"9,35",41,18.42,card
+R00617,COMPLETED,D023," z07",4.09,18,12.77,card
+R00618,completed," D013 ",Z05,7.44,28,19.10,cash
+R00619,cancelled,D029,Z01,3.0,14,6.85,card
+R00620,completed,D037,Z09,1.46,11,8.04,card

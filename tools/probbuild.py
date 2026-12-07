@@ -6,20 +6,23 @@ site loads when the Problems tab is opened. tools/check_problems.py runs every c
 
     @problem emb-lowrank              unique id (never reuse: progress is stored per id)
     @title Similarity and low-rank approximation
-    @kind chained                     chained | paper | drill | open
+    @kind task                        task | drill | open | chained | paper
     @chapters 3 6 19                  book chapters the problem draws on
     @minutes 40                       suggested time
     @packages numpy                   Pyodide packages for code parts
     @intro                            Markdown: the setting
     @setup                            one ```python block: shown as starter code, run before every code part
+    @hidden                           one ```python block run before the setup and not shown (e.g. writes data files)
 
     @part a 5                         label and points
-    @type mcq                         mcq | fill | code | free | open
+    @type mcq                         mcq | fill | num | text | code | free | open
     @q                                Markdown statement
     @choices                          mcq: five lines "A. ...", "B. ..."
-    @answer C                         mcq: a letter; fill: an integer 0-999
-    @verify                           mcq/fill: one ```python block that prints the answer (checked, not shown)
-    @forbid loops matmul              code: rules checked on the syntax tree (loops matmul transpose linalg imports)
+    @answer C                         mcq: a letter; fill: an integer 0-999; num: any number; text: a short string
+    @tol 0.0001                       num: absolute tolerance (default 1e-4, or 0 for a whole-number answer)
+    @verify                           mcq/fill/num/text: one ```python block that prints the answer (checked, not shown)
+    @forbid loops matmul              code: rules checked on the syntax tree (loops matmul transpose linalg imports
+                                      compare, and calls:mean,std to ban names)
     @starter                          code/open: one ```python block
     @tests                            code/open: one ```python block per test, first line '# name'
     @ref                              code/open: one ```python block, the reference solution (must pass)
@@ -32,12 +35,12 @@ statement defines (for example `W` from part b) exist even if an earlier part is
 import json
 import re
 
-DIR = re.compile(r"^@(problem|title|kind|chapters|minutes|packages|intro|setup|part|type|q|choices|answer|verify|forbid|starter|tests|ref|hint|solution)\b(.*)$")
+DIR = re.compile(r"^@(problem|title|kind|chapters|minutes|packages|intro|setup|hidden|part|type|q|choices|answer|tol|verify|forbid|starter|tests|ref|hint|solution)\b(.*)$")
 FENCE = re.compile(r"^```(\w*)\s*$")
-KINDS = ("chained", "paper", "drill", "open")
-TYPES = ("mcq", "fill", "code", "free", "open")
-RULES = {"loops", "matmul", "transpose", "linalg", "imports"}
-CODE_FIELDS = ("setup", "starter", "ref", "verify")
+KINDS = ("task", "drill", "open", "chained", "paper")
+TYPES = ("mcq", "fill", "num", "text", "code", "free", "open")
+RULES = {"loops", "matmul", "transpose", "linalg", "imports", "compare"}
+CODE_FIELDS = ("setup", "hidden", "starter", "ref", "verify")
 MD_FIELDS = ("intro", "q", "hint", "solution")
 
 
@@ -80,7 +83,7 @@ def parse(path):
                 if not re.fullmatch(r"[a-z0-9][a-z0-9-]+", rest):
                     errors.append(f"{where}: bad problem id {rest!r}")
                 prob = {"id": rest, "title": "", "kind": "", "chapters": [], "minutes": 0, "packages": [],
-                        "intro": [], "setup": None, "parts": [], "_w": where}
+                        "intro": [], "setup": None, "hidden": None, "parts": [], "_w": where}
                 probs.append(prob)
                 part, field = None, None
             elif prob is None:
@@ -91,7 +94,7 @@ def parse(path):
                     errors.append(f"{where}: @part needs 'label points'")
                     m = re.fullmatch(r"(\S+)", rest or "?")
                 part = {"label": m.group(1), "points": int(m.group(2)) if m.lastindex and m.lastindex > 1 else 0,
-                        "type": "", "q": [], "choices": [], "answer": None, "verify": None, "forbid": [],
+                        "type": "", "q": [], "choices": [], "answer": None, "tol": None, "verify": None, "forbid": [],
                         "starter": None, "tests": [], "ref": None, "hint": [], "solution": [], "_w": where}
                 prob["parts"].append(part)
                 field = None
@@ -121,6 +124,12 @@ def parse(path):
                 else:
                     part["answer"] = rest
                 field = None
+            elif kind == "tol":
+                if part is None:
+                    errors.append(f"{where}: @tol outside a part")
+                else:
+                    part["tol"] = rest
+                field = None
             elif kind == "forbid":
                 if part is None:
                     errors.append(f"{where}: @forbid outside a part")
@@ -129,7 +138,7 @@ def parse(path):
                 field = None
             else:
                 field = kind
-                if field in ("intro", "setup") and part is not None:
+                if field in ("intro", "setup", "hidden") and part is not None:
                     errors.append(f"{where}: @{field} belongs before the first @part")
                 if rest:
                     errors.append(f"{where}: text after @{kind} (put it on the next line)")
@@ -194,7 +203,20 @@ def finish(probs, md, highlight_py):
                 if not (q["answer"] and q["answer"].isdigit() and 0 <= int(q["answer"]) <= 999):
                     errors.append(f"{pw}: fill @answer must be an integer 0-999")
                 item["answer"] = int(q["answer"]) if q["answer"] and q["answer"].isdigit() else 0
-            if ty in ("mcq", "fill") and not q["verify"]:
+            elif ty == "num":
+                try:
+                    a = float(q["answer"])
+                    item["answer"] = a
+                    whole = a == int(a) and "." not in q["answer"]
+                    item["tol"] = float(q["tol"]) if q["tol"] else (0.0 if whole else 1e-4)
+                    item["whole"] = whole
+                except (TypeError, ValueError):
+                    errors.append(f"{pw}: num @answer must be a number (and @tol too)")
+            elif ty == "text":
+                if not q["answer"]:
+                    errors.append(f"{pw}: text part needs an @answer")
+                item["answer"] = q["answer"] or ""
+            if ty in ("mcq", "fill", "num", "text") and not q["verify"]:
                 errors.append(f"{pw}: {ty} part needs a @verify block that prints the answer")
             if ty in ("code", "open"):
                 if not q["starter"]:
@@ -203,7 +225,7 @@ def finish(probs, md, highlight_py):
                     errors.append(f"{pw}: missing @ref")
                 if not q["tests"]:
                     errors.append(f"{pw}: no @tests")
-                bad = set(q["forbid"]) - RULES
+                bad = {r for r in q["forbid"] if r not in RULES and not (r.startswith("calls:") and len(r) > 6)}
                 if bad:
                     errors.append(f"{pw}: unknown rules {sorted(bad)}")
                 item.update({"starter": q["starter"] or "", "tests": q["tests"], "forbid": q["forbid"],
@@ -214,7 +236,7 @@ def finish(probs, md, highlight_py):
             sol = "\n".join(q["solution"]).strip()
             if ty == "free" and not sol:
                 errors.append(f"{pw}: free parts need a model answer in @solution")
-            if ty in ("mcq", "fill") and not sol:
+            if ty in ("mcq", "fill", "num", "text") and not sol:
                 errors.append(f"{pw}: missing @solution")
             item["hint"] = md(hint) if hint else ""
             item["solution"] = md(sol) if sol else ""
@@ -224,7 +246,7 @@ def finish(probs, md, highlight_py):
         setup = p["setup"] or ""
         out.append({"id": p["id"], "title": p["title"], "kind": p["kind"], "chapters": p["chapters"],
                     "minutes": p["minutes"], "packages": p["packages"], "intro": md(intro) if intro else "",
-                    "setup": setup, "setup_html": f'<pre class="code code-python"><span class="code-lab">Python</span><code>{highlight_py(setup.rstrip())}</code></pre>' if setup else "",
+                    "setup": setup, "hidden": p["hidden"] or "", "setup_html": f'<pre class="code code-python"><span class="code-lab">Python</span><code>{highlight_py(setup.rstrip())}</code></pre>' if setup else "",
                     "parts": parts})
     return out, errors
 

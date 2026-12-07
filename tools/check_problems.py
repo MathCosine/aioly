@@ -40,11 +40,11 @@ def main():
     for p in probs:
         if want and not any(p["id"].startswith(w) for w in want):
             continue
-        prelude = p["setup"]
+        prelude = (p["hidden"] + "\n" + p["setup"]) if p["hidden"] else p["setup"]
         for q in p["parts"]:
             tag = f"{p['id']}/{q['label']}"
             t0 = time.time()
-            if q["type"] in ("mcq", "fill"):
+            if q["type"] in ("mcq", "fill", "num", "text"):
                 try:
                     out = run_print(prelude + "\n" + q["verify"]).strip().split("\n")[-1].strip()
                 except Exception as e:  # noqa: BLE001
@@ -52,7 +52,15 @@ def main():
                     bad += 1
                     continue
                 key = "ABCDE"[q["answer"]] if q["type"] == "mcq" else str(q["answer"])
-                ok = out == key or (q["type"] == "fill" and out.lstrip("0") == key.lstrip("0"))
+                if q["type"] == "num":
+                    try:
+                        ok = abs(float(out) - q["answer"]) <= q["tol"] + 1e-9
+                    except ValueError:
+                        ok = False
+                elif q["type"] == "text":
+                    ok = " ".join(out.split()).lower() == " ".join(key.split()).lower()
+                else:
+                    ok = out == key or (q["type"] == "fill" and out.lstrip("0") == key.lstrip("0"))
                 print(f"{'ok  ' if ok else 'FAIL'} {tag:28} answer {key}  verify printed {out}")
                 bad += not ok
             elif q["type"] in ("code", "open"):

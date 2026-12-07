@@ -498,6 +498,7 @@ pre.code-out { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2
   box-shadow: inset 0 0 0 1.5px var(--line-2), inset 0 1px 0 var(--inner-hi);
 }
 .fill input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.fill.wide input { width: 15em; max-width: 100%; height: 48px; font-size: 18px; letter-spacing: 0; padding: 0 14px; text-align: left; }
 .fill input.is-right { box-shadow: inset 0 0 0 2px var(--ok); background: var(--ok-soft); }
 .fill input.is-wrong { box-shadow: inset 0 0 0 2px var(--bad); background: var(--bad-soft); }
 .fill .note { font-size: 13px; color: var(--text-3); }
