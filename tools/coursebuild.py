@@ -8,6 +8,8 @@ reading-page format (see tools/readbuild.py), plus these boxes:
     :::math [title]          the math you need
     :::deeper [title]        optional derivation, collapsed
     :::try [title]           an exercise to do in the cells below it
+    :::solution              a collapsed solution (put it before the check cell, so
+                             tools/check_course.py runs it before the checks)
     :::colab file.ipynb T    a PyTorch notebook for Colab (source content/colab/file.py)
 
 Numbered boxes (definition, example, ...) may omit the number, and ### headings become the

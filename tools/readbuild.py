@@ -322,9 +322,10 @@ def render_box(kind, rest, body, ctx, R):
         label = {"idea": "The idea", "math": "The math you need", "try": "Your turn"}[kind]
         head = f'<span class="bx-k">{label}</span>' + (f' <span class="bx-t">{inl(rest)}</span>' if rest else "")
         return f'<div class="bx bx-{kind}"><div class="bx-h">{head}</div><div class="bx-b">{R(chr(10).join(body))}</div></div>'
-    if kind == "deeper":
-        return (f'<details class="deeper"><summary><span class="bx-k">Go deeper</span>'
-                f'{f" <span class=bx-t>{inl(rest)}</span>" if rest else ""}<span class="dp-hint">optional</span></summary>'
+    if kind in ("deeper", "solution"):
+        lab, hint = ("Go deeper", "optional") if kind == "deeper" else ("Solution", "open it after you try")
+        return (f'<details class="deeper dp-{kind}"><summary><span class="bx-k">{lab}</span>'
+                f'{f" <span class=bx-t>{inl(rest)}</span>" if rest else ""}<span class="dp-hint">{hint}</span></summary>'
                 f'<div class="bx-b">{R(chr(10).join(body))}</div></details>')
     if kind == "colab":
         m = re.match(r"^([\w-]+\.ipynb)\s*(.*)$", rest)

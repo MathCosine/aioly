@@ -81,6 +81,12 @@ qty = 3
 # your line here
 ```
 
+:::solution
+```python
+print(f"total {price * qty:.2f}")
+```
+:::
+
 @lesson I1.2 Lists, loops and functions
 :::idea
 A list holds many values in order. A `for` loop does something once for each of them. A function packages a few lines under a name so you can reuse them. With these three you can already write a training loop.
@@ -184,6 +190,18 @@ def count_above(values, t):
     pass
 ```
 
+:::solution
+```python
+def count_above(values, t):
+    n = 0
+    for v in values:
+        if v > t:
+            n = n + 1
+    return n
+```
+Shorter, once you know comprehensions: `return len([v for v in values if v > t])`.
+:::
+
 ```python
 assert count_above([1, 5, 3, 8], 3) == 2, "count_above([1, 5, 3, 8], 3) should be 2"
 assert count_above([], 0) == 0, "an empty list has 0 values above anything"
@@ -233,7 +251,7 @@ Read `[k * k for k in range(6)]` as "the list of `k * k` for each `k` in `range(
 
 Run this cell. It fails on purpose.
 
-```python
+```python nocheck
 def accuracy(correct, total):
     return correct / total
 
@@ -270,6 +288,14 @@ Write `invert(d)` that swaps keys and values, so `invert({"a": 1, "b": 2})` is `
 def invert(d):
     pass
 ```
+
+:::solution
+```python
+def invert(d):
+    return {v: k for k, v in d.items()}
+```
+If two keys share a value, the later one wins, since a dictionary keeps one entry per key.
+:::
 
 ```python
 assert invert({"a": 1, "b": 2}) == {1: "a", 2: "b"}, "wrong result for {'a': 1, 'b': 2}"
