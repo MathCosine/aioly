@@ -1,0 +1,397 @@
+# Part 1 questions in the style of the 2027 Round 1 sample: short applied settings, reading NumPy,
+# PyTorch and pandas code without running it, and small computations a calculator helps with.
+# Ids continue each chapter's numbering.
+
+=== q5-126 5.1.3 mcq 2
+Q: An AI engineer selects feature rows and columns from a matrix in two ways. Without running the code, determine its output.
+```python
+import numpy as np
+A = np.arange(12).reshape(3, 4)
+r = A[1]
+c = A[:, [0, 2]]
+r *= 2
+c += 100
+print(int(A.sum()), int(c.sum()))
+```
+- [x] `88 630`
+- [ ] `66 630`
+- [ ] `88 642`
+- [ ] `66 642`
+- [ ] `688 630`
+H: Basic indexing (`A[1]`) returns a view; indexing with a list (`A[:, [0, 2]]`) returns a copy, taken at that moment.
+S: `r` is a view of row 1, so `r *= 2` doubles $4 + 5 + 6 + 7 = 22$ inside `A`: the sum goes from $66$ to $88$. `c` is a copy made before the doubling, with entries $0, 2, 4, 6, 8, 10$ (sum $30$); adding $100$ to its six entries gives $630$ and does not touch `A`.
+
+=== q5-127 5.1.6 fill 2
+Q: A feature pipeline combines a tensor of ones with a column of scale factors. Without running the code, determine the printed integer.
+```python
+import numpy as np
+a = np.ones((3, 1, 4))
+b = np.arange(5).reshape(5, 1)
+c = (a * b).sum(axis=(0, 2))
+print(int(c.sum()))
+```
+A: 120
+H: Line the shapes up from the right: $(3, 1, 4)$ and $(5, 1)$.
+S: Padding `b` to $(1, 5, 1)$ and broadcasting gives shape $(3, 5, 4)$, whose entries in row $j$ of the middle axis equal $j$. Summing over axes 0 and 2 gives $c_j = 3\cdot 4\cdot j = 12j$, and $\sum_{j=0}^{4} 12j = 120$.
+
+=== q5-128 5.1.3 mcq 2
+Q: A data-cleaning script tries to replace every multiple of 3 with $-1$, first with a chained index and then with a mask. Without running the code, determine its output.
+```python
+import numpy as np
+x = np.arange(10)
+x[x % 3 == 0][1] = -1
+y = x.copy()
+y[y % 3 == 0] = -1
+print(int(x.sum()), int(y.sum()))
+```
+- [x] `45 23`
+- [ ] `42 23`
+- [ ] `45 27`
+- [ ] `42 20`
+- [ ] `23 23`
+H: What does `x[x % 3 == 0]` return: a view or a new array?
+S: A boolean mask returns a copy, so `x[x % 3 == 0][1] = -1` changes a temporary array and `x` keeps its sum $45$. Assigning *through* a mask, `y[mask] = -1`, writes into `y`: the entries $0, 3, 6, 9$ (sum $18$) become four $-1$s, so $45 - 18 - 4 = 23$.
+
+=== q5-129 5.1.2 fill 2
+Q: Pixel intensities are stored as `uint8`. Without running the code, determine the printed integer.
+```python
+import numpy as np
+a = np.array([200, 100], dtype=np.uint8)
+b = a + a
+c = a.astype(int) + a
+print(int(b.sum()) + int(c.sum()))
+```
+A: 944
+H: `uint8` holds $0$ to $255$ and arithmetic between two `uint8` arrays wraps around modulo $256$.
+S: `b` stays `uint8`: $400 \bmod 256 = 144$ and $200$, sum $344$. In `c`, one operand is a 64-bit integer array, so the result is 64-bit and nothing wraps: $400 + 200 = 600$. Total $944$. Convert images to a wider type (or float) before arithmetic.
+
+=== q5-130 5.1.4 mcq 1
+Q: Without running the code, determine its output.
+```python
+import numpy as np
+u = np.array([1, 2, 3])
+M = np.arange(6).reshape(2, 3)
+print((M * u).shape, (M @ u).shape, (u[:, None] * u).shape)
+```
+- [x] `(2, 3) (2,) (3, 3)`
+- [ ] `(2, 3) (2, 1) (3,)`
+- [ ] `(2, 3) (2,) (3,)`
+- [ ] `(3, 2) (2,) (3, 3)`
+- [ ] The first product raises an error.
+H: `*` is elementwise with broadcasting; `@` with a 1-D right operand is a matrix-vector product.
+S: `M * u` broadcasts `u` across the rows: $(2, 3)$. `M @ u` is a matrix times a vector, which NumPy returns as a 1-D array of length 2. `u[:, None]` has shape $(3, 1)$, so times `u` (shape $(3,)$) broadcasts to the outer product $(3, 3)$.
+
+=== q8-116 8.7 mcq 2
+Q: A recommender system fills missing ratings with the mean of the user's group. Without running the code, determine its output.
+```python
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({"g": ["a", "a", "b", "b", "b"],
+                   "v": [1.0, np.nan, 2.0, 4.0, np.nan]})
+df["v2"] = df["v"].fillna(df.groupby("g")["v"].transform("mean"))
+print(df["v2"].tolist())
+```
+- [x] `[1.0, 1.0, 2.0, 4.0, 3.0]`
+- [ ] `[1.0, 0.5, 2.0, 4.0, 2.0]`
+- [ ] `[1.0, 2.333, 2.0, 4.0, 2.333]`
+- [ ] `[1.0, 7/3, 2.0, 4.0, 7/3]`
+- [ ] `[1.0, nan, 2.0, 4.0, nan]`
+H: Means in pandas skip `NaN`. `transform` returns one value per original row.
+S: Group `a` has mean $1$ (the `NaN` is skipped, not counted as $0$) and group `b` has mean $(2 + 4)/2 = 3$. `transform("mean")` broadcasts each group's mean back to its rows, and `fillna` uses it only where `v` is missing.
+
+=== q8-117 8.7 fill 2
+Q: Two tables of user events are joined on a key that repeats. Without running the code, determine the printed integer.
+```python
+import pandas as pd
+left = pd.DataFrame({"k": [1, 1, 2, 3], "x": range(4)})
+right = pd.DataFrame({"k": [1, 1, 1, 2, 4], "y": range(5)})
+a = len(left.merge(right, on="k"))
+b = len(left.merge(right, on="k", how="left"))
+c = len(left.merge(right, on="k", how="outer"))
+print(100 * a + 10 * b + c)
+```
+A: 789
+H: A key that appears $m$ times on the left and $n$ times on the right produces $mn$ rows.
+S: Inner: key 1 gives $2\times 3 = 6$ rows and key 2 gives 1, so $a = 7$. Left join adds the unmatched left key 3: $b = 8$. Outer join also adds the unmatched right key 4: $c = 9$. Printed: $789$. Row counts that grow after a merge are the usual sign of duplicate keys.
+
+=== q8-118 8.7 mcq 2
+Q: An AI system builds a "previous value" feature from each user's history. Without running the code, determine its output.
+```python
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({"user": ["u1", "u2", "u1", "u2", "u1"],
+                   "t": [1, 1, 2, 2, 3],
+                   "clicks": [3, 5, 4, np.nan, 10]})
+df = df.sort_values(["user", "t"])
+df["prev"] = df.groupby("user")["clicks"].shift(1)
+print(int(df["prev"].sum()), int(df["prev"].isna().sum()))
+```
+- [x] `12 2`
+- [ ] `17 1`
+- [ ] `12 3`
+- [ ] `22 0`
+- [ ] `7 2`
+H: `shift(1)` within each group moves values down by one row; the first row of each group gets `NaN`.
+S: For `u1` the clicks in time order are $3, 4, 10$, so `prev` is `NaN`, $3$, $4$. For `u2` they are $5$, `NaN`, so `prev` is `NaN`, $5$. The sum skips `NaN`: $3 + 4 + 5 = 12$, and there are $2$ missing values. Shifting within the group keeps one user's history from leaking into another's features.
+
+=== q8-119 8.1 fill 3
+Q: A disease-screening model has sensitivity $0.90$ and specificity $0.95$, and $4\%$ of the screened population has the disease. A patient is screened twice, and the two results are independent given the patient's true status. Both are positive. Compute $1000$ times the probability that the patient has the disease, rounded to the nearest integer.
+A: 931
+H: Each positive multiplies the odds of disease by the likelihood ratio $0.90/0.05$.
+S: $P(D \mid {+}{+}) = \dfrac{0.04 \cdot 0.9^2}{0.04 \cdot 0.9^2 + 0.96 \cdot 0.05^2} = \dfrac{0.0324}{0.0324 + 0.0024} = \dfrac{0.0324}{0.0348} \approx 0.931$. With odds: prior odds $0.04/0.96 = 1/24$, times $18^2 = 324$, gives $13.5$, and $13.5/14.5 \approx 0.931$. One positive alone gives only about $0.43$.
+
+=== q10-099 10.5 mcq 2
+Q: An AI system predicts a diagnosis from medical scans. Each patient contributes between 5 and 40 scans, and the system will be used on patients it has never seen. The pipeline standardizes the features and then applies PCA before a classifier. Which cross-validation procedure best estimates performance on new patients without leakage?
+- [x] Split by patient (group $k$-fold), and fit the scaler, PCA and classifier inside each training fold, for example as one `Pipeline`
+- [ ] Split by patient (group $k$-fold), after fitting the scaler and PCA once on all scans
+- [ ] Ordinary $k$-fold over scans, with the whole pipeline fitted inside each training fold
+- [ ] Stratified $k$-fold over scans by diagnosis, with the whole pipeline fitted inside each training fold
+- [ ] Leave-one-scan-out, with the whole pipeline fitted inside each training fold
+H: Two things can leak: a patient's other scans, and statistics computed from validation data.
+S: Splitting by scan puts scans of the same patient on both sides, so the model is scored on people it has partly seen and the estimate is too optimistic. Fitting the scaler or PCA on all scans lets validation data shape the preprocessing. Only grouping by patient *and* fitting every step inside the training folds avoids both.
+
+=== q10-100 10.5 mcq 3
+Q: A student has 100 samples with 10,000 features of pure noise and labels assigned by coin flips. They pick the 20 features most correlated with the labels using all 100 samples, then report the 5-fold cross-validated accuracy of a logistic regression on those 20 features. What will they most likely see?
+- [x] An accuracy well above 50%, because the features were chosen using the labels of the validation folds
+- [ ] About 50%, because cross-validation always gives an unbiased estimate
+- [ ] About 50%, because logistic regression cannot overfit 20 features with 100 samples
+- [ ] Close to 0%, because the selected features are anti-correlated with the labels
+- [ ] An error, because there are more features than samples
+H: Among 10,000 noise features, some will correlate with these particular 100 labels by chance.
+S: Feature selection saw every label, including those later used for validation, so the chosen features fit the validation labels by construction and the reported accuracy is far above the true 50%. Selection is part of the model: it must happen inside each training fold.
+
+=== q10-101 10.5 fill 2
+Q: A 1-nearest-neighbour regressor is trained on $x = 1, 2, 4, 7, 11$ with targets $y = 3, 5, 4, 8, 6$. Compute $10$ times its leave-one-out mean squared error.
+A: 58
+H: Leave out one point, predict it with the target of the nearest remaining point, and repeat for all five.
+S: The nearest other points are: $1 \to 2$, $2 \to 1$, $4 \to 2$, $7 \to 4$, $11 \to 7$. Squared errors: $(3 - 5)^2 = 4$, $(5 - 3)^2 = 4$, $(4 - 5)^2 = 1$, $(8 - 4)^2 = 16$, $(6 - 8)^2 = 4$. The mean is $29/5 = 5.8$, so the answer is $58$.
+
+=== q10-102 10.2 fill 2
+Q: A model $\hat y = wx + b$ is trained with the loss $L(w, b) = \frac1n\sum_{i}(\hat y_i - y_i)^2$ on the three examples $(x, y) = (1, 2), (2, 3), (3, 7)$. Starting from $w = b = 0$, one gradient-descent step with learning rate $0.15$ is taken. Compute $100(w + b)$ after the step.
+A: 410
+H: $\partial L/\partial w = \frac2n\sum_i(\hat y_i - y_i)x_i$ and $\partial L/\partial b = \frac2n\sum_i(\hat y_i - y_i)$.
+S: At zero every prediction is 0, so the residuals are $-2, -3, -7$. Then $\partial L/\partial w = \frac23(-2 - 6 - 21) = -\frac{58}{3}$ and $\partial L/\partial b = \frac23(-12) = -8$. After the step, $w = 0.15\cdot\frac{58}{3} = 2.9$ and $b = 0.15 \cdot 8 = 1.2$, so $100(w + b) = 410$.
+
+=== q11-074 11.4 fill 2
+Q: A three-class image classifier is tested on 200 images. The confusion matrix (rows: true class, columns: predicted class) is
+
+| | pred A | pred B | pred C |
+|---|---|---|---|
+| true A | 45 | 5 | 0 |
+| true B | 10 | 30 | 10 |
+| true C | 5 | 5 | 90 |
+
+Balanced accuracy is the average of the three per-class recalls. Compute $1000\times(\text{accuracy} - \text{balanced accuracy})$.
+A: 25
+H: Recall of a class is its diagonal entry divided by its row total.
+S: Accuracy is $(45 + 30 + 90)/200 = 0.825$. The recalls are $45/50 = 0.9$, $30/50 = 0.6$ and $90/100 = 0.9$, with mean $0.8$. The difference is $0.025$, so the answer is $25$. Accuracy is higher because the large class C is easy; balanced accuracy weights the hard class B equally.
+
+=== q11-075 11.4 fill 2
+Q: A fraud detector gives these scores to eight transactions:
+
+| score | 0.95 | 0.80 | 0.70 | 0.60 | 0.45 | 0.30 | 0.20 | 0.10 |
+|---|---|---|---|---|---|---|---|---|
+| fraud? | yes | yes | no | yes | yes | no | no | no |
+
+Compute $1000$ times the area under the ROC curve.
+A: 875
+H: The AUC is the fraction of (fraud, legitimate) pairs in which the fraud gets the higher score.
+S: There are $4 \times 4 = 16$ pairs. The frauds scored $0.95$ and $0.80$ beat all four legitimate transactions; $0.60$ and $0.45$ beat three each (all but $0.70$). That is $4 + 4 + 3 + 3 = 14$ of 16, so AUC $= 0.875$.
+
+=== q11-076 11.4 mcq 2
+Q: A fraud detector scores eight transactions $0.95, 0.80, 0.70, 0.60, 0.45, 0.30, 0.20, 0.10$; the ones scored $0.95, 0.80, 0.60, 0.45$ are fraud. A transaction is flagged when its score is at least a threshold $t$. Which threshold gives the highest $F_1$ score?
+- [x] $t = 0.40$
+- [ ] $t = 0.25$
+- [ ] $t = 0.50$
+- [ ] $t = 0.65$
+- [ ] $t = 0.75$
+H: For each threshold count true positives, false positives and false negatives; $F_1 = 2\,\mathrm{TP}/(2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN})$.
+S: $t = 0.40$ flags five transactions: TP $= 4$, FP $= 1$, FN $= 0$, so $F_1 = 8/9 \approx 0.89$. $t = 0.25$: TP 4, FP 2, $F_1 = 0.8$. $t = 0.50$: TP 3, FP 1, FN 1, $F_1 = 0.75$. $t = 0.65$: TP 2, FP 1, FN 2, $F_1 \approx 0.57$. $t = 0.75$: TP 2, FN 2, $F_1 \approx 0.67$.
+
+=== q14-047 14.2 fill 2
+Q: An embedding model maps four images to the centred points $(1, 1)$, $(-1, -1)$, $(2, -2)$ and $(-2, 2)$. What percentage of the total variance does the first principal component explain?
+A: 80
+H: Form $\sum \mathbf x\mathbf x^\top$ and find its eigenvalues.
+S: $\sum x^2 = 10$, $\sum y^2 = 10$ and $\sum xy = 1 + 1 - 4 - 4 = -6$, so the scatter matrix is $\begin{pmatrix}10 & -6\\ -6 & 10\end{pmatrix}$ with eigenvalues $16$ and $4$. The first component (direction $(1, -1)/\sqrt2$) explains $16/20 = 80\%$.
+
+=== q14-048 14.1 fill 2
+Q: $k$-means with $k = 2$ is run on the one-dimensional points $0, 1, 2, 6, 7, 10$, starting from the centres $0$ and $10$, until the assignments stop changing. Compute $3$ times the final within-cluster sum of squared distances.
+A: 32
+H: Alternate: assign each point to the nearer centre, then move each centre to the mean of its points.
+S: First assignment: $\{0, 1, 2\}$ and $\{6, 7, 10\}$ ($6$ is nearer to $10$). The centres move to $1$ and $23/3$. The next assignment is the same, so the algorithm stops. The sum of squares is $1 + 0 + 1 = 2$ for the first cluster and $(6 - \tfrac{23}{3})^2 + (7 - \tfrac{23}{3})^2 + (10 - \tfrac{23}{3})^2 = \tfrac{25 + 4 + 49}{9} = \tfrac{26}{3}$ for the second. Total $\tfrac{32}{3}$; times 3 gives $32$.
+
+=== q15-056 15.3 fill 3
+Q: A small network computes $\mathbf h = \operatorname{ReLU}(W\mathbf x + \mathbf b)$ and $\hat y = \mathbf v^\top\mathbf h$ with
+$$W = \begin{pmatrix}1 & -1\\ 2 & 0\end{pmatrix},\quad \mathbf b = \begin{pmatrix}0\\ -1\end{pmatrix},\quad \mathbf v = \begin{pmatrix}3\\ 4\end{pmatrix},$$
+and the loss is $L = \tfrac12(\hat y - t)^2$. For the input $\mathbf x = (1, 2)$ and target $t = 1$, compute the sum of all entries of $\partial L/\partial W$ plus the sum of the entries of $\partial L/\partial\mathbf v$.
+A: 39
+H: Forward first: $W\mathbf x + \mathbf b = (-1, 1)$. Only active ReLUs pass gradient back.
+S: $\mathbf z = W\mathbf x + \mathbf b = (-1, 1)$, so $\mathbf h = (0, 1)$, $\hat y = 4$ and $\partial L/\partial\hat y = 3$. Then $\partial L/\partial\mathbf v = 3\mathbf h = (0, 3)$. Back through $\mathbf v$: $\partial L/\partial\mathbf h = 3\mathbf v = (9, 12)$; the ReLU blocks the first unit, so $\partial L/\partial\mathbf z = (0, 12)$ and $\partial L/\partial W = (0, 12)^\top\mathbf x^\top = \begin{pmatrix}0 & 0\\ 12 & 24\end{pmatrix}$. Sum: $36 + 3 = 39$.
+
+=== q15-057 15.2 fill 2
+Q: A recurrent network reads the sequence $x_1 = 2$, $x_2 = -1$, $x_3 = 3$ with
+$$\mathbf h_t = \operatorname{ReLU}(W\mathbf h_{t-1} + \mathbf u x_t),\quad W = \begin{pmatrix}1 & 1\\ -1 & 2\end{pmatrix},\quad \mathbf u = \begin{pmatrix}1\\ 2\end{pmatrix},\quad \mathbf h_0 = \mathbf 0 .$$
+The same $W$ and $\mathbf u$ are used at every step. Compute the sum of the two coordinates of $\mathbf h_3$.
+A: 21
+H: Do one step at a time; apply the ReLU after adding $\mathbf u x_t$.
+S: $\mathbf h_1 = \operatorname{ReLU}(\mathbf 0 + (2, 4)) = (2, 4)$. $\mathbf h_2 = \operatorname{ReLU}((6, 6) + (-1, -2)) = (5, 4)$. $\mathbf h_3 = \operatorname{ReLU}((9, 3) + (3, 6)) = (12, 9)$. The sum is $21$.
+
+=== q16-057 16.3 fill 2
+Q: An engineer compares a network's trainable parameters with everything saved in its checkpoint. Without running the code, determine the printed integer.
+```python
+import torch.nn as nn
+net = nn.Sequential(nn.Linear(10, 32), nn.BatchNorm1d(32), nn.ReLU(),
+                    nn.Dropout(0.5), nn.Linear(32, 4))
+n_param = sum(p.numel() for p in net.parameters())
+n_state = sum(t.numel() for t in net.state_dict().values())
+print(n_state - n_param)
+```
+A: 65
+H: `state_dict()` holds parameters *and* buffers. Which layer here keeps buffers?
+S: Batch normalization keeps three buffers: `running_mean` (32 values), `running_var` (32) and `num_batches_tracked` (1). They are saved in the checkpoint but are not trained by the optimizer. ReLU and dropout store nothing. So the difference is $65$.
+
+=== q16-058 16.2 fill 2
+Q: An AI researcher forgets to clear gradients between two backward passes. Without running the code, determine the printed integer.
+```python
+import torch
+w = torch.tensor(3.0, requires_grad=True)
+for _ in range(2):
+    loss = (w * 2) ** 2
+    loss.backward()
+with torch.no_grad():
+    w -= 0.05 * w.grad
+print(round(w.item() * 100))
+```
+A: 60
+H: `backward()` adds to `.grad`; it does not overwrite it.
+S: $\text{loss} = 4w^2$ has derivative $8w = 24$ at $w = 3$. Two backward passes accumulate $48$ in `w.grad`. The update gives $w = 3 - 0.05\cdot 48 = 0.6$, and the code prints $60$. With `w.grad = None` (or `optimizer.zero_grad()`) between passes, the step would be half as large.
+
+=== q16-059 16.2 mcq 2
+Q: Without running the code, determine its output.
+```python
+import torch
+x = torch.ones(3, requires_grad=True)
+y = (x * 2).detach()
+z = x * y
+with torch.no_grad():
+    u = x * 3
+print(y.requires_grad, z.requires_grad, u.requires_grad)
+```
+- [x] `False True False`
+- [ ] `True True False`
+- [ ] `False False False`
+- [ ] `False True True`
+- [ ] `True True True`
+H: A result requires a gradient when some input that requires one took part in an operation that autograd recorded.
+S: `detach()` returns a tensor cut off from the graph, so `y.requires_grad` is `False`. `z = x * y` involves `x`, which requires a gradient, so `z` does (`y` is treated as a constant). Inside `torch.no_grad()` nothing is recorded, so `u` does not.
+
+=== q16-060 16.1 mcq 2
+Q: A preprocessing step flattens a transposed batch, then the original tensor is edited. Without running the code, determine its output.
+```python
+import torch
+x = torch.arange(6).reshape(2, 3)
+y = x.t().reshape(6)
+x[0, 1] = 100
+print(y.tolist())
+```
+- [x] `[0, 3, 1, 4, 2, 5]`
+- [ ] `[0, 3, 100, 4, 2, 5]`
+- [ ] `[0, 100, 2, 3, 4, 5]`
+- [ ] `[0, 1, 2, 3, 4, 5]`
+- [ ] It raises an error, because a transposed tensor cannot be reshaped.
+H: Read the transposed tensor row by row. Can `reshape` return a view of a non-contiguous tensor here?
+S: `x.t()` is $\begin{pmatrix}0 & 3\\ 1 & 4\\ 2 & 5\end{pmatrix}$; flattening it row by row gives $0, 3, 1, 4, 2, 5$. Those values are not evenly spaced in `x`'s memory, so `reshape` must copy (`view` would raise an error instead). The copy does not see the later edit of `x`.
+
+=== q16-061 16.4 mcq 2
+Q: A training loop runs `loss.backward()` and `optimizer.step()` with plain SGD at a fixed learning rate $\eta$, but never calls `optimizer.zero_grad()`. Let $\mathbf g_1, \mathbf g_2, \dots$ be the true gradients of the successive mini-batch losses. What does step $t$ do?
+- [x] $\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta(\mathbf g_1 + \mathbf g_2 + \dots + \mathbf g_t)$
+- [ ] $\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta\,\mathbf g_t$, because the optimizer resets the gradients itself
+- [ ] $\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta(\mathbf g_1 + \dots + \mathbf g_t)/t$
+- [ ] $\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta\,\mathbf g_1$ at every step
+- [ ] Nothing: the second `backward()` raises an error
+H: Where does `backward()` put the gradient, and who clears it?
+S: Every `backward()` adds into `.grad`, and `optimizer.step()` reads `.grad` without clearing it. So step $t$ uses the running sum of all gradients so far: like momentum with no decay, which usually makes training diverge. A second `backward()` raises an error only when it goes through the *same* graph twice; each mini-batch builds a new graph.
+
+=== q16-062 16.5 mcq 3
+Q: A freshly created batch-normalization layer sees one training batch and is then switched to evaluation mode. Without running the code, determine its output (rounded to three decimals).
+```python
+import torch
+import torch.nn as nn
+bn = nn.BatchNorm1d(1)
+x = torch.tensor([[1.0], [3.0]])
+bn.train()
+bn(x)
+bn.eval()
+print([round(v, 3) for v in bn(x).squeeze().tolist()])
+```
+- [x] `[0.763, 2.67]`
+- [ ] `[-1.0, 1.0]`
+- [ ] `[0.8, 2.8]`
+- [ ] `[1.0, 3.0]`
+- [ ] `[-0.707, 0.707]`
+H: The running statistics start at mean $0$, variance $1$, with momentum $0.1$. The running variance is updated with the *unbiased* batch variance.
+S: The batch has mean $2$; its unbiased variance is $2$. The running mean becomes $0.9\cdot 0 + 0.1\cdot 2 = 0.2$ and the running variance $0.9\cdot 1 + 0.1\cdot 2 = 1.1$. In eval mode the layer uses these: $(1 - 0.2)/\sqrt{1.1} \approx 0.763$ and $(3 - 0.2)/\sqrt{1.1} \approx 2.670$. `[-1.0, 1.0]` is what train mode returns; `[0.8, 2.8]` uses the biased variance.
+
+=== q16-063 16.3 fill 2
+Q: A sequence model uses a single recurrent layer. Without running the code, determine the printed integer.
+```python
+import torch.nn as nn
+rnn = nn.RNN(input_size=8, hidden_size=16)
+print(sum(p.numel() for p in rnn.parameters()))
+```
+A: 416
+H: PyTorch's RNN has an input-to-hidden matrix, a hidden-to-hidden matrix, and a bias for each of them.
+S: `weight_ih` is $16\times 8 = 128$, `weight_hh` is $16 \times 16 = 256$, and the two biases `bias_ih` and `bias_hh` have 16 entries each. Total $128 + 256 + 32 = 416$. Mathematically one bias would do; PyTorch keeps two for compatibility with cuDNN.
+
+=== q16-064 16.4 fill 2
+Q: A classifier outputs logits for a batch of two examples. Without running the code, determine the printed integer.
+```python
+import torch
+import torch.nn as nn
+logits = torch.tensor([[2.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+labels = torch.tensor([0, 2])
+loss = nn.CrossEntropyLoss()(logits, labels)
+print(round(1000 * loss.item()))
+```
+A: 669
+H: `CrossEntropyLoss` applies log-softmax itself and averages over the batch.
+S: First example: $-\log\dfrac{e^2}{e^2 + 2} = \log(1 + 2e^{-2}) \approx 0.2395$. Second: all logits equal, so $-\log\tfrac13 = \log 3 \approx 1.0986$. The mean is $\approx 0.6690$, which prints $669$.
+
+=== q16-065 16.1 mcq 1
+Q: Without running the code, determine its output.
+```python
+import torch
+x = torch.zeros(2, 3)
+print(torch.softmax(x, dim=0)[0].tolist())
+```
+- [x] `[0.5, 0.5, 0.5]`
+- [ ] `[0.333, 0.333, 0.333]` (each $1/3$)
+- [ ] `[1.0, 1.0, 1.0]`
+- [ ] `[0.5, 0.5]`
+- [ ] `[0.0, 0.0, 0.0]`
+H: `dim=0` normalizes down each column.
+S: Each column has two equal entries, so softmax over `dim=0` gives $\tfrac12$ to each. Row 0 is then `[0.5, 0.5, 0.5]`. For class probabilities of a batch you want `dim=1`, which would give $\tfrac13$ each.
+
+=== q17-040 17.3 fill 2
+Q: An image classifier receives a batch of shape $(8, 3, 32, 32)$. Without running the code, determine the printed integer.
+```python
+import torch
+import torch.nn as nn
+net = nn.Sequential(
+    nn.Conv2d(3, 16, kernel_size=5),
+    nn.ReLU(),
+    nn.MaxPool2d(2),
+    nn.Conv2d(16, 8, kernel_size=3, stride=2, padding=1),
+    nn.Flatten(),
+)
+print(net(torch.zeros(8, 3, 32, 32)).shape[1])
+```
+A: 392
+H: Output size $\lfloor (n + 2p - k)/s\rfloor + 1$, one layer at a time.
+S: $32 \to 32 - 5 + 1 = 28$, pooling gives $14$, and the strided convolution gives $\lfloor(14 + 2 - 3)/2\rfloor + 1 = 7$. Flattening $8$ channels of $7\times 7$ gives $392$ features, the `in_features` a following `nn.Linear` would need.
+
+=== q17-041 17.1 fill 2
+Q: A vision model applies a $3\times3$ convolution (stride 1), another $3\times3$ convolution (stride 1), a $2\times 2$ max-pool with stride 2, and a $3\times3$ convolution (stride 1). What is the side length of the receptive field of one output unit, in input pixels?
+A: 10
+H: Track $r$ (receptive field) and $j$ (distance in input pixels between neighbouring units): a layer with kernel $k$ and stride $s$ does $r \leftarrow r + (k - 1)j$, then $j \leftarrow js$.
+S: Start with $r = 1$, $j = 1$. First conv: $r = 3$. Second: $r = 5$. Pool: $r = 5 + 1 = 6$, then $j = 2$. Last conv: $r = 6 + 2\cdot 2 = 10$.

@@ -147,6 +147,7 @@
     left: ico('<path d="M10 3.5L5.5 8l4.5 4.5"/>'),
     right: ico('<path d="M6 3.5L10.5 8 6 12.5"/>'),
     flag: ico('<path d="M4 14V2.5M4 3h7.5l-1.8 2.8L11.5 8.5H4"/>'),
+    calc: ico('<rect x="3.5" y="1.8" width="9" height="12.4" rx="1.6"/><path d="M5.7 4.6h4.6M5.8 8h.01M8 8h.01M10.2 8h.01M5.8 11h.01M8 11h.01M10.2 11h.01" stroke-width="1.9"/>'),
     sun: ico('<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/>'),
     moon: ico('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
     auto: ico('<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2v11.6A5.8 5.8 0 0 0 8 2.2z" fill="currentColor" stroke="none"/>'),
@@ -304,6 +305,7 @@
     const changed = key !== currentKey || Date.now() - routedAt > 400;
     current = r;
     currentKey = key;
+    if (r !== "quiz" && r !== "coding") calcClose();
     routedAt = Date.now();
     const tab = r === "quiz" || r === "results" ? (S && S.mode) || "practice" : r === "coding" ? "contest" : r;
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -625,17 +627,19 @@
     const nTasks = Math.min(CT_N, cpool.length);
     const format = part2 ? `
           <dl class="kv">
-            <dt>Tasks</dt><dd>${CT_N} coding tasks in Python, one per chapter where possible</dd>
+            <dt>Tasks</dt><dd>${CT_N} coding tasks in Python, one per chapter where possible, as in the 2027 sample</dd>
             <dt>Time</dt><dd>75 minutes; grading starts when you submit or time runs out</dd>
             <dt>While coding</dt><dd>Run your code and check it against the first (sample) test. The other tests stay hidden until the end. No hints or solutions.</dd>
             <dt>Scoring</dt><dd>Tests passed across all tasks; a task is solved when every test passes</dd>
+            <dt>Calculator</dt><dd>On screen, as in the real exam</dd>
           </dl>
           <div class="panel" style="margin-top:18px"><div class="panel-title">How this differs from the real Part 2</div>
-          <div class="prose small">The real Part 2 runs in Google Colab and can ask for answers, files or trained models (Chapter 18). Here every task is a function checked by tests, run in the browser. The workflow carries over: read the whole task, get a simple correct version passing the sample, then handle edge cases.</div></div>` : `
+          <div class="prose small">The 2027 sample has five kinds of task: a function under restrictions (banned functions, a time limit), a model class with <code>fit</code> and <code>predict</code>, a pandas data task with typed answers and a cleaned CSV file, a network whose weights you set by hand, and an open-ended model scored on a hidden test set. You work in Google Colab${r2 ? " (Round 2 may need a GPU)" : " on CPU only"} and upload a <code>.py</code> file together with the notebook that generates it; the open-ended task also takes a training notebook, an inference notebook, a zip of the model files and a short Markdown summary. Here each task is a function checked by tests in the browser. The <a href="#/problems">Problems</a> tab has the other kinds.</div></div>` : `
           <dl class="kv">
             <dt>Problems</dt><dd>${CONTEST_N}: multiple choice with five options, or an integer answer from 000 to 999</dd>
             <dt>Time</dt><dd>60 minutes; the session submits itself when time runs out</dd>
             <dt>Scoring</dt><dd>Correct 7.5 · blank 1.5 · incorrect 0 · maximum 150</dd>
+            <dt>Calculator</dt><dd>On screen, as in the real exam</dd>
             <dt>Syllabus</dt><dd>${r2 ? "Round 2 (by invitation) has the same format and covers the whole syllabus, including Chapters 19–25" : "Round 1 covers Chapters 1–18"}</dd>
           </dl>
           <div class="panel" style="margin-top:18px"><div class="panel-title">When to answer</div>
@@ -643,7 +647,7 @@
     const pastRow = (h) => `<div class="hrow"><span class="hm">${fmtWhen(h.t)}</span><span>${esc(h.title)}</span><span class="hv">${part2 ? `${h.right}/${h.n} tests` : `${h.score} / ${h.max}`}</span></div>`;
     app.innerHTML = `
       <div class="page-head${A()}"><div><div class="eyebrow">Contest</div><h1>Round ${U.contestRound}, Part ${U.contestPart} simulation</h1>
-      <p>${part2 ? "Timed coding: four tasks in seventy-five minutes, graded by hidden tests when you submit." : "Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit."}</p></div></div>
+      <p>${part2 ? "Timed coding: five tasks in seventy-five minutes, graded by hidden tests when you submit." : "Twenty problems in sixty minutes, scored like the real thing. No hints, no topic labels, and answers are revealed only when you submit."}</p></div></div>
       ${resumeBanner()}${ctBanner()}
       <div class="grid2" style="margin-top:18px">
         <section class="card glass${A()}">
@@ -692,7 +696,8 @@
       ok: "Start",
     });
     if (!ok) return;
-    const w = (q) => (stat(q.id) ? 1 : 4);
+    // Unseen problems first; code-reading problems weighted up, since about 40% of the 2027 sample is "predict the output".
+    const w = (q) => (stat(q.id) ? 1 : 4) * (q.q.includes("<pre") ? 4 : 1);
     const nAdv = contestAdvShare(pool);
     let pick;
     if (nAdv) {
@@ -827,7 +832,7 @@
     app.innerHTML = `
       <div class="quiz">
         <div class="quiz-top"><span class="title"><b>${MODE[S.mode]}</b> · ${esc(S.title)}</span><span class="spacer"></span>
-          ${contest ? `<span class="timer num" id="timer">${fmtClock(S.deadline - Date.now())}</span>` : ""}
+          ${contest ? `<button class="btn btn-sm btn-ghost" data-act="calc" aria-expanded="${!!document.getElementById("calc")}" aria-label="Calculator">${I.calc}<span class="calc-lbl">Calculator</span></button><span class="timer num" id="timer">${fmtClock(S.deadline - Date.now())}</span>` : ""}
           <button class="btn btn-sm btn-primary" data-act="submit">Submit</button></div>
         <nav class="palette glass" aria-label="Questions">${S.items.map((x, k) =>
           `<button type="button" data-act="goto" data-k="${k}" class="${hasAnswer(x) ? "answered" : ""} ${k === S.i ? "current" : ""} ${x.flag ? "flagged" : ""}" aria-label="Question ${k + 1}${x.flag ? ", flagged" : ""}">${k + 1}</button>`).join("")}</nav>
@@ -1546,8 +1551,105 @@
     if (ta.matches && ta.matches(".ed-ta")) ta.previousElementSibling.scrollLeft = ta.scrollLeft;
   }, true);
 
+
+  // ------------------------------------------------------------ on-screen calculator (the real exam has one)
+  const CALC_KEYS = [["7", "8", "9", "÷", "√("], ["4", "5", "6", "×", "^"], ["1", "2", "3", "−", "("], ["0", ".", "ans", "+", ")"],
+    ["ln(", "log(", "exp(", "π", "e"], ["C", "⌫", "=", "", ""]];
+  let calcAns = 0;
+  function calcEval(src) {
+    const s = src.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/\*\*/g, "^");
+    const toks = s.match(/\d+\.?\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?|[a-z]+|[-+*/^()]|\S/gi) || [];
+    let i = 0;
+    const peek = () => toks[i], next = () => toks[i++];
+    const FN = { sqrt: Math.sqrt, ln: Math.log, log: Math.log10, exp: Math.exp, sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs };
+    const CONST = { pi: Math.PI, e: Math.E, ans: calcAns };
+    function expr() { let v = term(); while (peek() === "+" || peek() === "-") v = next() === "+" ? v + term() : v - term(); return v; }
+    function term() { let v = unary(); while (peek() === "*" || peek() === "/") v = next() === "*" ? v * unary() : v / unary(); return v; }
+    function unary() { if (peek() === "-") { next(); return -unary(); } if (peek() === "+") { next(); return unary(); } return power(); }
+    function power() { const b = primary(); if (peek() === "^") { next(); return Math.pow(b, unary()); } return b; }
+    function primary() {
+      const t = next();
+      if (t === undefined) throw new Error("incomplete expression");
+      if (/^[-+*/^)]$/.test(t)) throw new Error(`unexpected "${t}"`);
+      if (t === "(") { const v = expr(); if (next() !== ")") throw new Error("missing )"); return v; }
+      if (/^[\d.]/.test(t)) return parseFloat(t);
+      const k = t.toLowerCase();
+      if (k in CONST) return CONST[k];
+      if (k in FN) { if (next() !== "(") throw new Error(`${k} needs (`); const v = expr(); if (next() !== ")") throw new Error("missing )"); return FN[k](v); }
+      throw new Error(`unknown "${t}"`);
+    }
+    const v = expr();
+    if (i < toks.length) throw new Error(`unexpected "${toks[i]}"`);
+    return v;
+  }
+  const calcFmt = (v) => (Number.isFinite(v) ? String(Math.abs(v) >= 1e12 || (v !== 0 && Math.abs(v) < 1e-6) ? v.toExponential(8) : +v.toPrecision(12)) : String(v));
+  function calcClose() {
+    const el = document.getElementById("calc");
+    if (el) el.remove();
+    document.querySelectorAll('[data-act="calc"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+  }
+  function calcRun(el) {
+    const inp = el.querySelector("input");
+    const out = el.querySelector(".calc-out");
+    if (!inp.value.trim()) return;
+    try {
+      const v = calcEval(inp.value);
+      calcAns = v;
+      out.innerHTML = `<span class="muted">${esc(inp.value)} =</span> <b>${esc(calcFmt(v))}</b>`;
+      inp.value = calcFmt(v);
+    } catch (e) {
+      out.innerHTML = `<span class="bad">${esc(e.message)}</span>`;
+    }
+  }
+  function calcToggle() {
+    if (document.getElementById("calc")) { calcClose(); return; }
+    const el = document.createElement("div");
+    el.id = "calc";
+    el.className = "calc glass";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Calculator");
+    el.innerHTML = `<div class="calc-head"><b>Calculator</b><span class="spacer"></span><button type="button" class="btn btn-sm btn-ghost" data-calc="close" aria-label="Close calculator">${I.x}</button></div>
+      <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Expression" placeholder="e.g. 0.04*0.81/(0.04*0.81+0.96*0.0025)">
+      <div class="calc-out muted small">Enter to evaluate · ^ power · ans = last result</div>
+      <div class="calc-keys">${CALC_KEYS.flat().map((k) => k ? `<button type="button" data-calc="${esc(k)}"${k === "=" ? ' class="eq"' : ""}>${esc(k.length > 1 ? k.replace("(", "") : k)}</button>` : "<span></span>").join("")}</div>`;
+    document.body.appendChild(el);
+    document.querySelectorAll('[data-act="calc"]').forEach((b) => b.setAttribute("aria-expanded", "true"));
+    const inp = el.querySelector("input");
+    // Drag by the title bar, so it never hides what you are reading.
+    el.querySelector(".calc-head").addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      const move = (m) => {
+        el.style.left = Math.max(0, Math.min(innerWidth - r.width, m.clientX - dx)) + "px";
+        el.style.top = Math.max(0, Math.min(innerHeight - r.height, m.clientY - dy)) + "px";
+        el.style.right = el.style.bottom = "auto";
+      };
+      const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", up);
+      e.preventDefault();
+    });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); calcRun(el); }
+      else if (e.key === "Escape") calcClose();
+      e.stopPropagation();
+    });
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-calc]");
+      if (!b) return;
+      const k = b.dataset.calc;
+      if (k === "close") { calcClose(); return; }
+      if (k === "=") calcRun(el);
+      else if (k === "C") { inp.value = ""; el.querySelector(".calc-out").textContent = ""; }
+      else if (k === "⌫") inp.value = inp.value.slice(0, -1);
+      else inp.value += k;
+      if (k !== "close") inp.focus();
+    });
+    inp.focus();
+  }
+
   // ------------------------------------------------------------ coding round (Part 2 simulation)
-  const CT_N = 4;
+  const CT_N = 5;
   const CT_MS = 75 * 60 * 1000;
   const KEY_CT = "aio-coding-v1";
   let CT = readJSON(KEY_CT, null);
@@ -1616,7 +1718,7 @@
     return CT.ids.map((id, k) => {
       const st = CT.sample[id];
       const dot = st === true ? `<i class="ctdot ok"></i>` : st === false ? `<i class="ctdot bad"></i>` : `<i class="ctdot"></i>`;
-      return `<button type="button" data-act="ct-task" data-val="${k}" aria-pressed="${k === CT.i}">${dot}Task ${k + 1}</button>`;
+      return `<button type="button" data-act="ct-task" data-val="${k}" aria-pressed="${k === CT.i}" aria-label="Task ${k + 1}">${dot}<span class="ct-tl">Task </span>${k + 1}</button>`;
     }).join("");
   }
   VIEWS.coding = () => {
@@ -1638,7 +1740,7 @@
     app.innerHTML = `
       <div class="quiz learn codeview ctview">
         <div class="quiz-top"><span class="ct-title">Round ${CT.round} · Part 2</span><span class="spacer"></span>
-          <span class="timer num" id="ct-timer">${fmtClock(CT.deadline - Date.now())}</span>
+          <button class="btn btn-sm btn-ghost" data-act="calc" aria-expanded="${!!document.getElementById("calc")}" aria-label="Calculator">${I.calc}<span class="calc-lbl">Calculator</span></button><span class="timer num" id="ct-timer">${fmtClock(CT.deadline - Date.now())}</span>
           <button class="btn btn-sm btn-primary" data-act="ct-submit">Submit</button></div>
         <div class="seg full ct-tabs" id="ct-tabs" role="group">${ctTabs()}</div>
         <article class="qcard glass lintro${A()}">
@@ -3295,6 +3397,7 @@
   }
 
   const ACTIONS = {
+    calc() { calcToggle(); },
     "cell-run"(el) { runCell(+el.dataset.k); },
     "cell-reset"(el) {
       const sec = secData(readSec);
