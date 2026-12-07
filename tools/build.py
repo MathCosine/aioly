@@ -27,6 +27,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import diagrams  # noqa: E402
 import readbuild  # noqa: E402
+import coursebuild  # noqa: E402
 import probbuild  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -590,6 +591,13 @@ def main():
             learn[ch]["readv"] = read_v[ch]
     probs, perr = probbuild.build(CONTENT, ROOT / "docs" / "data" / "problems.js", md, highlight_py, write=not errors)
     errors += perr
+    lookup = {"sec": {s["id"]: s["title"] for c in outline for s in c["sections"]},
+              "chap": {str(c["n"]): c["title"] for c in outline},
+              "code": {e["id"]: e["title"] for v in code.values() for e in v},
+              "prob": {p["id"]: p["title"] for p in probs},
+              "ex": {e["id"]: e["title"] for v in learn.values() for e in v["ex"]}}
+    course, cerr = coursebuild.build(CONTENT, ROOT / "docs" / "data" / "course", ROOT / "docs" / "colab", highlight_py, diagrams, lookup)
+    errors += cerr
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -603,7 +611,7 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     pfile = ROOT / "docs" / "data" / "problems.js"
     probs_v = hashlib.md5(pfile.read_bytes()).hexdigest()[:8] if pfile.exists() else ""
-    payload = {"outline": outline, "questions": questions, "probs_v": probs_v}
+    payload = {"outline": outline, "questions": questions, "probs_v": probs_v, "course": course}
     OUT.write_text("window.AIO_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
     LEARN_OUT.write_text("window.AIO_LEARN = " + json.dumps(learn, ensure_ascii=False, separators=(",", ":")) + ";\n",
@@ -615,6 +623,7 @@ def main():
     nex = sum(len(v["ex"]) for v in learn.values())
     print(f"learn: {len(learn)} chapters, {nex} worked examples")
     print(f"read: {len(read_toc)} chapters, {sum(len(t) for t in read_toc.values())} sections")
+    print(f"course: " + ", ".join(f"{t['title']} {len(t['units'])} units / {sum(len(u['lessons']) for u in t['units'])} lessons" for t in course["tracks"]))
     types = {}
     for q in questions:
         types[q["type"]] = types.get(q["type"], 0) + 1

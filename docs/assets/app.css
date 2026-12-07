@@ -1267,3 +1267,28 @@ figure.wfig figcaption, .read-prose .dg figcaption { margin-top: 8px; font-size:
   .pc-act .btn { flex: 1 1 auto; }
 }
 .pscore .mbar { width: 100%; height: 6px; }
+
+/* ---- course */
+.ctracks { display: grid; grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 1100px) { .ctracks { grid-template-columns: 1fr 1fr; align-items: start; } }
+.ctrack-about { margin: -4px 0 10px; font-size: 14px; }
+.urow .tnum { min-width: 2.2em; }
+.unit-blurb { margin-top: 6px; max-width: 70ch; color: var(--text-2); }
+.unit-blurb p { margin: 0; }
+.pr-k { flex: 0 0 8.6em; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
+button.exrow { width: calc(100% + 20px); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.exrow:hover .pr-k { color: var(--text-2); }
+.bx-idea { --bx: var(--accent); --bx-ink: var(--accent); background: var(--accent-soft); }
+.bx-math { --bx: var(--d2); --bx-ink: var(--d2); background: color-mix(in srgb, var(--d2) 7%, transparent); }
+.bx-try { --bx: var(--ok); --bx-ink: var(--ok); background: var(--ok-soft); }
+.bx-colab { --bx: var(--warn); --bx-ink: var(--warn); background: var(--warn-soft); }
+.colab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
+.colab-row .muted { flex-basis: 100%; }
+details.deeper { margin: 22px 0; border-radius: 16px; background: var(--seg-bg); box-shadow: inset 3px 0 0 var(--line-2), inset 0 0 0 1px var(--line); }
+details.deeper > summary { list-style: none; cursor: pointer; padding: 13px 20px 13px 22px; font-size: 14.5px; display: flex; align-items: baseline; gap: 6px; }
+details.deeper > summary::-webkit-details-marker { display: none; }
+details.deeper > summary::before { content: "▸"; color: var(--text-3); font-size: 12px; transition: transform .15s; display: inline-block; }
+details.deeper[open] > summary::before { transform: rotate(90deg); }
+details.deeper .dp-hint { margin-left: auto; font-size: 12px; color: var(--text-3); }
+details.deeper > .bx-b { padding: 0 20px 16px 22px; }
+@media (max-width: 640px) { details.deeper { margin: 18px -4px; } details.deeper > summary { padding: 12px 14px 12px 16px; } details.deeper > .bx-b { padding: 0 14px 14px 16px; } .pr-k { flex-basis: auto; min-width: 0; } }

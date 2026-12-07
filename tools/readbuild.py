@@ -55,7 +55,7 @@ INLINE = re.compile(
     r"|(?P<math>\$(?P<m>[^$\n]+?)\$)",
     re.S,
 )
-LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(?<![\w/\"])(https?://[^\s<)]+[^\s<).,;:])")
+LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+|#/[^)\s]+)\)|(?<![\w/\"])(https?://[^\s<)]+[^\s<).,;:])")
 
 
 class Ctx:
@@ -66,6 +66,8 @@ class Ctx:
         self.ngroups = 0
         self.errors = []
         self.anchors = {}  # key -> anchor id on this page
+        self.course = False
+        self.colab = []  # course lessons: unnumbered boxes allowed, ### headings get ids
 
 
 def fmt_text(t):
@@ -75,6 +77,8 @@ def fmt_text(t):
 
     def link(m):
         if m.group(1):
+            if m.group(2).startswith("#/"):
+                return f'<a href="{m.group(2)}">{m.group(1)}</a>'
             return f'<a href="{m.group(2)}" target="_blank" rel="noopener">{m.group(1)}</a>'
         return f'<a href="{m.group(3)}" target="_blank" rel="noopener">{m.group(3)}</a>'
 
@@ -206,6 +210,10 @@ def md(text, ctx, highlight_py, diagrams):
                 ctx.subs.append([sid, m.group(2)])
                 ctx.anchors["sub:" + sid] = "s-" + sid
                 out.append(f'<h3 id="s-{sid}"><span class="hn">{sid}</span>{inl(m.group(2))}</h3>')
+            elif b[1] == 3 and ctx.course:
+                slug = re.sub(r"[^a-z0-9]+", "-", b[2].lower()).strip("-")[:40] or f"h{len(ctx.subs)}"
+                ctx.subs.append([slug, b[2]])
+                out.append(f'<h3 id="s-{slug}">{inl(b[2])}</h3>')
             else:
                 out.append(f"<h{b[1]}>{inl(b[2])}</h{b[1]}>")
         elif b[0] == "code":
@@ -284,7 +292,9 @@ def render_box(kind, rest, body, ctx, R):
         num, title = "", rest
         if kind in NUMBERED:
             m = re.match(r"^(\d+\.\d+)\s*(.*)$", rest)
-            if not m:
+            if not m and ctx.course:
+                pass
+            elif not m:
                 ctx.errors.append(f"{ctx.sec}: :::{kind} needs a number")
             else:
                 num, title = m.group(1), m.group(2)
@@ -308,6 +318,24 @@ def render_box(kind, rest, body, ctx, R):
                          f'<div class="rv-body" hidden><div class="rv-lab">Solution</div>{R(chr(10).join(sol))}</div></div>')
             return f'<div class="bx bx-{kind}"{aid}><div class="bx-h">{head}</div><div class="bx-b">{main}{extra}</div></div>'
         return f'<div class="bx bx-{kind}"{aid}><div class="bx-h">{head}</div><div class="bx-b">{R(chr(10).join(body))}</div></div>'
+    if kind in ("idea", "math", "try"):
+        label = {"idea": "The idea", "math": "The math you need", "try": "Your turn"}[kind]
+        head = f'<span class="bx-k">{label}</span>' + (f' <span class="bx-t">{inl(rest)}</span>' if rest else "")
+        return f'<div class="bx bx-{kind}"><div class="bx-h">{head}</div><div class="bx-b">{R(chr(10).join(body))}</div></div>'
+    if kind == "deeper":
+        return (f'<details class="deeper"><summary><span class="bx-k">Go deeper</span>'
+                f'{f" <span class=bx-t>{inl(rest)}</span>" if rest else ""}<span class="dp-hint">optional</span></summary>'
+                f'<div class="bx-b">{R(chr(10).join(body))}</div></details>')
+    if kind == "colab":
+        m = re.match(r"^([\w-]+\.ipynb)\s*(.*)$", rest)
+        if not m:
+            ctx.errors.append(f"{ctx.sec}: :::colab needs 'file.ipynb Title'")
+            return ""
+        ctx.colab.append(m.group(1))
+        return (f'<div class="bx bx-colab"><div class="bx-h"><span class="bx-k">Colab notebook</span> <span class="bx-t">{inl(m.group(2))}</span></div>'
+                f'<div class="bx-b">{R(chr(10).join(body))}<div class="colab-row"><a class="btn btn-sm btn-primary" href="colab/{m.group(1)}" download>Download {m.group(1)}</a>'
+                f'<a class="btn btn-sm" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Colab</a>'
+                f'<span class="muted small">In Colab: File, Upload notebook. Then Runtime, Change runtime type, GPU.</span></div></div></div>')
     if kind == "proof":
         inner = R("\n".join(body))
         inner = re.sub(r"^<p>", '<p><span class="pf-h">Proof.</span> ', inner, count=1) if inner.startswith("<p>") else '<span class="pf-h">Proof.</span>' + inner
@@ -493,6 +521,7 @@ def resolve(s, anchors, learn_chs, read_secs):
     return re.sub("\x01([^\x03]*)\x03([^\x02]*)\x02", rep, s)
 
 
+ANCHORS, READ_SECS = {}, set()  # filled by build(); the course build links to book sections with them
 PLOT = re.compile(r"\b(plt|sns)\.|matplotlib")
 
 
@@ -530,7 +559,7 @@ def render_figures(chapters, out_dir, errors):
                             (img_dir / names[k]).write_bytes(base64.b64decode(r["imgs"][0]))
                 for k in ks:
                     if (img_dir / names[k]).exists():
-                        s["cells"][k]["img"] = f"data/read/img/{names[k]}"
+                        s["cells"][k]["img"] = f"data/{out_dir.name}/img/{names[k]}"
 
 
 def build(content, out_dir, learn_chs, highlight_py, diagrams):
@@ -564,6 +593,8 @@ def build(content, out_dir, learn_chs, highlight_py, diagrams):
         payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         vers[str(ch)] = hashlib.md5(payload.encode()).hexdigest()[:8]
         (out_dir / f"ch{ch}.js").write_text(f'(window.AIO_READ = window.AIO_READ || {{}})["{ch}"] = {payload};\n', encoding="utf-8")
+    global ANCHORS, READ_SECS
+    ANCHORS, READ_SECS = anchors, read_secs
     left = [s for d in chapters.values() for s in d["secs"] if "\x01" in s["html"]]
     if left:
         errors.append("read: unresolved reference markers")

@@ -300,7 +300,7 @@
     if (r === "quiz" && (!S || S.finished)) r = S && S.finished ? "results" : "practice";
     if (r === "results" && (!S || !S.finished)) r = "practice";
     stopTimer();
-    const key = r === "learn" || r === "problems" ? location.hash.split("?")[0] : r;
+    const key = r === "learn" || r === "problems" || r === "course" ? location.hash.split("?")[0] : r;
     const changed = key !== currentKey || Date.now() - routedAt > 400;
     current = r;
     currentKey = key;
@@ -1927,7 +1927,7 @@
     readObs = new IntersectionObserver((ents) => {
       if (!ents.some((e) => e.isIntersecting)) return;
       const mark = () => {
-        if (readSec !== sid || current !== "learn" || L.read[sid]) return;
+        if (readSec !== sid || !inReader() || L.read[sid]) return;
         L.read[sid] = Date.now();
         saveL();
         const a = app.querySelector(".rnav-s.is-cur");
@@ -1949,7 +1949,7 @@
   }
   let spyRaf = 0;
   window.addEventListener("scroll", () => {
-    if (current !== "learn" || !readSec || spyRaf) return;
+    if (!inReader() || !readSec || spyRaf) return;
     spyRaf = requestAnimationFrame(() => {
       spyRaf = 0;
       let cur = null;
@@ -1960,6 +1960,164 @@
       app.querySelectorAll(".rnav-sub").forEach((a) => a.classList.toggle("is-cur", a.dataset.at === cur));
     });
   }, { passive: true });
+
+  // ------------------------------------------------------------ course: a Theory track and an Implementation track
+  // Units hold lessons in the reading-page format, loaded per unit from data/course/<unit>.js.
+  const COURSE = DATA.course || { tracks: [] };
+  const UNIT = {};
+  COURSE.tracks.forEach((tr) => tr.units.forEach((u, i) => {
+    UNIT[u.id] = Object.assign(u, { trackId: tr.id, trackTitle: tr.title, idx: i });
+    u.lessons.forEach((l, j) => (READ_SEC[l.id] = Object.assign(l, { ch: u.id, idx: j, unit: u.id })));
+  }));
+  const inReader = () => current === "learn" || current === "course";
+  const unitLoading = {};
+  function loadUnit(id) {
+    if (READ[id]) return Promise.resolve(READ[id]);
+    if (!unitLoading[id]) {
+      unitLoading[id] = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = `data/course/${id}.js?v=${UNIT[id].v || ""}`;
+        el.onload = () => (READ[id] ? resolve(READ[id]) : reject(new Error("empty")));
+        el.onerror = () => { delete unitLoading[id]; el.remove(); reject(new Error("load")); };
+        document.head.appendChild(el);
+      });
+    }
+    return unitLoading[id];
+  }
+  function whenUnit(id) {
+    const key = location.hash;
+    loadUnit(id).then(() => { if (location.hash === key) render(); }, () => {
+      const box = document.getElementById("read-load");
+      if (box) box.innerHTML = `Could not load the lesson. Check your connection. <button class="btn btn-sm" data-act="read-retry" style="margin-left:8px">Try again</button>`;
+    });
+  }
+  const unitStats = (u) => ({ n: u.lessons.length, done: u.lessons.filter((l) => L.read[l.id]).length });
+  const trackOf = (u) => COURSE.tracks.find((t) => t.id === u.trackId);
+
+  VIEWS.course = () => {
+    const a = location.hash.replace(/^#\/?/, "").split(/[/?]/)[1];
+    readSec = null;
+    walkId = null;
+    codeId = null;
+    if (a && READ_SEC[a] && READ_SEC[a].unit) return lessonView(a);
+    if (a && UNIT[a]) return unitView(UNIT[a]);
+    courseIndexView();
+  };
+
+  function unitRow(u) {
+    const st = unitStats(u);
+    const icon = st.done === st.n ? `<span class="rs ok">${I.check}</span>` : st.done ? `<span class="rs part"><i></i></span>` : `<span class="rs skip"></span>`;
+    const mins = u.lessons.reduce((s, l) => s + l.mins, 0);
+    return `<a class="exrow rrow urow" href="#/course/${u.id}">${icon}<span class="ext"><span class="tnum">${u.id}</span>${esc(u.title)}
+        <span class="rsubs">${u.lessons.map((l) => esc(l.title)).join(" · ")}</span></span>
+      <span class="exm">${st.done ? `${st.done}/${st.n} · ` : ""}${mins} min</span><span class="exc">${I.chev}</span></a>`;
+  }
+  function courseIndexView() {
+    const all = COURSE.tracks.flatMap((t) => t.units.flatMap((u) => u.lessons));
+    const done = all.filter((l) => L.read[l.id]).length;
+    const cards = COURSE.tracks.map((t) => {
+      const ls = t.units.flatMap((u) => u.lessons);
+      const next = ls.find((l) => !L.read[l.id]);
+      const d = ls.filter((l) => L.read[l.id]).length;
+      return `<section class="card glass ctrack${A()}"><div class="card-head"><h2>${esc(t.title)}</h2><span class="muted small">${d} of ${ls.length} lessons</span></div>
+        <p class="muted ctrack-about">${esc(t.about)}</p>
+        <div class="rtoc">${t.units.map(unitRow).join("")}</div>
+        ${next ? `<div class="qactions"><span class="spacer"></span><a class="btn btn-primary" href="#/course/${next.id}">${d ? "Continue" : "Start"}: ${next.id} ${esc(next.title)}</a></div>` : ""}</section>`;
+    }).join("");
+    app.innerHTML = `<div class="page-head${A()}"><div><div class="eyebrow">Course</div><h1>Theory and implementation</h1>
+        <p>A second path through the material, in short lessons. Theory explains how the methods work: the idea first, then the math you need, with derivations you can skip. Implementation starts from your first line of Python and ends with training networks in PyTorch. Each unit points to the sections of your printed book and to practice.</p></div>
+        <div class="ph-stat"><div><b>${done}</b> / ${all.length} lessons</div></div></div>
+      <div class="ctracks">${cards}</div>`;
+  }
+
+  function pracHTML(u) {
+    if (!u.prac.length) return "";
+    const row = (href, kind, title, extra = "") => `<a class="exrow" href="${href}"${extra}><span class="pr-k">${kind}</span><span class="ext">${esc(title)}</span><span class="exc">${I.chev}</span></a>`;
+    const rows = u.prac.map((p) => {
+      if (p.k === "sec") {
+        const n = SEC[p.id] ? scopeStats(SEC[p.id].leaves).total : 0;
+        return `<button class="exrow" data-act="learn-practice" data-scope="sec:${p.id}"><span class="pr-k">Questions</span><span class="ext">§${p.id} ${esc(p.t)}${n ? ` <span class="muted small">(${n})</span>` : ""}</span><span class="exc">${I.chev}</span></button>`;
+      }
+      if (p.k === "code") return row(`#/learn/code/${p.id}`, "Code", p.t);
+      if (p.k === "prob") return row(`#/problems/${p.id}`, "Problem", p.t);
+      if (p.k === "ex") return row(`#/learn/ex/${p.id}`, "Worked example", p.t);
+      return row(`#/learn/read/${p.id}`, "Book", `§${p.id} ${p.t}`);
+    }).join("");
+    return `<section class="card glass${A()}"><div class="card-head"><h2>Practice</h2></div><div class="rtoc prac">${rows}</div></section>`;
+  }
+  function unitView(u) {
+    const st = unitStats(u);
+    const next = u.lessons.find((l) => !L.read[l.id]) || u.lessons[0];
+    const rows = u.lessons.map((l) => `<a class="exrow rrow" href="#/course/${l.id}">${L.read[l.id] ? `<span class="rs ok">${I.check}</span>` : `<span class="rs skip"></span>`}
+        <span class="ext"><span class="tnum">${l.id}</span>${esc(l.title)}${l.subs.length ? `<span class="rsubs">${l.subs.map((x) => esc(x[1])).join(" · ")}</span>` : ""}</span>
+        <span class="exm">${l.mins} min</span><span class="exc">${I.chev}</span></a>`).join("");
+    const book = u.book.length ? `<section class="card glass${A()}"><div class="card-head"><h2>In your book</h2><span class="muted small">printed edition</span></div>
+      <div class="rtoc">${u.book.map(([id, title]) => {
+        const href = READ_SEC[id] && !READ_SEC[id].unit ? `#/learn/read/${id}` : `#/learn/${id.split(".")[0]}`;
+        return `<a class="exrow" href="${href}"><span class="pr-k">${id.includes(".") ? "§" + id : "Chapter " + id}</span><span class="ext">${esc(title)}</span><span class="exc">${I.chev}</span></a>`;
+      }).join("")}</div></section>` : "";
+    const tr = trackOf(u);
+    const nu = tr.units[u.idx + 1];
+    app.innerHTML = `<div class="page-head${A()}"><div><a class="btn btn-sm btn-ghost back" href="#/course">${I.left}Course</a>
+        <div class="eyebrow" style="margin-top:12px">${esc(u.trackTitle)} · Unit ${u.id}</div><h1>${esc(u.title)}</h1>
+        ${u.blurb ? `<div class="prose unit-blurb">${u.blurb}</div>` : ""}</div>
+        <div class="ph-stat"><div><b>${st.done}</b> / ${st.n} lessons</div></div></div>
+      <section class="card glass${A()}"><div class="card-head"><h2>Lessons</h2></div><div class="rtoc">${rows}</div>
+        <div class="qactions">${nu ? `<a class="btn btn-ghost" href="#/course/${nu.id}">Next unit: ${nu.id}</a>` : ""}<span class="spacer"></span><a class="btn btn-primary" href="#/course/${next.id}">${st.done === 0 ? "Start" : st.done === st.n ? "Read again" : "Continue"}</a></div></section>
+      ${book}${pracHTML(u)}`;
+  }
+
+  function unitTOC(u, id) {
+    return `<a class="rnav-ch" href="#/course/${u.id}"><span class="eyebrow">${esc(u.trackTitle)} · ${u.id}</span><span>${esc(u.title)}</span></a>` + u.lessons.map((s) => {
+      const cur = s.id === id;
+      return `<a class="rnav-s${cur ? " is-cur" : ""}${L.read[s.id] ? " is-read" : ""}" href="#/course/${s.id}"><span class="tnum">${s.id}</span><span class="rnav-t">${esc(s.title)}</span></a>` +
+        (cur && s.subs.length ? `<div class="rnav-subs">${s.subs.map((x) => `<a class="rnav-sub" data-act="read-at" data-at="s-${x[0]}" href="#/course/${s.id}?at=s-${x[0]}">${esc(x[1])}</a>`).join("")}</div>` : "");
+    }).join("");
+  }
+  function lessonView(id) {
+    const t = READ_SEC[id];
+    const u = UNIT[t.unit];
+    readSec = id;
+    const prev = u.lessons[t.idx - 1], next = u.lessons[t.idx + 1];
+    const sec = secData(id);
+    const side = `<aside class="rside"><nav class="rnav glass">${unitTOC(u, id)}</nav></aside>`;
+    const eyebrow = `${esc(u.trackTitle)} · Unit ${u.id} · ${esc(u.title)}`;
+    if (!sec) {
+      app.innerHTML = `<div class="reader">${side}<article class="read-main"><section class="card glass read-card">
+        <div class="eyebrow">${eyebrow}</div><h1 class="read-h1"><span class="hn">${id}</span>${esc(t.title)}</h1>
+        <div class="muted" id="read-load">Loading…</div></section></article></div>`;
+      whenUnit(u.id);
+      return;
+    }
+    const body = sec.html
+      .replace(/<div class="cell( mdc)?" data-k="(\d+)"><\/div>/g, (m, mdc, k) => cellHTML(id, sec, +k))
+      .replace(/<div class="qz"( id="[^"]*")? data-q="(\d+)"><\/div>/g, (m, aid, k) => qzHTML(id, sec, +k, aid || ""));
+    const hasCells = sec.cells.some((c) => c.t === "py" && !c.norun && !c.g && !c.fresh);
+    const nu = trackOf(u).units[u.idx + 1];
+    const fwd = next ? `<a class="btn btn-primary" href="#/course/${next.id}"><span class="pn-t">${next.id} ${esc(next.title)}</span>${I.chev}</a>`
+      : nu ? `<a class="btn btn-primary" href="#/course/${nu.id}"><span class="pn-t">Unit ${nu.id}: ${esc(nu.title)}</span>${I.chev}</a>`
+        : `<a class="btn btn-primary" href="#/course">Course${I.chev}</a>`;
+    app.innerHTML = `<div class="reader">${side}
+      <article class="read-main">
+        <div class="read-top"><a class="btn btn-sm btn-ghost back" href="#/course/${u.id}">${I.left}Unit ${u.id}</a><span class="spacer"></span>
+          ${hasCells ? `<button class="btn btn-sm btn-ghost" data-act="read-runall" title="Restart Python and run every cell on this page, top to bottom">Restart and run all</button>` : ""}
+          <span class="muted small num">${t.idx + 1} / ${u.lessons.length}</span></div>
+        <section class="card glass read-card${A()}">
+          <div class="eyebrow">${eyebrow}</div>
+          <h1 class="read-h1"><span class="hn">${id}</span>${esc(t.title)}</h1>
+          <div class="prose read-prose">${body}</div>
+        </section>
+        ${next ? "" : pracHTML(u)}
+        <div class="read-end" id="read-end"></div>
+        <nav class="read-pn">${prev ? `<a class="btn" href="#/course/${prev.id}">${I.left}<span class="pn-t">${prev.id} ${esc(prev.title)}</span></a>` : `<a class="btn" href="#/course/${u.id}">${I.left}Unit ${u.id}</a>`}
+          <span class="spacer"></span>${fwd}</nav>
+      </article></div>`;
+    app.querySelectorAll(".cell-ta, .md-ta").forEach(sizeEditor);
+    if (window.AIO_W) app.querySelectorAll(".wdg").forEach((el) => { try { window.AIO_W.mount(el, { py: pyCall }); } catch (e) { el.textContent = "This figure could not be drawn."; } });
+    watchEnd(id);
+    const at = (location.hash.match(/[?&]at=([\w.-]+)/) || [])[1];
+    if (at) setTimeout(() => scrollToAt(at), 0);
+  }
 
   // ---- cells
   const codeOf = (rs, sec, k) => (rs.code[k] != null ? rs.code[k] : sec.cells[k].code);
@@ -1996,7 +2154,7 @@
       <div class="cell-out" id="co-${k}">${cellOutHTML(rs, c, k)}</div></div>`;
   }
   function paintCell(sid, k) {
-    if (readSec !== sid || current !== "learn") return;
+    if (readSec !== sid || !inReader()) return;
     const sec = secData(sid);
     const rs = rsOf(sid);
     const box = document.getElementById(`co-${k}`);
@@ -2880,7 +3038,7 @@
   function refreshView() {
     if (document.querySelector(".modal-back")) return;
     const [a] = learnParts();
-    const safe = ["practice", "review", "mistakes", "progress"].includes(current) || (current === "problems" && !probId) || (current === "contest" && !CT) || (current === "learn" && (!a || /^\d+$/.test(a)));
+    const safe = ["practice", "review", "mistakes", "progress"].includes(current) || (current === "problems" && !probId) || (current === "contest" && !CT) || (current === "learn" && (!a || /^\d+$/.test(a))) || (current === "course" && !readSec);
     if (safe) render();
   }
   function errText(e) {
@@ -3117,7 +3275,7 @@
       history.replaceState(null, "", el.getAttribute("href"));
       scrollToAt(el.dataset.at);
     },
-    "read-retry"() { const t = READ_SEC[readSec]; const n = t ? t.ch : +learnParts()[0]; if (n) { const box = document.getElementById("read-load"); if (box) box.textContent = "Loading…"; whenRead(n); } },
+    "read-retry"() { const t = READ_SEC[readSec]; if (t && t.unit) { const box = document.getElementById("read-load"); if (box) box.textContent = "Loading…"; whenUnit(t.unit); return; } const n = t ? t.ch : +learnParts()[0]; if (n) { const box = document.getElementById("read-load"); if (box) box.textContent = "Loading…"; whenRead(n); } },
     rv(el) {
       const body = el.nextElementSibling;
       if (!body) return;
@@ -3367,7 +3525,7 @@
   app.addEventListener("click", (e) => {
     const a = e.target.closest("a.xref");
     if (a && readSec) {
-      const m = a.getAttribute("href").match(/^#\/learn\/read\/([\d.]+)\?at=([\w.-]+)$/);
+      const m = a.getAttribute("href").match(/^#\/(?:learn\/read|course)\/([\w.]+)\?at=([\w.-]+)$/);
       if (m && m[1] === readSec) { e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); scrollToAt(m[2]); return; }
     }
   });
